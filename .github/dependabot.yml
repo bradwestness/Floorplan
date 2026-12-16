@@ -8,6 +8,9 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "chore(deps)"
+    # Keep Roslyn analyzer SDK pinned <= the .NET SDK compiler version to prevent CS9057
+    ignore:
+      - dependency-name: "Microsoft.CodeAnalysis.CSharp"
     groups:
       nuget-dependencies:
         patterns:
