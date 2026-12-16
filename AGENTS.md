@@ -18,6 +18,7 @@ Guidance for AI agents and contributors working in this repository.
 - `src/Directory.Build.props` — Enables `GenerateDocumentationFile=true`, `Ferrous.Analyzers`, `Faultline.Analyzers`, and `src/CodeMetricsConfig.txt` across all production packages in `src/`.
 - `tests/Floorplan.Tests/` — xUnit test suite (`net10.0;net11.0`) covering `SpecParser`, Roslyn analyzers/generators, and `dotnet fp` CLI behavior.
 - `docs/` — **User-facing documentation** synced to the GitHub Wiki via `.github/workflows/publish-wiki.yml`.
+- `assets/` — Brand assets (`logo.png` 512×512, `icon.png` 128×128 embedded in NuGet packages via `src/Directory.Build.props`).
 - `scripts/check-file-sizes.sh` — 500-line ceiling gate for hand-authored production files under `src/` (`*.g.cs` excluded).
 - `Directory.Build.props`, `Directory.Packages.props`, `.editorconfig`, `.gitattributes`, `global.json` — Shared `.NET 10` / `.NET 11` build settings, strict analyzers, formatting rules, `*.g.cs` Linguist rules, and Central Package Management.
 

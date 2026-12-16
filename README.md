@@ -1,3 +1,5 @@
+[![Floorplan Logo](https://raw.githubusercontent.com/bradwestness/Floorplan/main/assets/icon.png)](https://github.com/bradwestness/Floorplan)
+
 # Floorplan
 
 **Floorplan** (`dotnet fp`) brings an agent-first, Executable Markdown (`*.cs.md`) specification and formal verification workflow to everyday **.NET / C#** applications.
