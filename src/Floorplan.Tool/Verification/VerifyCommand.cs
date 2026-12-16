@@ -1,5 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Text.Json;
 using Floorplan.Verification;
 
 namespace Floorplan.Tool.Verification;
@@ -33,11 +32,6 @@ internal static class VerifyCommand
 {
     public const string DefaultCacheFolderName = ".floorplan-cache";
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        WriteIndented = true,
-    };
-
     public static async Task<int> RunAsync(
         string[] args,
         TextWriter stdout,
@@ -48,7 +42,7 @@ internal static class VerifyCommand
         if (!TryParseArgs(args, out VerifyOptions options, out string? error))
         {
             stderr.WriteLine(error);
-            stderr.WriteLine("Usage: dotnet fp verify [directory] [--json] [--overflow] [--no-cache] [--cache-dir <dir>] [--no-download]");
+            stderr.WriteLine("Usage: dotnet fp verify [path] [--json] [--overflow] [--no-cache] [--cache-dir <dir>] [--no-download]");
             return CliRoutingRules.ComputeExitCode(usageError: true, failureCount: 0);
         }
 
@@ -84,7 +78,7 @@ internal static class VerifyCommand
     {
         if (jsonOutput)
         {
-            stdout.WriteLine(JsonSerializer.Serialize(report, JsonOptions));
+            stdout.WriteLine(VerifiedMarkReportFormatter.SerializeReport(report));
         }
         else
         {
@@ -98,10 +92,14 @@ internal static class VerifyCommand
         Z3ProvisionEnvironment? provisionEnvironment)
     {
         string fullRoot = options.TargetPath;
-        if (!Directory.Exists(fullRoot))
+        if (!CoreProofRunner.HasEligibleSpecs(fullRoot))
         {
             return (new Z3Solver(), null);
         }
+
+        string cacheBaseDir = File.Exists(fullRoot)
+            ? CoreProofRunner.ResolveCompilationRootForFile(fullRoot)
+            : fullRoot;
 
         Z3ResolutionResult resolution = await Z3Provisioner
             .ResolveAsync(
@@ -122,7 +120,7 @@ internal static class VerifyCommand
             return (null, failure);
         }
 
-        string? cacheDirectory = ResolveCacheDirectory(options, fullRoot);
+        string? cacheDirectory = ResolveCacheDirectory(options, cacheBaseDir);
         return (new Z3Solver(z3Executable: z3Executable, cacheDirectory: cacheDirectory), null);
     }
 
@@ -182,7 +180,7 @@ internal static class VerifyCommand
             }
             else if (string.IsNullOrWhiteSpace(arg))
             {
-                error = "Target directory path for 'verify' cannot be empty or whitespace.";
+                error = "Target path for 'verify' cannot be empty or whitespace.";
                 options = default;
                 return false;
             }
@@ -201,7 +199,7 @@ internal static class VerifyCommand
 
         if (!TryGetFullPath(targetPath, out string? fullTargetPath))
         {
-            error = "Invalid target directory path for 'verify'.";
+            error = "Invalid target path for 'verify'.";
             options = default;
             return false;
         }

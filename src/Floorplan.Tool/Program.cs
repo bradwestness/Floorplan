@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Floorplan.Spec;
+using Floorplan.Tool.Mcp;
 using Floorplan.Tool.Verification;
 
 namespace Floorplan.Tool;
@@ -19,9 +20,12 @@ public static class Program
     /// </summary>
     /// <param name="args">Command-line arguments.</param>
     /// <returns>Zero on success; non-zero on usage or verification errors.</returns>
-    public static Task<int> Main(string[] args) => RunAsync(args, Console.Out, Console.Error);
+    public static Task<int> Main(string[] args) => RunAsync(args, Console.In, Console.Out, Console.Error);
 
     internal static Task<int> RunAsync(string[] args, TextWriter stdout, TextWriter stderr)
+        => RunAsync(args, TextReader.Null, stdout, stderr);
+
+    internal static Task<int> RunAsync(string[] args, TextReader stdin, TextWriter stdout, TextWriter stderr)
     {
         CliCommand command = args.Length == 0
             ? CliCommand.Help
@@ -37,6 +41,7 @@ public static class Program
             CliCommand.Verify => VerifyCommand.RunAsync(args[1..], stdout, stderr),
             CliCommand.Parse => Task.FromResult(RunParse(args[1..], stdout, stderr)),
             CliCommand.Check => Task.FromResult(RunCheck(args[1..], stdout, stderr)),
+            CliCommand.Mcp => McpServer.RunCommandAsync(args[1..], stdin, stdout, stderr),
             _ => Task.FromResult(PrintUnknownCommand(args[0], stderr)),
         };
     }
@@ -152,6 +157,7 @@ public static class Program
         stdout.WriteLine("  dotnet fp verify [dir] [--json] [--overflow] [--no-cache] [--cache-dir <dir>] [--no-download] Run Roslyn checks, Z3 proofs, FSM checks, and examples");
         stdout.WriteLine("  dotnet fp parse <spec.cs.v.md>               Parse a spec and print its JSON AST");
         stdout.WriteLine("  dotnet fp check [path]                     Validate all *.cs.v.md specs under a file or directory");
+        stdout.WriteLine("  dotnet fp mcp [--no-download]              Start the JSON-RPC 2.0 stdio MCP verification oracle");
         stdout.WriteLine("  dotnet fp --version                        Print CLI version");
         stdout.WriteLine("  dotnet fp --help                           Show this help");
         return 0;

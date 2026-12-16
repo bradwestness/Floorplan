@@ -368,8 +368,10 @@ public sealed class Z3ProvisionerTests
             Assert.Equal(1, await VerifyCommand.RunAsync([specDir, "--no-download", "--json"], noDlJsonOut, noDlJsonErr, provisionEnvironment: trulyEmptyEnv));
             using (JsonDocument errDoc = JsonDocument.Parse(noDlJsonOut.ToString()))
             {
-                Assert.False(errDoc.RootElement.GetProperty("Passed").GetBoolean());
-                Assert.Equal("solver", errDoc.RootElement.GetProperty("Issues")[0].GetProperty("Stage").GetString());
+                Assert.Equal("verifiedmark-report/0.1", errDoc.RootElement.GetProperty("schema_version").GetString());
+                Assert.False(errDoc.RootElement.GetProperty("passed").GetBoolean());
+                Assert.Equal("tool", errDoc.RootElement.GetProperty("stage").GetString());
+                Assert.Equal("tool", errDoc.RootElement.GetProperty("diagnostics")[0].GetProperty("stage").GetString());
             }
 
             // VerifyCommand with --no-download succeeds when host Z3 is on PATH
