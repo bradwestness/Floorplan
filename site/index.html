@@ -319,12 +319,12 @@
             <article class="card">
               <div class="card-head">
                 <svg class="card-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h18v18H3z"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/></svg>
-                <h3>Executable Tables &amp; IDE Nesting</h3>
+                <h3>Generated Guards, xUnit Facts &amp; IDE Nesting</h3>
               </div>
               <p>
-                Inline Markdown tables execute in an in-memory <code>AssemblyLoadContext</code>, while
-                <code>Floorplan.Analyzers</code> and <code>dotnet fp init</code> auto-nest <code>*.g.cs</code> under
-                <code>*.cs.md</code> in Visual Studio, Rider, and VS Code, collapse PR diffs, and wire up <code>AGENTS.md</code>.
+                <code>Floorplan.Analyzers</code> source-generates checked <code>Given</code> boundary guards
+                (<code>*.Guards.g.cs</code>) and native xUnit <code>[Fact]</code> tests from Markdown tables, while
+                auto-nesting <code>*.g.cs</code> under <code>*.cs.md</code> in Visual Studio, Rider, and VS Code.
               </p>
             </article>
           </div>

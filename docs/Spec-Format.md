@@ -96,7 +96,10 @@ Floorplan enforces `## Permissions` at compile time inside any standard .NET bui
 
 All generated and agent-authored Floorplan implementations use the `*.g.cs` (or `*.<suffix>.g.cs`) suffix:
 
-- **Auto-discovered specs (`buildTransitive/Floorplan.Analyzers.props`):** Automatically registers `**/*.cs.md` as MSBuild `AdditionalFiles` and runs `FloorplanSpecGenerator` to emit deterministic spec metadata into the compilation.
+- **Auto-discovered specs & source generation (`buildTransitive/Floorplan.Analyzers.props`):** Automatically registers `**/*.cs.md` as MSBuild `AdditionalFiles` and runs `FloorplanSpecGenerator` to emit:
+  - Spec metadata (`*.Floorplan.g.cs`)
+  - Boundary precondition guards (`*.Guards.g.cs` — companion `<Core>Guards` static classes with `Check*`, `Ensure*`, `Try*`, and guarded pass-through methods from `- Given` clauses, with checked overflow/divide-by-zero rejection and short-circuit-safe null checks; opt out with `<FloorplanGenerateGuards>false</FloorplanGenerateGuards>`)
+  - Native xUnit `[Fact]` example tests (`*.Examples.g.cs`) automatically whenever xUnit is referenced (covering current and referenced `[FloorplanCore]` assemblies; opt out with `<FloorplanGenerateTests>false</FloorplanGenerateTests>`)
 - **Automatic IDE file nesting (`buildTransitive/Floorplan.Analyzers.targets`):** Automatically sets MSBuild `<DependentUpon>` so `*.g.cs` and `*.<suffix>.g.cs` nest underneath sibling `*.cs.md` files in Visual Studio, JetBrains Rider, and VS Code C# Dev Kit (opt out with `<FloorplanAutoNestGeneratedFiles>false</FloorplanAutoNestGeneratedFiles>`).
 - **VS Code & GitHub PR hygiene (`dotnet fp init`):** Configures `.gitattributes` (`*.g.cs linguist-generated=true`) so GitHub PR diffs collapse generated code automatically, patches `.vscode/settings.json` (`explorer.fileNesting.patterns`) for VS Code's file explorer, installs the version-locked `.agents/skills/floorplan/SKILL.md`, and adds a compact `AGENTS.md` pointer block.
 
@@ -117,4 +120,4 @@ Floorplan currently conforms to **`verifiedmark-core/0.1` Level 1 + Closed-World
 
 - Per-function `#### State Machine` heading alongside `## States` / `## State Machine`
 - `## Constants`, `## Invariants`, `#### Fuzz`, and shared `verifiedmark/conformance/` fixture CI checks
-- `Overflow: bv32` / `bv64` bitvector wrapping mode and source-generated runtime precondition guards from `Given` clauses
+- `Overflow: bv32` / `bv64` bitvector wrapping mode
