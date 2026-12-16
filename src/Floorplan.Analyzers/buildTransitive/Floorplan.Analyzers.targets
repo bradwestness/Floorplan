@@ -1,0 +1,17 @@
+<Project>
+  <PropertyGroup>
+    <FloorplanAutoNestGeneratedFiles Condition="'$(FloorplanAutoNestGeneratedFiles)' == ''">true</FloorplanAutoNestGeneratedFiles>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(FloorplanAutoNestGeneratedFiles)' == 'true'">
+    <!-- Nest Foo.g.cs directly under sibling Foo.cs.md in Visual Studio, Rider, and VS Code C# Dev Kit -->
+    <Compile Update="**\*.g.cs">
+      <DependentUpon Condition="'%(Compile.DependentUpon)' == '' and Exists('%(Compile.RootDir)%(Compile.Directory)$([System.IO.Path]::GetFileNameWithoutExtension(&quot;%(Compile.Filename)&quot;)).cs.md')">$([System.IO.Path]::GetFileNameWithoutExtension(&quot;%(Compile.Filename)&quot;)).cs.md</DependentUpon>
+    </Compile>
+
+    <!-- Nest secondary generated artifacts (e.g. Foo.Guards.g.cs, Foo.Tests.g.cs) under sibling Foo.cs.md -->
+    <Compile Update="**\*.*.g.cs">
+      <DependentUpon Condition="'%(Compile.DependentUpon)' == '' and Exists('%(Compile.RootDir)%(Compile.Directory)$([System.IO.Path]::GetFileNameWithoutExtension($([System.IO.Path]::GetFileNameWithoutExtension(&quot;%(Compile.Filename)&quot;)))).cs.md')">$([System.IO.Path]::GetFileNameWithoutExtension($([System.IO.Path]::GetFileNameWithoutExtension(&quot;%(Compile.Filename)&quot;)))).cs.md</DependentUpon>
+    </Compile>
+  </ItemGroup>
+</Project>

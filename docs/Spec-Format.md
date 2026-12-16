@@ -72,4 +72,5 @@ During `dotnet fp verify`, Floorplan checks:
 
 All generated and agent-authored C# implementation artifacts use the `*.g.cs` extension:
 - Collapsed in GitHub PR diffs via `*.g.cs linguist-generated=true` in `.gitattributes`.
+- Automatically nested underneath their sibling `*.cs.md` spec in Visual Studio, JetBrains Rider, and VS Code (C# Dev Kit) via `Floorplan.Analyzers`'s MSBuild `<DependentUpon>` targets (opt out with `<FloorplanAutoNestGeneratedFiles>false</FloorplanAutoNestGeneratedFiles>`), and in VS Code's file explorer via `.vscode/settings.json` configured by `dotnet fp init`.
 - Explicitly inspected by Floorplan Roslyn analyzers (`GeneratedCodeAnalysisFlags.Analyze | GeneratedCodeAnalysisFlags.ReportDiagnostics`).

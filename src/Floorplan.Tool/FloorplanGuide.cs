@@ -9,6 +9,7 @@ internal static class FloorplanGuide
     public const string AgentsMarkerStart = "<!-- floorplan:start -->";
     public const string AgentsMarkerEnd = "<!-- floorplan:end -->";
     public const string GitAttributesRule = "*.g.cs linguist-generated=true";
+    public const string VsCodeFileNestingValue = "${capture}.g.cs, ${capture}.*.g.cs";
 
     public const string AgentsSnippet = """
         <!-- floorplan:start -->
@@ -62,7 +63,7 @@ internal static class FloorplanGuide
     public const string CoreSection = """
         # Verified Cores, Shells & `*.g.cs` Conventions
 
-        - Put generated and agent-authored Floorplan implementations in **`*.g.cs`** files so `.gitattributes` (`*.g.cs linguist-generated=true`) collapses them in human PR diffs.
+        - Put generated and agent-authored Floorplan implementations in **`*.g.cs`** files so `.gitattributes` (`*.g.cs linguist-generated=true`) collapses them in human PR diffs, and `Floorplan.Analyzers` automatically nests them underneath sibling `*.cs.md` specs in Visual Studio, Rider, and VS Code via MSBuild `<DependentUpon>` (plus `.vscode/settings.json` from `dotnet fp init`).
         - Mark pure business-rule classes/structs with `[FloorplanCore("RelativeSpec.cs.md")]` (Z3-provable value types & other `[FloorplanCore]` types only).
         - Mark SDK adapter interfaces with `[FloorplanCapability("RelativeSpec.cs.md")]` (implemented by thin human-reviewed `.cs` adapters in `Infrastructure/`).
         - Mark capability-confined orchestration handlers with `[FloorplanShell("RelativeSpec.cs.md")]` (may inject only `[FloorplanCore]`, `[FloorplanCapability]`, `[FloorplanShell]`, or `TimeProvider`).
