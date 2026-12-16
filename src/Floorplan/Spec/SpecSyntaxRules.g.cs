@@ -22,8 +22,23 @@ public static class SpecSyntaxRules
         return heading switch
         {
             "Permissions" => SpecSectionKind.Permissions,
+            "Limits" => SpecSectionKind.Limits,
             "Behavior" => SpecSectionKind.Behavior,
             _ => SpecSectionKind.Other,
+        };
+    }
+
+    /// <summary>
+    /// Classifies an <c>- Overflow:</c> directive value into an <see cref="OverflowMode"/>.
+    /// </summary>
+    /// <param name="value">Trimmed overflow mode value.</param>
+    /// <returns>Classified <see cref="OverflowMode"/>.</returns>
+    public static OverflowMode ClassifyOverflowMode(string value)
+    {
+        return value switch
+        {
+            "checked" => OverflowMode.Checked,
+            _ => OverflowMode.Unbounded,
         };
     }
 

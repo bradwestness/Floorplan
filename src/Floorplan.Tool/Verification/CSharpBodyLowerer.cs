@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using Floorplan.Verification;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Operations;
 
@@ -7,41 +6,59 @@ namespace Floorplan.Tool.Verification;
 
 /// <summary>
 /// Lowers a pure <c>[FloorplanCore]</c> C# method's Roslyn <see cref="IOperation"/> body
-/// (arithmetic, boolean ops, string ops, enum/char literals, <c>if</c>/<c>else</c>, and <c>switch</c> expressions)
-/// into an exact SMT-LIB2 term over its parameter names.
+/// (integers, <c>decimal</c>, booleans, strings, enums, <c>readonly record struct</c> values,
+/// cross-core helper calls, <c>if</c>/<c>else</c>, and <c>switch</c> expressions) into SMT-LIB2.
 /// </summary>
 internal static class CSharpBodyLowerer
 {
-    public static string LowerMethodBody(IMethodSymbol method, IOperation bodyOperation)
+    public static LoweredValue LowerMethodBody(
+        IMethodSymbol method,
+        IOperation bodyOperation,
+        LoweringContext context,
+        ImmutableDictionary<string, LoweredValue>? initialEnv = null,
+        string pathCondition = "true")
     {
-        ImmutableDictionary<string, string> env = method.Parameters
-            .ToImmutableDictionary(static p => p.Name, static p => p.Name, StringComparer.Ordinal);
+        ImmutableDictionary<string, LoweredValue> env = initialEnv ?? BuildInitialEnvironment(method);
 
         if (bodyOperation is IBlockOperation block)
         {
-            return LowerStatements(block.Operations, 0, env);
+            return LowerStatements(block.Operations, 0, env, context, pathCondition);
         }
 
         if (bodyOperation is IMethodBodyOperation methodBody)
         {
             if (methodBody.BlockBody is not null)
             {
-                return LowerStatements(methodBody.BlockBody.Operations, 0, env);
+                return LowerStatements(methodBody.BlockBody.Operations, 0, env, context, pathCondition);
             }
 
             if (methodBody.ExpressionBody is not null)
             {
-                return LowerStatements(methodBody.ExpressionBody.Operations, 0, env);
+                return LowerStatements(methodBody.ExpressionBody.Operations, 0, env, context, pathCondition);
             }
         }
 
         throw new NotSupportedException($"Unsupported method body shape '{bodyOperation.Kind}' on '{method.Name}'.");
     }
 
-    private static string LowerStatements(
+    private static ImmutableDictionary<string, LoweredValue> BuildInitialEnvironment(IMethodSymbol method)
+    {
+        ImmutableDictionary<string, LoweredValue>.Builder builder =
+            ImmutableDictionary.CreateBuilder<string, LoweredValue>(StringComparer.Ordinal);
+        foreach (IParameterSymbol param in method.Parameters)
+        {
+            builder[param.Name] = StructSmtHelper.CreateParameterValue(param.Name, param.Type);
+        }
+
+        return builder.ToImmutable();
+    }
+
+    private static LoweredValue LowerStatements(
         ImmutableArray<IOperation> statements,
         int index,
-        ImmutableDictionary<string, string> env)
+        ImmutableDictionary<string, LoweredValue> env,
+        LoweringContext context,
+        string pathCondition)
     {
         if (index >= statements.Length)
         {
@@ -53,60 +70,69 @@ internal static class CSharpBodyLowerer
         switch (current)
         {
             case IReturnOperation ret when ret.ReturnedValue is not null:
-                return LowerExpression(ret.ReturnedValue, env);
+                return LowerExpression(ret.ReturnedValue, env, context, pathCondition);
 
             case IVariableDeclarationGroupOperation declGroup:
-                ImmutableDictionary<string, string> nextEnv = ApplyDeclarations(declGroup, env);
-                return LowerStatements(statements, index + 1, nextEnv);
+                ImmutableDictionary<string, LoweredValue> nextEnv = ApplyDeclarations(declGroup, env, context, pathCondition);
+                return LowerStatements(statements, index + 1, nextEnv, context, pathCondition);
 
             case IExpressionStatementOperation { Operation: ISimpleAssignmentOperation assign }:
-                ImmutableDictionary<string, string> assignedEnv = ApplyAssignment(assign, env);
-                return LowerStatements(statements, index + 1, assignedEnv);
+                ImmutableDictionary<string, LoweredValue> assignedEnv = ApplyAssignment(assign, env, context, pathCondition);
+                return LowerStatements(statements, index + 1, assignedEnv, context, pathCondition);
 
             case IConditionalOperation conditional:
-                return LowerConditionalStatement(conditional, statements, index + 1, env);
+                return LowerConditionalStatement(conditional, statements, index + 1, env, context, pathCondition);
 
             case IBlockOperation nestedBlock:
-                return LowerSequenceWithContinuation(nestedBlock.Operations, statements, index + 1, env);
+                return LowerSequenceWithContinuation(nestedBlock.Operations, statements, index + 1, env, context, pathCondition);
 
             default:
                 throw new NotSupportedException($"Statement kind '{current.Kind}' is not yet supported by the Floorplan Z3 lowerer.");
         }
     }
 
-    private static string LowerConditionalStatement(
+    private static LoweredValue LowerConditionalStatement(
         IConditionalOperation conditional,
         ImmutableArray<IOperation> outerStatements,
         int nextIndex,
-        ImmutableDictionary<string, string> env)
+        ImmutableDictionary<string, LoweredValue> env,
+        LoweringContext context,
+        string pathCondition)
     {
-        string condition = LowerExpression(conditional.Condition, env);
-        string whenTrue = LowerBranch(conditional.WhenTrue, outerStatements, nextIndex, env);
-        string whenFalse = conditional.WhenFalse is not null
-            ? LowerBranch(conditional.WhenFalse, outerStatements, nextIndex, env)
-            : LowerStatements(outerStatements, nextIndex, env);
+        string condition = LowerExpression(conditional.Condition, env, context, pathCondition).RequireScalar();
+        string truePath = ScalarOpLowerer.ConjoinPath(pathCondition, condition);
+        string falsePath = ScalarOpLowerer.ConjoinPath(pathCondition, $"(not {condition})");
 
-        return $"(ite {condition} {whenTrue} {whenFalse})";
+        LoweredValue whenTrue = LowerBranch(conditional.WhenTrue, outerStatements, nextIndex, env, context, truePath);
+        LoweredValue whenFalse = conditional.WhenFalse is not null
+            ? LowerBranch(conditional.WhenFalse, outerStatements, nextIndex, env, context, falsePath)
+            : LowerStatements(outerStatements, nextIndex, env, context, falsePath);
+
+        return StructSmtHelper.MergeConditional(condition, whenTrue, whenFalse);
     }
 
-    private static string LowerBranch(
+    private static LoweredValue LowerBranch(
         IOperation branch,
         ImmutableArray<IOperation> continuation,
         int nextIndex,
-        ImmutableDictionary<string, string> env)
+        ImmutableDictionary<string, LoweredValue> env,
+        LoweringContext context,
+        string pathCondition)
     {
         ImmutableArray<IOperation> branchOps = branch is IBlockOperation block
             ? block.Operations
             : ImmutableArray.Create(branch);
 
-        return LowerSequenceWithContinuation(branchOps, continuation, nextIndex, env);
+        return LowerSequenceWithContinuation(branchOps, continuation, nextIndex, env, context, pathCondition);
     }
 
-    private static string LowerSequenceWithContinuation(
+    private static LoweredValue LowerSequenceWithContinuation(
         ImmutableArray<IOperation> prefix,
         ImmutableArray<IOperation> continuation,
         int continuationStart,
-        ImmutableDictionary<string, string> env)
+        ImmutableDictionary<string, LoweredValue> env,
+        LoweringContext context,
+        string pathCondition)
     {
         ImmutableArray<IOperation>.Builder combined = ImmutableArray.CreateBuilder<IOperation>(
             prefix.Length + Math.Max(0, continuation.Length - continuationStart));
@@ -116,14 +142,16 @@ internal static class CSharpBodyLowerer
             combined.Add(continuation[i]);
         }
 
-        return LowerStatements(combined.MoveToImmutable(), 0, env);
+        return LowerStatements(combined.MoveToImmutable(), 0, env, context, pathCondition);
     }
 
-    private static ImmutableDictionary<string, string> ApplyDeclarations(
+    private static ImmutableDictionary<string, LoweredValue> ApplyDeclarations(
         IVariableDeclarationGroupOperation group,
-        ImmutableDictionary<string, string> env)
+        ImmutableDictionary<string, LoweredValue> env,
+        LoweringContext context,
+        string pathCondition)
     {
-        ImmutableDictionary<string, string> updated = env;
+        ImmutableDictionary<string, LoweredValue> updated = env;
         foreach (IVariableDeclarationOperation decl in group.Declarations)
         {
             foreach (IVariableDeclaratorOperation declarator in decl.Declarators)
@@ -134,98 +162,66 @@ internal static class CSharpBodyLowerer
                     throw new NotSupportedException($"Local variable '{declarator.Symbol.Name}' must be initialized in a verified core.");
                 }
 
-                updated = updated.SetItem(declarator.Symbol.Name, LowerExpression(initValue, updated));
+                updated = updated.SetItem(declarator.Symbol.Name, LowerExpression(initValue, updated, context, pathCondition));
             }
         }
 
         return updated;
     }
 
-    private static ImmutableDictionary<string, string> ApplyAssignment(
+    private static ImmutableDictionary<string, LoweredValue> ApplyAssignment(
         ISimpleAssignmentOperation assignment,
-        ImmutableDictionary<string, string> env)
+        ImmutableDictionary<string, LoweredValue> env,
+        LoweringContext context,
+        string pathCondition)
     {
         if (assignment.Target is not ILocalReferenceOperation localRef)
         {
             throw new NotSupportedException("Only local variable assignments are supported in a verified core.");
         }
 
-        return env.SetItem(localRef.Local.Name, LowerExpression(assignment.Value, env));
+        return env.SetItem(localRef.Local.Name, LowerExpression(assignment.Value, env, context, pathCondition));
     }
 
-    private static string LowerExpression(IOperation expr, ImmutableDictionary<string, string> env)
+    private static LoweredValue LowerExpression(
+        IOperation expr,
+        ImmutableDictionary<string, LoweredValue> env,
+        LoweringContext context,
+        string pathCondition)
     {
         return expr switch
         {
-            IConversionOperation conv => LowerExpression(conv.Operand, env),
-            IParenthesizedOperation paren => LowerExpression(paren.Operand, env),
-            ILiteralOperation lit => LowerLiteralValue(lit.ConstantValue.Value),
-            IFieldReferenceOperation fieldRef when fieldRef.ConstantValue.HasValue => LowerLiteralValue(fieldRef.ConstantValue.Value),
+            IConversionOperation conv => ScalarOpLowerer.LowerConversion(conv, op => LowerExpression(op, env, context, pathCondition)),
+            IParenthesizedOperation paren => LowerExpression(paren.Operand, env, context, pathCondition),
+            ILiteralOperation lit => LoweredValue.FromScalar(ScalarOpLowerer.LowerLiteralValue(lit.ConstantValue.Value)),
+            IDefaultValueOperation defOp when defOp.Type is not null => StructSmtHelper.CreateDefaultValue(defOp.Type),
+            IFieldReferenceOperation fieldRef => ScalarOpLowerer.LowerFieldReference(fieldRef, op => LowerExpression(op, env, context, pathCondition)),
             IParameterReferenceOperation paramRef => env[paramRef.Parameter.Name],
             ILocalReferenceOperation localRef => env[localRef.Local.Name],
-            IUnaryOperation unary => LowerUnary(unary, env),
-            IBinaryOperation binary => LowerBinary(binary, env),
-            IPropertyReferenceOperation propRef => PatternAndCallLowerer.LowerPropertyReference(propRef, op => LowerExpression(op, env)),
-            IInvocationOperation invocation => PatternAndCallLowerer.LowerInvocation(invocation, op => LowerExpression(op, env)),
-            ISwitchExpressionOperation switchExpr => PatternAndCallLowerer.LowerSwitchExpression(switchExpr, op => LowerExpression(op, env)),
-            IIsPatternOperation isPattern => PatternAndCallLowerer.LowerPattern(isPattern.Pattern, LowerExpression(isPattern.Value, env), op => LowerExpression(op, env)),
-            IConditionalOperation ternary when ternary.WhenFalse is not null =>
-                $"(ite {LowerExpression(ternary.Condition, env)} {LowerExpression(ternary.WhenTrue, env)} {LowerExpression(ternary.WhenFalse, env)})",
+            IUnaryOperation unary => ScalarOpLowerer.LowerUnary(unary, op => LowerExpression(op, env, context, pathCondition), context, pathCondition),
+            IBinaryOperation binary => ScalarOpLowerer.LowerBinary(binary, (op, p) => LowerExpression(op, env, context, p), context, pathCondition),
+            IObjectCreationOperation creation => StructSmtHelper.LowerObjectCreation(
+                creation,
+                op => LowerExpression(op, env, context, pathCondition)),
+            IPropertyReferenceOperation propRef => PatternAndCallLowerer.LowerPropertyReference(
+                propRef,
+                op => LowerExpression(op, env, context, pathCondition)),
+            IInvocationOperation invocation => PatternAndCallLowerer.LowerInvocation(
+                invocation,
+                op => LowerExpression(op, env, context, pathCondition),
+                context,
+                pathCondition),
+            ISwitchExpressionOperation switchExpr => PatternAndCallLowerer.LowerSwitchExpression(
+                switchExpr,
+                (op, p) => LowerExpression(op, env, context, p),
+                pathCondition),
+            IIsPatternOperation isPattern => LoweredValue.FromScalar(PatternAndCallLowerer.LowerPattern(
+                isPattern.Pattern,
+                LowerExpression(isPattern.Value, env, context, pathCondition).RequireScalar(),
+                op => LowerExpression(op, env, context, pathCondition).RequireScalar())),
+            IConditionalOperation { WhenFalse: { } falseBranch } ternary =>
+                ScalarOpLowerer.LowerTernary(ternary, falseBranch, (op, p) => LowerExpression(op, env, context, p), pathCondition),
             _ => throw new NotSupportedException($"Expression kind '{expr.Kind}' is not yet supported by the Floorplan Z3 lowerer."),
-        };
-    }
-
-    private static string LowerLiteralValue(object? value)
-    {
-        return value switch
-        {
-            bool b => b ? "true" : "false",
-            char c => SmtEncoder.FormatInt(c),
-            string s => SmtEncoder.FormatString(s),
-            sbyte v => SmtEncoder.FormatInt(v),
-            byte v => SmtEncoder.FormatInt(v),
-            short v => SmtEncoder.FormatInt(v),
-            ushort v => SmtEncoder.FormatInt(v),
-            int v => SmtEncoder.FormatInt(v),
-            uint v => SmtEncoder.FormatInt(v),
-            long v => SmtEncoder.FormatInt(v),
-            _ => throw new NotSupportedException($"Literal value '{value}' is not yet supported in SMT."),
-        };
-    }
-
-    private static string LowerUnary(IUnaryOperation unary, ImmutableDictionary<string, string> env)
-    {
-        string inner = LowerExpression(unary.Operand, env);
-        return unary.OperatorKind switch
-        {
-            UnaryOperatorKind.Minus => $"(- {inner})",
-            UnaryOperatorKind.Plus => inner,
-            UnaryOperatorKind.Not => $"(not {inner})",
-            _ => throw new NotSupportedException($"Unary operator '{unary.OperatorKind}' is not supported in SMT."),
-        };
-    }
-
-    private static string LowerBinary(IBinaryOperation binary, ImmutableDictionary<string, string> env)
-    {
-        string left = LowerExpression(binary.LeftOperand, env);
-        string right = LowerExpression(binary.RightOperand, env);
-
-        return binary.OperatorKind switch
-        {
-            BinaryOperatorKind.Add => $"(+ {left} {right})",
-            BinaryOperatorKind.Subtract => $"(- {left} {right})",
-            BinaryOperatorKind.Multiply => $"(* {left} {right})",
-            BinaryOperatorKind.Divide => $"(fp_div {left} {right})",
-            BinaryOperatorKind.Remainder => $"(fp_rem {left} {right})",
-            BinaryOperatorKind.Equals => $"(= {left} {right})",
-            BinaryOperatorKind.NotEquals => $"(not (= {left} {right}))",
-            BinaryOperatorKind.LessThan => $"(< {left} {right})",
-            BinaryOperatorKind.LessThanOrEqual => $"(<= {left} {right})",
-            BinaryOperatorKind.GreaterThan => $"(> {left} {right})",
-            BinaryOperatorKind.GreaterThanOrEqual => $"(>= {left} {right})",
-            BinaryOperatorKind.ConditionalAnd or BinaryOperatorKind.And => $"(and {left} {right})",
-            BinaryOperatorKind.ConditionalOr or BinaryOperatorKind.Or => $"(or {left} {right})",
-            _ => throw new NotSupportedException($"Binary operator '{binary.OperatorKind}' is not supported in SMT."),
         };
     }
 }

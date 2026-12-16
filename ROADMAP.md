@@ -3,9 +3,9 @@
 Forward-looking priorities for **Floorplan** in **Now / Next / Later** order. Shipped items move to [CHANGELOG.md](CHANGELOG.md).
 
 ## Now
-- Expand `CSharpBodyLowerer` & `SmtEncoder` to cover `decimal` (fixed-point scaled arithmetic), `readonly record struct` field access, `checked` overflow (`bv32`/`bv64`), and cross-`[FloorplanCore]` modular contract composition.
 - Persist Z3 proof cache on disk (`.floorplan-cache/`) and support Mermaid `stateDiagram-v2` exhaustive FSM verification in `dotnet fp verify`.
 - Source-generated boundary precondition guards (`*.g.cs`) from `Given` clauses and xUnit test generation from `*.cs.md` tables.
+- Bit-vector (`bv32`/`bv64`) exact two's-complement wrapping mode alongside `checked` and `unbounded` integer modes.
 
 ## Next
 - `dotnet fp mcp` JSON-RPC 2.0 MCP verification oracle exposing `verify_spec`, `parse_spec`, and version-locked `floorplan://guide/*` resources.

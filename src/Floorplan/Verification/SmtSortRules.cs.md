@@ -9,18 +9,20 @@ Z3-proved mappings from Floorplan/C# types and contract operators to SMT-LIB2 so
 
 ### `MapTypeNameToSort(typeName: string) -> string`
 
-Maps a Floorplan or C# type name to `"Bool"`, `"Int"`, `"String"`, or `""` when unsupported.
+Maps a Floorplan or C# type name to `"Bool"`, `"Int"`, `"Real"`, `"String"`, or `""` when unsupported.
 
 - When `typeName == "bool" or typeName == "Boolean" or typeName == "System.Boolean"`, returns `result == "Bool"`
+- When `typeName == "decimal" or typeName == "Decimal" or typeName == "System.Decimal"`, returns `result == "Real"`
 - When `typeName == "string" or typeName == "String" or typeName == "System.String" or typeName == "text"`, returns `result == "String"`
 - When `typeName == "int" or typeName == "long" or typeName == "Int32" or typeName == "Int64"`, returns `result == "Int"`
-- Returns `result == "Bool" or result == "Int" or result == "String" or result == ""`
+- Returns `result == "Bool" or result == "Int" or result == "Real" or result == "String" or result == ""`
 
 | typeName | returns |
 | --- | --- |
 | "bool" | "Bool" |
 | "int" | "Int" |
 | "long" | "Int" |
+| "decimal" | "Real" |
 | "string" | "String" |
 | "text" | "String" |
 | "Guid" | "" |

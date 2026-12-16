@@ -52,9 +52,10 @@ internal static class FloorplanGuide
         Key rules:
         - Top-level `# <Namespace/Name>` heading is required.
         - `## Permissions` declares allowed capabilities (`- Only: \`pure\``, or comma-separated capabilities).
-        - `## Behavior` lists public operations as `### \`Name(param: type) -> returnType\``.
-        - Contracts use `- Given \`...\``, `- Returns \`...\``, and `- When \`cond\`, returns \`post\`` (or `, then \`post\``).
-        - Inline Markdown tables directly under `### \`...\`` provide executable examples.
+        - Optional `## Limits` declares verification bounds (`- Overflow: checked | unbounded`).
+        - `## Behavior` lists public operations as `### \`Name(param: type) -> returnType\`` (supporting `int`, `long`, `decimal`, `bool`, `string`, `enum`, and `readonly record struct`).
+        - Contracts use `- Given \`...\``, `- Returns \`...\``, and `- When \`cond\`, returns \`post\`` (or `, then \`post\``), with dotted struct fields (`order.Subtotal`, `result.Total`) and string helpers (`len`, `starts_with`, `ends_with`, `contains`).
+        - Inline Markdown tables directly under `### \`...\`` provide executable examples (including positional `Order(1, 10.00)` and named `Order { Id: 1, Total: 10.00 }` struct literals).
         """;
 
     public const string CoreSection = """

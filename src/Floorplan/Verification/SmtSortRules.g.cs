@@ -20,6 +20,7 @@ public static class SmtSortRules
         return typeName switch
         {
             "bool" or "Boolean" or "System.Boolean" => "Bool",
+            "decimal" or "Decimal" or "System.Decimal" => "Real",
             "string" or "String" or "System.String" or "text" => "String",
             "int" or "long" or "short" or "sbyte" or "byte" or "uint" or "ulong" or "ushort"
                 or "char" or "Int32" or "Int64" or "System.Int32" or "System.Int64" => "Int",

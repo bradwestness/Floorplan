@@ -11,7 +11,10 @@ namespace Floorplan.Tool.Verification;
 /// </summary>
 internal static class CoreProofRunner
 {
-    public static async Task<VerifyReport> VerifyDirectoryAsync(string targetPath, Z3Solver solver)
+    public static async Task<VerifyReport> VerifyDirectoryAsync(
+        string targetPath,
+        Z3Solver solver,
+        bool forceOverflowCheck = false)
     {
         string fullRoot = Path.GetFullPath(targetPath);
         if (!Directory.Exists(fullRoot))
@@ -59,7 +62,8 @@ internal static class CoreProofRunner
                 continue;
             }
 
-            VerifySpecAgainstCore(compilation, specFileName, spec, core, solver, issues, ref proved, ref exampleRows);
+            OverflowMode effectiveOverflow = forceOverflowCheck ? OverflowMode.Checked : spec.Overflow;
+            VerifySpecAgainstCore(compilation, specFileName, spec, core, effectiveOverflow, solver, issues, ref proved, ref exampleRows);
         }
 
         return new VerifyReport(issues.Count == 0, parsedSpecs.Count, proved, exampleRows, issues);
@@ -70,6 +74,7 @@ internal static class CoreProofRunner
         string specFileName,
         FloorplanSpec spec,
         CoreBinding core,
+        OverflowMode overflowMode,
         Z3Solver solver,
         List<VerifyIssue> issues,
         ref int proved,
@@ -92,7 +97,16 @@ internal static class CoreProofRunner
                 continue;
             }
 
-            proved += ContractProver.ProveContracts(specFileName, fn, methodSymbol, core.Model, methodSyntax, solver, issues);
+            proved += ContractProver.ProveContracts(
+                compilation,
+                specFileName,
+                fn,
+                methodSymbol,
+                core.Model,
+                methodSyntax,
+                overflowMode,
+                solver,
+                issues);
 
             if (fn.Examples is not null && fn.Examples.Rows.Count > 0)
             {

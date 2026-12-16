@@ -12,14 +12,29 @@ Z3-proved classification and bounds predicates used by Floorplan's `*.cs.md` par
 Classifies a level-2 Markdown heading inside a `*.cs.md` document.
 
 - When `heading == "Permissions"`, returns `result == SpecSectionKind.Permissions`
+- When `heading == "Limits"`, returns `result == SpecSectionKind.Limits`
 - When `heading == "Behavior"`, returns `result == SpecSectionKind.Behavior`
-- When `heading != "Permissions" and heading != "Behavior"`, returns `result == SpecSectionKind.Other`
+- When `heading != "Permissions" and heading != "Limits" and heading != "Behavior"`, returns `result == SpecSectionKind.Other`
 
 | heading | returns |
 | --- | --- |
 | "Permissions" | Permissions |
+| "Limits" | Limits |
 | "Behavior" | Behavior |
 | "Notes" | Other |
+
+### `ClassifyOverflowMode(value: string) -> OverflowMode`
+
+Classifies an `- Overflow:` setting from `## Limits`.
+
+- When `value == "checked"`, returns `result == OverflowMode.Checked`
+- When `value != "checked"`, returns `result == OverflowMode.Unbounded`
+
+| value | returns |
+| --- | --- |
+| "checked" | Checked |
+| "unbounded" | Unbounded |
+| "int" | Unbounded |
 
 ### `ClassifyKeyword(word: string) -> ContractTokenKind`
 

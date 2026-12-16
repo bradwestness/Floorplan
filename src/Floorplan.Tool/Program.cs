@@ -146,7 +146,7 @@ public static class Program
         stdout.WriteLine("Usage:");
         stdout.WriteLine("  dotnet fp init [dir] [--sync] [--sample]   Bootstrap .gitattributes, AGENTS.md, and Floorplan agent skill");
         stdout.WriteLine("  dotnet fp guide [all|spec|core|workflow]   Print version-locked spec format & agent workflow guide");
-        stdout.WriteLine("  dotnet fp verify [dir] [--json]            Run Roslyn boundary checks, Z3 proofs, and spec examples");
+        stdout.WriteLine("  dotnet fp verify [dir] [--json] [--overflow] Run Roslyn checks, Z3 proofs, and spec examples");
         stdout.WriteLine("  dotnet fp parse <spec.cs.md>               Parse a spec and print its JSON AST");
         stdout.WriteLine("  dotnet fp check [path]                     Validate all *.cs.md specs under a file or directory");
         stdout.WriteLine("  dotnet fp --version                        Print CLI version");

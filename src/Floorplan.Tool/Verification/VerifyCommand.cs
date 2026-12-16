@@ -35,15 +35,15 @@ internal static class VerifyCommand
 
     public static async Task<int> RunAsync(string[] args, TextWriter stdout, TextWriter stderr, Z3Solver? solver = null)
     {
-        if (!TryParseArgs(args, out string targetPath, out bool jsonOutput, out string? error))
+        if (!TryParseArgs(args, out string targetPath, out bool jsonOutput, out bool forceOverflow, out string? error))
         {
             stderr.WriteLine(error);
-            stderr.WriteLine("Usage: dotnet fp verify [directory] [--json]");
+            stderr.WriteLine("Usage: dotnet fp verify [directory] [--json] [--overflow]");
             return 2;
         }
 
         VerifyReport report = await CoreProofRunner
-            .VerifyDirectoryAsync(targetPath, solver ?? new Z3Solver())
+            .VerifyDirectoryAsync(targetPath, solver ?? new Z3Solver(), forceOverflow)
             .ConfigureAwait(false);
 
         if (jsonOutput)
@@ -58,10 +58,16 @@ internal static class VerifyCommand
         return CliRoutingRules.ComputeExitCode(usageError: false, failureCount: report.Issues.Count);
     }
 
-    private static bool TryParseArgs(string[] args, out string targetPath, out bool jsonOutput, out string? error)
+    private static bool TryParseArgs(
+        string[] args,
+        out string targetPath,
+        out bool jsonOutput,
+        out bool forceOverflow,
+        out string? error)
     {
         targetPath = ".";
         jsonOutput = false;
+        forceOverflow = false;
         error = null;
         bool hasPath = false;
 
@@ -70,6 +76,10 @@ internal static class VerifyCommand
             if (arg == "--json")
             {
                 jsonOutput = true;
+            }
+            else if (arg == "--overflow")
+            {
+                forceOverflow = true;
             }
             else if (arg.StartsWith('-'))
             {

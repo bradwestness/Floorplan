@@ -11,11 +11,26 @@ public enum SpecSectionKind
     /// <summary><c>## Permissions</c> capability section.</summary>
     Permissions,
 
+    /// <summary><c>## Limits</c> verification and budget section.</summary>
+    Limits,
+
     /// <summary><c>## Behavior</c> public API and contract section.</summary>
     Behavior,
 
     /// <summary>Unrecognized or narrative section.</summary>
     Other,
+}
+
+/// <summary>
+/// Arithmetic overflow verification mode for Z3 proofs.
+/// </summary>
+public enum OverflowMode
+{
+    /// <summary>Mathematical unbounded integers (default).</summary>
+    Unbounded,
+
+    /// <summary>Checked C# signed integer bounds (<c>int</c>/<c>long</c>) and non-zero divisor proofs.</summary>
+    Checked,
 }
 
 /// <summary>
@@ -25,11 +40,13 @@ public enum SpecSectionKind
 /// <param name="Summary">Optional narrative description beneath the top-level heading.</param>
 /// <param name="Permissions">Declared capability allowlist from <c>## Permissions</c>.</param>
 /// <param name="Functions">Publicly specified operations under <c>## Behavior</c>.</param>
+/// <param name="Overflow">Declared arithmetic overflow verification mode from <c>## Limits</c>.</param>
 public sealed record FloorplanSpec(
     string Name,
     string Summary,
     IReadOnlyList<string> Permissions,
-    IReadOnlyList<SpecFunction> Functions);
+    IReadOnlyList<SpecFunction> Functions,
+    OverflowMode Overflow = OverflowMode.Unbounded);
 
 /// <summary>
 /// A single function or operation declared under <c>## Behavior</c>.

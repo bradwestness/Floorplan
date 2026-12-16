@@ -69,6 +69,10 @@ public abstract record ContractExpr;
 /// <param name="Value">Signed 64-bit integer value.</param>
 public sealed record IntLiteralExpr(long Value) : ContractExpr;
 
+/// <summary>Exact base-10 decimal literal contract expression.</summary>
+/// <param name="Value">Decimal value.</param>
+public sealed record DecimalLiteralExpr(decimal Value) : ContractExpr;
+
 /// <summary>Boolean literal contract expression.</summary>
 /// <param name="Value">Boolean value.</param>
 public sealed record BoolLiteralExpr(bool Value) : ContractExpr;

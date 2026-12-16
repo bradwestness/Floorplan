@@ -11,6 +11,9 @@ public enum ContractTokenKind
     /// <summary>Integer literal.</summary>
     Number,
 
+    /// <summary>Base-10 decimal literal (e.g. <c>19.99</c>).</summary>
+    DecimalNumber,
+
     /// <summary>String literal.</summary>
     StringLiteral,
 
@@ -181,12 +184,19 @@ public static class ContractExprParser
     private static Token ReadNumber(string text, ref int index)
     {
         int start = index;
-        while (index < text.Length && (char.IsDigit(text[index]) || text[index] == '_'))
+        bool hasDot = false;
+        while (index < text.Length && (char.IsDigit(text[index]) || text[index] == '_' || (text[index] == '.' && !hasDot && index + 1 < text.Length && char.IsDigit(text[index + 1]))))
         {
+            if (text[index] == '.')
+            {
+                hasDot = true;
+            }
+
             index++;
         }
 
-        return new Token(ContractTokenKind.Number, text[start..index].Replace("_", string.Empty, StringComparison.Ordinal));
+        string cleaned = text[start..index].Replace("_", string.Empty, StringComparison.Ordinal);
+        return new Token(hasDot ? ContractTokenKind.DecimalNumber : ContractTokenKind.Number, cleaned);
     }
 
     private static Token ReadIdentifierOrKeyword(string text, ref int index)
@@ -384,6 +394,11 @@ public static class ContractExprParser
             if (Match(ContractTokenKind.Number))
             {
                 return new IntLiteralExpr(long.Parse(tok.Text, CultureInfo.InvariantCulture));
+            }
+
+            if (Match(ContractTokenKind.DecimalNumber))
+            {
+                return new DecimalLiteralExpr(decimal.Parse(tok.Text, CultureInfo.InvariantCulture));
             }
 
             if (Match(ContractTokenKind.StringLiteral))

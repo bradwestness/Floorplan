@@ -35,7 +35,8 @@ public static class SpecParser
             state.Name,
             string.Join(" ", state.SummaryLines),
             state.Permissions,
-            state.Functions);
+            state.Functions,
+            state.Overflow);
     }
 
     private static void ProcessLine(ParseState state, string trimmed, int lineNumber)
@@ -71,6 +72,12 @@ public static class SpecParser
             return;
         }
 
+        if (state.Section == SpecSectionKind.Limits)
+        {
+            ParseLimitLine(state, trimmed);
+            return;
+        }
+
         if (state.Section == SpecSectionKind.Behavior)
         {
             ParseBehaviorLine(state, trimmed, lineNumber);
@@ -91,6 +98,14 @@ public static class SpecParser
             {
                 state.Permissions.Add(cleaned);
             }
+        }
+    }
+
+    private static void ParseLimitLine(ParseState state, string trimmed)
+    {
+        if (TryStripBulletPrefix(trimmed, "Overflow:", out string raw))
+        {
+            state.Overflow = SpecSyntaxRules.ClassifyOverflowMode(raw.Trim('`', ' ').ToLowerInvariant());
         }
     }
 
@@ -324,6 +339,8 @@ public static class SpecParser
         public string Name { get; set; } = string.Empty;
 
         public SpecSectionKind Section { get; set; } = SpecSectionKind.Header;
+
+        public OverflowMode Overflow { get; set; } = OverflowMode.Unbounded;
 
         public List<string> SummaryLines { get; } = [];
 

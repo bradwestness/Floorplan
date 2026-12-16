@@ -156,7 +156,8 @@ internal static class ExampleTableRunner
 
         if (targetType == typeof(decimal))
         {
-            return decimal.Parse(numeric, CultureInfo.InvariantCulture);
+            string decText = numeric.EndsWith('m') || numeric.EndsWith('M') ? numeric[..^1] : numeric;
+            return decimal.Parse(decText, CultureInfo.InvariantCulture);
         }
 
         if (targetType.IsEnum)
@@ -173,7 +174,119 @@ internal static class ExampleTableRunner
                 : trimmed;
         }
 
+        if (targetType.IsValueType && !targetType.IsPrimitive)
+        {
+            return ParseStructValue(trimmed, targetType);
+        }
+
         throw new NotSupportedException($"Example table value parsing for type '{targetType.Name}' is not supported.");
+    }
+
+    private static object ParseStructValue(string raw, Type structType)
+    {
+        int openParen = raw.IndexOf('(', StringComparison.Ordinal);
+        int closeParen = raw.LastIndexOf(')');
+        if (openParen >= 0 && closeParen > openParen)
+        {
+            string inner = raw[(openParen + 1)..closeParen];
+            string[] parts = SplitTopLevelArgs(inner);
+            ConstructorInfo? ctor = structType
+                .GetConstructors(BindingFlags.Public | BindingFlags.Instance)
+                .FirstOrDefault(c => c.GetParameters().Length == parts.Length);
+
+            if (ctor is not null)
+            {
+                ParameterInfo[] ctorParams = ctor.GetParameters();
+                object?[] ctorArgs = new object?[ctorParams.Length];
+                for (int i = 0; i < ctorParams.Length; i++)
+                {
+                    ctorArgs[i] = ParseValue(parts[i], ctorParams[i].ParameterType);
+                }
+
+                return ctor.Invoke(ctorArgs);
+            }
+        }
+
+        int openBrace = raw.IndexOf('{', StringComparison.Ordinal);
+        int closeBrace = raw.LastIndexOf('}');
+        if (openBrace >= 0 && closeBrace > openBrace)
+        {
+            string inner = raw[(openBrace + 1)..closeBrace];
+            var namedValues = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string entry in SplitTopLevelArgs(inner))
+            {
+                int colon = entry.IndexOf(':', StringComparison.Ordinal);
+                if (colon > 0)
+                {
+                    namedValues[entry[..colon].Trim()] = entry[(colon + 1)..].Trim();
+                }
+            }
+
+            ConstructorInfo? ctor = structType
+                .GetConstructors(BindingFlags.Public | BindingFlags.Instance)
+                .FirstOrDefault(c => c.GetParameters().Length == namedValues.Count);
+
+            if (ctor is not null)
+            {
+                ParameterInfo[] ctorParams = ctor.GetParameters();
+                object?[] ctorArgs = new object?[ctorParams.Length];
+                for (int i = 0; i < ctorParams.Length; i++)
+                {
+                    string key = ctorParams[i].Name ?? string.Empty;
+                    if (!namedValues.TryGetValue(key, out string? rawField))
+                    {
+                        throw new FormatException($"Struct literal '{raw}' for '{structType.Name}' is missing field '{key}'.");
+                    }
+
+                    ctorArgs[i] = ParseValue(rawField, ctorParams[i].ParameterType);
+                }
+
+                return ctor.Invoke(ctorArgs);
+            }
+        }
+
+        throw new FormatException($"Could not parse struct literal '{raw}' for type '{structType.Name}'.");
+    }
+
+    private static string[] SplitTopLevelArgs(string text)
+    {
+        var items = new List<string>();
+        int start = 0;
+        int depth = 0;
+        bool inQuotes = false;
+
+        for (int i = 0; i < text.Length; i++)
+        {
+            char ch = text[i];
+            if (ch == '"')
+            {
+                inQuotes = !inQuotes;
+            }
+            else if (!inQuotes)
+            {
+                if (ch is '(' or '{')
+                {
+                    depth++;
+                }
+                else if (ch is ')' or '}')
+                {
+                    depth--;
+                }
+                else if (ch == ',' && depth == 0)
+                {
+                    items.Add(text[start..i].Trim());
+                    start = i + 1;
+                }
+            }
+        }
+
+        string tail = text[start..].Trim();
+        if (tail.Length > 0)
+        {
+            items.Add(tail);
+        }
+
+        return [.. items];
     }
 
     private sealed class CollectibleContext() : AssemblyLoadContext(isCollectible: true)
