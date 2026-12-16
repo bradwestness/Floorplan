@@ -9,26 +9,37 @@ using Microsoft.CodeAnalysis.Emit;
 namespace Floorplan.Tool.Verification;
 
 /// <summary>
+/// Structured failure reported by <see cref="ExampleTableRunner"/> including concrete row inputs and expected/actual outputs.
+/// </summary>
+internal sealed record ExampleFailure(
+    string Message,
+    IReadOnlyDictionary<string, string>? Inputs = null,
+    string? Expected = null,
+    string? Actual = null);
+
+/// <summary>
 /// Compiles pure <c>[FloorplanCore]</c> types into an in-memory collectible assembly and executes
 /// every inline Markdown example table row declared in their <c>*.cs.v.md</c> specifications.
 /// </summary>
 internal static class ExampleTableRunner
 {
-    public static IReadOnlyList<string> RunExamples(
+    public static IReadOnlyList<ExampleFailure> RunExamples(
         CSharpCompilation compilation,
         string typeFullName,
         SpecFunction specFunction,
+        out int rowsExecuted,
         IReadOnlyList<SpecConstant>? constants = null,
         bool suppressExecution = false)
     {
+        rowsExecuted = 0;
         if (specFunction.Examples is null || specFunction.Examples.Rows.Count == 0)
         {
             return [];
         }
 
-        if (!specFunction.Examples.Headers.Any(static h => string.Equals(h, "returns", StringComparison.OrdinalIgnoreCase)))
+        if (FindColumnIndex(specFunction.Examples.Headers, "returns") < 0)
         {
-            return ["Example table is missing required 'returns' column."];
+            return [new ExampleFailure("Example table is missing required 'returns' column.")];
         }
 
         if (suppressExecution)
@@ -42,10 +53,17 @@ internal static class ExampleTableRunner
         EmitResult emitResult = compilation.Emit(peStream);
         if (!emitResult.Success)
         {
-            string errors = string.Join("; ", emitResult.Diagnostics
-                .Where(static d => d.Severity == DiagnosticSeverity.Error)
-                .Select(static d => d.GetMessage(CultureInfo.InvariantCulture)));
-            return [$"Failed to emit in-memory assembly for example execution: {errors}"];
+            List<string> errorMessages = [];
+            foreach (Diagnostic diagnostic in emitResult.Diagnostics)
+            {
+                if (diagnostic.Severity == DiagnosticSeverity.Error)
+                {
+                    errorMessages.Add(diagnostic.GetMessage(CultureInfo.InvariantCulture));
+                }
+            }
+
+            string errors = string.Join("; ", errorMessages);
+            return [new ExampleFailure($"Failed to emit in-memory assembly for example execution: {errors}")];
         }
 
         peStream.Position = 0;
@@ -56,16 +74,16 @@ internal static class ExampleTableRunner
             Type? targetType = assembly.GetType(typeFullName);
             if (targetType is null)
             {
-                return [$"Compiled type '{typeFullName}' not found for example execution."];
+                return [new ExampleFailure($"Compiled type '{typeFullName}' not found for example execution.")];
             }
 
-            MethodInfo? method = targetType.GetMethod(specFunction.Name, BindingFlags.Public | BindingFlags.Static);
-            if (method is null)
+            if (!TryResolveTargetMethod(targetType, specFunction, out MethodInfo? method, out string? resolveError)
+                || method is null)
             {
-                return [$"Public static method '{typeFullName}.{specFunction.Name}' not found for example execution."];
+                return [new ExampleFailure(resolveError ?? $"Public static method '{typeFullName}.{specFunction.Name}' not found for example execution.")];
             }
 
-            return EvaluateTable(method, specFunction.Examples, constantMap);
+            return EvaluateTable(method, specFunction.Examples, constantMap, out rowsExecuted);
         }
         finally
         {
@@ -73,14 +91,95 @@ internal static class ExampleTableRunner
         }
     }
 
-    private static List<string> EvaluateTable(MethodInfo method, SpecExampleTable table, Dictionary<string, string> constants)
+    private static bool TryResolveTargetMethod(
+        Type targetType,
+        SpecFunction specFunction,
+        out MethodInfo? resolved,
+        out string? error)
     {
-        var failures = new List<string>();
+        resolved = null;
+        error = null;
+        List<MethodInfo> arityMatches = [];
+        bool sawGenericMatch = false;
+
+        foreach (MethodInfo candidate in targetType.GetMethods(BindingFlags.Public | BindingFlags.Static))
+        {
+            if (!string.Equals(candidate.Name, specFunction.Name, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (candidate.GetParameters().Length != specFunction.Parameters.Count)
+            {
+                continue;
+            }
+
+            if (candidate.ContainsGenericParameters)
+            {
+                sawGenericMatch = true;
+                continue;
+            }
+
+            arityMatches.Add(candidate);
+        }
+
+        if (arityMatches.Count == 1)
+        {
+            resolved = arityMatches[0];
+            return true;
+        }
+
+        if (arityMatches.Count > 1)
+        {
+            List<MethodInfo> nameMatches = [];
+            foreach (MethodInfo candidate in arityMatches)
+            {
+                ParameterInfo[] candidateParams = candidate.GetParameters();
+                bool namesMatch = true;
+                for (int i = 0; i < candidateParams.Length; i++)
+                {
+                    if (!string.Equals(candidateParams[i].Name, specFunction.Parameters[i].Name, StringComparison.Ordinal))
+                    {
+                        namesMatch = false;
+                        break;
+                    }
+                }
+
+                if (namesMatch)
+                {
+                    nameMatches.Add(candidate);
+                }
+            }
+
+            if (nameMatches.Count == 1)
+            {
+                resolved = nameMatches[0];
+                return true;
+            }
+
+            error = $"Ambiguous public static overloads for '{targetType.FullName}.{specFunction.Name}' with {specFunction.Parameters.Count} parameter(s) during example execution.";
+            return false;
+        }
+
+        error = sawGenericMatch
+            ? $"Open generic method '{targetType.FullName}.{specFunction.Name}' cannot be invoked for example execution."
+            : $"Public static method '{targetType.FullName}.{specFunction.Name}' not found for example execution.";
+        return false;
+    }
+
+    private static List<ExampleFailure> EvaluateTable(
+        MethodInfo method,
+        SpecExampleTable table,
+        Dictionary<string, string> constants,
+        out int rowsExecuted)
+    {
+        rowsExecuted = 0;
+        var failures = new List<ExampleFailure>();
         ParameterInfo[] parameters = method.GetParameters();
         int returnsCol = FindColumnIndex(table.Headers, "returns");
         if (returnsCol < 0)
         {
-            failures.Add("Example table is missing required 'returns' column.");
+            failures.Add(new ExampleFailure("Example table is missing required 'returns' column."));
             return failures;
         }
 
@@ -91,7 +190,7 @@ internal static class ExampleTableRunner
             int col = FindColumnIndex(table.Headers, paramName);
             if (col < 0)
             {
-                failures.Add($"Example table is missing column for parameter '{paramName}'.");
+                failures.Add(new ExampleFailure($"Example table is missing column for parameter '{paramName}'."));
                 return failures;
             }
 
@@ -100,8 +199,9 @@ internal static class ExampleTableRunner
 
         for (int rowIndex = 0; rowIndex < table.Rows.Count; rowIndex++)
         {
+            rowsExecuted++;
             IReadOnlyList<string> row = table.Rows[rowIndex];
-            string? failure = EvaluateRow(method, parameters, paramCols, returnsCol, row, rowIndex + 1, constants);
+            ExampleFailure? failure = EvaluateRow(method, parameters, paramCols, returnsCol, row, rowIndex + 1, constants);
             if (failure is not null)
             {
                 failures.Add(failure);
@@ -111,7 +211,7 @@ internal static class ExampleTableRunner
         return failures;
     }
 
-    private static string? EvaluateRow(
+    private static ExampleFailure? EvaluateRow(
         MethodInfo method,
         ParameterInfo[] parameters,
         int[] paramCols,
@@ -120,6 +220,32 @@ internal static class ExampleTableRunner
         int oneBasedRow,
         Dictionary<string, string> constants)
     {
+        var rowInputs = new Dictionary<string, string>(StringComparer.Ordinal);
+        int maxCol = returnsCol;
+        for (int i = 0; i < parameters.Length; i++)
+        {
+            if (paramCols[i] > maxCol)
+            {
+                maxCol = paramCols[i];
+            }
+
+            if (paramCols[i] < row.Count)
+            {
+                string paramName = parameters[i].Name ?? $"arg{i}";
+                rowInputs[paramName] = row[paramCols[i]];
+            }
+        }
+
+        string? expectedRaw = returnsCol < row.Count ? row[returnsCol] : null;
+        IReadOnlyDictionary<string, string>? recordedInputs = rowInputs.Count > 0 ? rowInputs : null;
+        if (maxCol >= row.Count)
+        {
+            return new ExampleFailure(
+                $"Example row {oneBasedRow} has {row.Count} column(s) but table requires at least {maxCol + 1}.",
+                recordedInputs,
+                Expected: expectedRaw);
+        }
+
         try
         {
             object?[] args = new object?[parameters.Length];
@@ -135,7 +261,13 @@ internal static class ExampleTableRunner
 
             if (!Equals(expected, actual))
             {
-                return $"Example row {oneBasedRow} failed: expected '{expected}', got '{actual}'.";
+                string expectedText = FormatValue(expected);
+                string actualText = FormatValue(actual);
+                return new ExampleFailure(
+                    $"Example row {oneBasedRow} failed: expected '{expectedText}', got '{actualText}'.",
+                    recordedInputs,
+                    expectedText,
+                    actualText);
             }
 
             return null;
@@ -143,12 +275,28 @@ internal static class ExampleTableRunner
         catch (TargetInvocationException ex)
         {
             string innerMsg = ex.InnerException?.Message ?? ex.Message;
-            return $"Example row {oneBasedRow} threw {ex.InnerException?.GetType().Name ?? ex.GetType().Name}: {innerMsg}";
+            return new ExampleFailure(
+                $"Example row {oneBasedRow} threw {ex.InnerException?.GetType().Name ?? ex.GetType().Name}: {innerMsg}",
+                recordedInputs,
+                Expected: expectedRaw);
         }
-        catch (Exception ex) when (ex is FormatException or OverflowException or ArgumentException or NotSupportedException)
+        catch (Exception ex) when (ex is FormatException
+            or OverflowException
+            or ArgumentException
+            or NotSupportedException
+            or InvalidOperationException
+            or AmbiguousMatchException)
         {
-            return $"Example row {oneBasedRow} failed: {ex.Message}";
+            return new ExampleFailure(
+                $"Example row {oneBasedRow} failed: {ex.Message}",
+                recordedInputs,
+                Expected: expectedRaw);
         }
+    }
+
+    private static string FormatValue(object? value)
+    {
+        return value is null ? "null" : Convert.ToString(value, CultureInfo.InvariantCulture) ?? "null";
     }
 
     private static Dictionary<string, string> BuildConstantMap(IReadOnlyList<SpecConstant>? constants)

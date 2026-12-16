@@ -260,9 +260,12 @@ internal static class FsmVerifier
 
     private static string BuildEnumDomainFormula(string symbolName, FsmEnumMap enumMap)
     {
-        List<string> clauses = enumMap.ValuesInOrder
-            .Select(v => $"(= {symbolName} {SmtEncoder.FormatInt(v)})")
-            .ToList();
+        List<string> clauses = [];
+        foreach (long v in enumMap.ValuesInOrder)
+        {
+            clauses.Add($"(= {symbolName} {SmtEncoder.FormatInt(v)})");
+        }
+
         return CombineOr(clauses);
     }
 
@@ -334,9 +337,12 @@ internal static class FsmVerifier
 
     private static SpecFunction BuildSyntheticSpecFunction(IMethodSymbol method)
     {
-        List<SpecParameter> parameters = method.Parameters
-            .Select(static p => new SpecParameter(p.Name, p.Type.Name))
-            .ToList();
+        List<SpecParameter> parameters = [];
+        foreach (IParameterSymbol p in method.Parameters)
+        {
+            parameters.Add(new SpecParameter(p.Name, p.Type.Name));
+        }
+
         return new SpecFunction(method.Name, parameters, method.ReturnType.Name, [], null);
     }
 }

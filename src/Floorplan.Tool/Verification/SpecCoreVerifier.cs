@@ -24,12 +24,13 @@ internal static class SpecCoreVerifier
         ref int cached,
         ref int exampleRows,
         ref int stateMachinesVerified,
+        ref int fuzzRuns,
         IReadOnlySet<string>? functionFilter = null,
         HashSet<string>? matchedFunctions = null,
         bool skipExamplesAndFsm = false,
         bool suppressInProcessExecution = false)
     {
-        if (functionFilter is { Count: > 0 } && !spec.Functions.Any(f => functionFilter.Contains(f.Name)))
+        if (functionFilter is { Count: > 0 } && !HasAnyMatchingFunction(spec.Functions, functionFilter))
         {
             return;
         }
@@ -56,9 +57,7 @@ internal static class SpecCoreVerifier
             }
 
             matchedFunctions?.Add(fn.Name);
-            MethodDeclarationSyntax? methodSyntax = core.Syntax.Members
-                .OfType<MethodDeclarationSyntax>()
-                .FirstOrDefault(m => string.Equals(m.Identifier.Text, fn.Name, StringComparison.Ordinal));
+            MethodDeclarationSyntax? methodSyntax = FindMethodSyntax(core.Syntax, fn.Name);
 
             if (methodSyntax is null || core.Model.GetDeclaredSymbol(methodSyntax) is not IMethodSymbol methodSymbol)
             {
@@ -87,7 +86,7 @@ internal static class SpecCoreVerifier
 
             if (!skipExamplesAndFsm)
             {
-                RunExamplesAndFuzz(compilation, specFileName, spec, core, fn, issues, ref exampleRows, suppressInProcessExecution);
+                RunExamplesAndFuzz(compilation, specFileName, spec, core, fn, issues, ref exampleRows, ref fuzzRuns, suppressInProcessExecution);
             }
         }
 
@@ -114,25 +113,49 @@ internal static class SpecCoreVerifier
         SpecFunction fn,
         List<VerifyIssue> issues,
         ref int exampleRows,
+        ref int fuzzRuns,
         bool suppressInProcessExecution)
     {
         string typeFullName = core.Type.ToDisplayString();
 
         if (fn.Examples is not null && fn.Examples.Rows.Count > 0)
         {
-            exampleRows += fn.Examples.Rows.Count;
-            foreach (string failure in ExampleTableRunner.RunExamples(compilation, typeFullName, fn, spec.Constants, suppressInProcessExecution))
+            IReadOnlyList<ExampleFailure> exampleFailures = ExampleTableRunner.RunExamples(
+                compilation,
+                typeFullName,
+                fn,
+                out int rowsExecuted,
+                spec.Constants,
+                suppressInProcessExecution);
+            exampleRows += rowsExecuted;
+            foreach (ExampleFailure failure in exampleFailures)
             {
-                issues.Add(new VerifyIssue("examples", specFileName, fn.Name, failure));
+                issues.Add(new VerifyIssue(
+                    "examples",
+                    specFileName,
+                    fn.Name,
+                    failure.Message,
+                    Counterexample: failure.Inputs,
+                    Expected: failure.Expected,
+                    Actual: failure.Actual));
             }
         }
 
         if (!suppressInProcessExecution && fn.FuzzProperties.Count > 0)
         {
-            foreach (string failure in FuzzRunner.RunFuzzProperties(compilation, typeFullName, fn, spec.Constants))
+            IReadOnlyList<FuzzFailure> fuzzFailures = FuzzRunner.RunFuzzProperties(compilation, typeFullName, fn, spec.Constants, out int executed);
+            foreach (FuzzFailure failure in fuzzFailures)
             {
-                issues.Add(new VerifyIssue("fuzz", specFileName, fn.Name, failure));
+                issues.Add(new VerifyIssue(
+                    "fuzz",
+                    specFileName,
+                    fn.Name,
+                    failure.Message,
+                    Counterexample: failure.Inputs,
+                    WitnessSeed: failure.Seed));
             }
+
+            fuzzRuns += executed;
         }
     }
 
@@ -163,35 +186,16 @@ internal static class SpecCoreVerifier
                 ref proved,
                 ref cached);
 
-            if (fsm.TerminalCheckMethod is not null)
-            {
-                List<FsmMethodBinding> bindings = FsmBindingResolver.ResolveBindings(specFileName, fsm, core, []);
-                HashSet<INamedTypeSymbol> checkedEnums = new(SymbolEqualityComparer.Default);
-                foreach (FsmMethodBinding binding in bindings)
-                {
-                    if (!checkedEnums.Add(binding.StateEnum))
-                    {
-                        continue;
-                    }
-
-                    FsmEnumMap? stateMap = FsmEnumValidator.TryBuildEnumMap(specFileName, binding.Method.Name, binding.StateEnum, []);
-                    if (stateMap is not null && FsmEnumValidator.ValidateStateEnumCompleteness(specFileName, binding.Method.Name, fsm, stateMap, []))
-                    {
-                        FsmTerminalVerifier.VerifyTerminalCheck(
-                            compilation,
-                            specFileName,
-                            fsm,
-                            core,
-                            binding.StateEnum,
-                            stateMap,
-                            overflowMode,
-                            solver,
-                            issues,
-                            ref proved,
-                            ref cached);
-                    }
-                }
-            }
+            FsmTerminalVerifier.VerifyTerminalChecksForFsm(
+                compilation,
+                specFileName,
+                fsm,
+                core,
+                overflowMode,
+                solver,
+                issues,
+                ref proved,
+                ref cached);
 
             if (issues.Count == beforeFsmIssues)
             {
@@ -200,5 +204,31 @@ internal static class SpecCoreVerifier
         }
 
         return verifiedCount;
+    }
+
+    private static bool HasAnyMatchingFunction(IReadOnlyList<SpecFunction> functions, IReadOnlySet<string> filter)
+    {
+        foreach (SpecFunction fn in functions)
+        {
+            if (filter.Contains(fn.Name))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static MethodDeclarationSyntax? FindMethodSyntax(TypeDeclarationSyntax syntax, string methodName)
+    {
+        foreach (MemberDeclarationSyntax member in syntax.Members)
+        {
+            if (member is MethodDeclarationSyntax method && string.Equals(method.Identifier.Text, methodName, StringComparison.Ordinal))
+            {
+                return method;
+            }
+        }
+
+        return null;
     }
 }

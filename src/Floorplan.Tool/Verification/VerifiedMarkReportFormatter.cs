@@ -50,6 +50,7 @@ internal static class VerifiedMarkReportFormatter
             ["proofs_cached"] = report.ProofsCached,
             ["examples_checked"] = report.ExampleRowsChecked,
             ["state_machines_verified"] = report.StateMachinesVerified,
+            ["fuzz_runs"] = report.FuzzRuns,
         };
 
         var diagnostics = new JsonArray();
@@ -121,7 +122,7 @@ internal static class VerifiedMarkReportFormatter
             ["severity"] = "error",
         };
 
-        if (issue.Target.StartsWith("FP", StringComparison.Ordinal) && issue.Target.Length == 6)
+        if (IsFloorplanDiagnosticCode(issue.Target))
         {
             diag["code"] = issue.Target;
         }
@@ -148,7 +149,8 @@ internal static class VerifiedMarkReportFormatter
 
     private static JsonObject? TryBuildWitness(VerifyIssue issue)
     {
-        if (issue.Counterexample is null || issue.Counterexample.Count == 0)
+        bool hasInputs = issue.Counterexample is { Count: > 0 };
+        if (!hasInputs && issue.WitnessSeed is null && issue.Expected is null && issue.Actual is null)
         {
             return null;
         }
@@ -161,17 +163,49 @@ internal static class VerifiedMarkReportFormatter
             _ => "smt",
         };
 
-        var inputs = new JsonObject();
-        foreach (KeyValuePair<string, string> kv in issue.Counterexample.OrderBy(static p => p.Key, StringComparer.Ordinal))
-        {
-            inputs[kv.Key] = kv.Value;
-        }
-
-        return new JsonObject
+        var witness = new JsonObject
         {
             ["kind"] = kind,
-            ["inputs"] = inputs,
         };
+
+        if (issue.WitnessSeed is ulong seed)
+        {
+            witness["seed"] = seed;
+        }
+
+        if (hasInputs && issue.Counterexample is not null)
+        {
+            var inputs = new JsonObject();
+            foreach (KeyValuePair<string, string> kv in issue.Counterexample.OrderBy(static p => p.Key, StringComparer.Ordinal))
+            {
+                inputs[kv.Key] = kv.Value;
+            }
+
+            witness["inputs"] = inputs;
+        }
+
+        if (issue.Expected is not null)
+        {
+            witness["expected"] = issue.Expected;
+        }
+
+        if (issue.Actual is not null)
+        {
+            witness["actual"] = issue.Actual;
+        }
+
+        return witness;
+    }
+
+    private static bool IsFloorplanDiagnosticCode(string target)
+    {
+        return target.Length == 6
+            && target[0] == 'F'
+            && target[1] == 'P'
+            && char.IsAsciiDigit(target[2])
+            && char.IsAsciiDigit(target[3])
+            && char.IsAsciiDigit(target[4])
+            && char.IsAsciiDigit(target[5]);
     }
 
     private static string ResolveToolVersion()

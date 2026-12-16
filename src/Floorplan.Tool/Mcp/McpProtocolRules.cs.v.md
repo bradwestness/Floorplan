@@ -94,19 +94,21 @@ Normalizes an internal Floorplan verification stage to a normative `verifiedmark
 | "discover" | "tool" |
 | "solver" | "tool" |
 
-### `ResolveEffectiveOverflow(specOverflow: OverflowMode, requestedOverflow: OverflowMode, hasOverride: bool) -> OverflowMode`
+### `ResolveEffectiveOverflow(specOverflow: OverflowMode, hasExplicitOverflow: bool, requestedOverflow: OverflowMode, hasOverride: bool) -> OverflowMode`
 
-Enforces monotonic anti-cheat overflow selection: an explicit `## Limits` overflow mode declared in the specification can never be weakened or overridden by an MCP or CLI override flag.
+Enforces monotonic anti-cheat overflow selection: an explicit `## Limits` overflow mode declared in the specification (including explicit `unbounded`) can never be weakened or replaced by an MCP or CLI override flag.
 
 - When `not hasOverride`, returns `result == specOverflow`
-- When `hasOverride and specOverflow == OverflowMode.Unbounded`, returns `result == requestedOverflow`
-- When `hasOverride and specOverflow != OverflowMode.Unbounded`, returns `result == specOverflow`
+- When `hasOverride and (hasExplicitOverflow or specOverflow != OverflowMode.Unbounded)`, returns `result == specOverflow`
+- When `hasOverride and not hasExplicitOverflow and specOverflow == OverflowMode.Unbounded`, returns `result == requestedOverflow`
 
-| specOverflow | requestedOverflow | hasOverride | returns |
-| --- | --- | --- | --- |
-| Unbounded | Checked | false | Unbounded |
-| Unbounded | Checked | true | Checked |
-| Unbounded | BitVec32 | true | BitVec32 |
-| Checked | Unbounded | true | Checked |
-| BitVec32 | Checked | true | BitVec32 |
-| BitVec64 | Unbounded | true | BitVec64 |
+| specOverflow | hasExplicitOverflow | requestedOverflow | hasOverride | returns |
+| --- | --- | --- | --- | --- |
+| Unbounded | false | Checked | false | Unbounded |
+| Unbounded | false | Checked | true | Checked |
+| Unbounded | false | BitVec32 | true | BitVec32 |
+| Unbounded | true | BitVec32 | true | Unbounded |
+| Checked | false | Unbounded | true | Checked |
+| Checked | true | Unbounded | true | Checked |
+| BitVec32 | true | Checked | true | BitVec32 |
+| BitVec64 | true | Unbounded | true | BitVec64 |

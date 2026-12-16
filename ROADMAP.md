@@ -8,7 +8,6 @@ Forward-looking priorities for **Floorplan** in **Now / Next / Later** order. Sh
 
 ## Next
 - Deterministic `#### Scenario:` & `#### Simulate` virtual host execution powered by Faultline.
-- Structured `witness.seed` / `witness.inputs` emission for `#### Fuzz` and example-table failures (completing `ORACLE.md` § 1.3 Rule 3).
 
 ## Later
 - Branch-coverage / mutation completeness checks on agent-authored `*.g.cs` implementations.

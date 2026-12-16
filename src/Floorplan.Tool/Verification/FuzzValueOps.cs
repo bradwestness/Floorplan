@@ -74,7 +74,7 @@ internal static class FuzzValueOps
             }
 
             FieldInfo? field = structType.GetField(key, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
-            if (field is not null && !field.IsInitOnly)
+            if (field is not null && !field.IsInitOnly && !field.IsLiteral)
             {
                 field.SetValue(instance, CoerceArgument(rawVal, field.FieldType));
                 continue;
@@ -111,7 +111,7 @@ internal static class FuzzValueOps
 
         Type type = instance.GetType();
         PropertyInfo? prop = type.GetProperty(memberName, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
-        if (prop is not null)
+        if (prop is not null && prop.GetIndexParameters().Length == 0)
         {
             return prop.GetValue(instance);
         }
@@ -143,7 +143,14 @@ internal static class FuzzValueOps
             return singleChar[0];
         }
 
-        return Type.GetTypeCode(effectiveType) switch
+        TypeCode targetCode = Type.GetTypeCode(effectiveType);
+        if (targetCode is >= TypeCode.SByte and <= TypeCode.Decimal && value is not IConvertible)
+        {
+            throw new InvalidOperationException(
+                $"Cannot convert fuzz value of type '{value.GetType().Name}' to '{effectiveType.Name}'.");
+        }
+
+        return targetCode switch
         {
             TypeCode.SByte => Convert.ToSByte(value, CultureInfo.InvariantCulture),
             TypeCode.Byte => Convert.ToByte(value, CultureInfo.InvariantCulture),

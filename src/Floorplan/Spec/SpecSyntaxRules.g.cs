@@ -57,6 +57,16 @@ public static class SpecSyntaxRules
     }
 
     /// <summary>
+    /// Returns <see langword="true"/> when <paramref name="value"/> is a recognized lowercase <c>- Overflow:</c> mode.
+    /// </summary>
+    /// <param name="value">Trimmed lowercase overflow mode value.</param>
+    /// <returns><see langword="true"/> if recognized; otherwise <see langword="false"/>.</returns>
+    public static bool IsValidOverflowMode(string value)
+    {
+        return value is "checked" or "unbounded" or "int" or "bv32" or "bv64";
+    }
+
+    /// <summary>
     /// Classifies a contract expression word as a keyword token or identifier.
     /// </summary>
     /// <param name="word">Identifier text.</param>

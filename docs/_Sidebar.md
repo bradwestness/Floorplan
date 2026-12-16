@@ -1,2 +1,3 @@
 - [Home](Home)
 - [Spec Format & VerifiedMark](Spec-Format)
+- [MusicStore Case Study](MusicStore-Case-Study)

@@ -19,5 +19,5 @@ Welcome to **Floorplan** (`dotnet fp`)—a .NET / C# implementation of **[Verifi
 ## Documentation
 
 - [Spec Format (`*.cs.v.md`) & VerifiedMark Conformance](Spec-Format) — Quick example, recommended two-project layout (`MyApp.Core` + `MyApp.Web`), Roslyn analyzers, MSBuild/IDE nesting, proof caching, and `dotnet fp` bindings.
-- [MusicStore Reference Sample](https://github.com/bradwestness/Floorplan/tree/main/samples/MusicStore) — Standalone `MusicStore.slnx` solution pairing a zero-SDK verified core library (`MusicStore.Core`) with a thin ASP.NET Core Minimal API host (`MusicStore.Web`) and auto-generated xUnit example tests (`MusicStore.Tests`).
+- [Case Study: Floorplan MusicStore](MusicStore-Case-Study) — End-to-end architectural walkthrough of [`samples/MusicStore`](https://github.com/bradwestness/Floorplan/tree/main/samples/MusicStore): the two-project idiom, all 5 Z3-verified cores (`47` proofs, `1` Mermaid FSM, `63` auto-generated xUnit facts), generated `*Guards`, `[FloorplanShell]`, and the spec-first PR review workflow.
 - [VerifiedMark Core `v0.1`](https://github.com/bradwestness/verifiedmark/blob/main/SPEC.md) & [.NET / C# Profile (`verifiedmark-dotnet/0.1`)](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md) — Canonical upstream specification grammar and SMT semantics.

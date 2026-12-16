@@ -11,17 +11,27 @@ using Microsoft.CodeAnalysis.Emit;
 namespace Floorplan.Tool.Verification;
 
 /// <summary>
+/// Structured failure reported by <see cref="FuzzRunner"/> including its replay seed and concrete generated inputs.
+/// </summary>
+internal sealed record FuzzFailure(
+    string Message,
+    ulong? Seed = null,
+    IReadOnlyDictionary<string, string>? Inputs = null);
+
+/// <summary>
 /// Executes VerifiedMark Level 2 <c>#### Fuzz (N runs, ...)</c> properties deterministically
 /// against compiled <c>[FloorplanCore]</c> types with endpoint coverage and concrete witness reporting.
 /// </summary>
 internal static class FuzzRunner
 {
-    public static IReadOnlyList<string> RunFuzzProperties(
+    public static IReadOnlyList<FuzzFailure> RunFuzzProperties(
         CSharpCompilation compilation,
         string typeFullName,
         SpecFunction specFunction,
-        IReadOnlyList<SpecConstant> constants)
+        IReadOnlyList<SpecConstant> constants,
+        out int runsExecuted)
     {
+        runsExecuted = 0;
         if (specFunction.FuzzProperties.Count == 0)
         {
             return [];
@@ -31,10 +41,17 @@ internal static class FuzzRunner
         EmitResult emitResult = compilation.Emit(peStream);
         if (!emitResult.Success)
         {
-            string errors = string.Join("; ", emitResult.Diagnostics
-                .Where(static d => d.Severity == DiagnosticSeverity.Error)
-                .Select(static d => d.GetMessage(CultureInfo.InvariantCulture)));
-            return [$"Failed to emit in-memory assembly for fuzz execution: {errors}"];
+            List<string> errorMessages = [];
+            foreach (Diagnostic diagnostic in emitResult.Diagnostics)
+            {
+                if (diagnostic.Severity == DiagnosticSeverity.Error)
+                {
+                    errorMessages.Add(diagnostic.GetMessage(CultureInfo.InvariantCulture));
+                }
+            }
+
+            string errors = string.Join("; ", errorMessages);
+            return [new FuzzFailure($"Failed to emit in-memory assembly for fuzz execution: {errors}")];
         }
 
         peStream.Position = 0;
@@ -45,10 +62,10 @@ internal static class FuzzRunner
             Type? targetType = assembly.GetType(typeFullName);
             if (targetType is null)
             {
-                return [$"Compiled type '{typeFullName}' not found for fuzz execution."];
+                return [new FuzzFailure($"Compiled type '{typeFullName}' not found for fuzz execution.")];
             }
 
-            return EvaluateAllProperties(assembly, targetType, specFunction, constants);
+            return EvaluateAllProperties(assembly, targetType, specFunction, constants, out runsExecuted);
         }
         finally
         {
@@ -56,34 +73,41 @@ internal static class FuzzRunner
         }
     }
 
-    private static List<string> EvaluateAllProperties(
+    private static List<FuzzFailure> EvaluateAllProperties(
         Assembly assembly,
         Type targetType,
         SpecFunction specFunction,
-        IReadOnlyList<SpecConstant> constants)
+        IReadOnlyList<SpecConstant> constants,
+        out int runsExecuted)
     {
-        var failures = new List<string>();
+        var failures = new List<FuzzFailure>();
+        runsExecuted = 0;
         Dictionary<string, object?> baseEnv = BuildConstantEnvironment(constants);
 
         for (int propIdx = 0; propIdx < specFunction.FuzzProperties.Count; propIdx++)
         {
             SpecFuzzProperty prop = specFunction.FuzzProperties[propIdx];
-            ulong seed = ComputeDeterministicSeed($"{targetType.FullName}.{specFunction.Name}#{propIdx}");
-            ulong prng = seed == 0 ? 0x9E3779B97F4A7C15UL : seed;
+            ulong rawSeed = ComputeDeterministicSeed($"{targetType.FullName}.{specFunction.Name}#{propIdx}");
+            ulong seed = rawSeed == 0 ? 0x9E3779B97F4A7C15UL : rawSeed;
+            ulong prng = seed;
 
             for (int run = 0; run < prop.Runs; run++)
             {
+                runsExecuted++;
                 var env = new Dictionary<string, object?>(baseEnv, StringComparer.Ordinal);
+                var witnessInputs = new Dictionary<string, string>(StringComparer.Ordinal);
                 var witnessParts = new List<string>(prop.Generators.Count);
 
                 foreach (SpecFuzzGenerator gen in prop.Generators)
                 {
                     object value = GenerateValue(gen, run, ref prng);
                     env[gen.Name] = value;
-                    witnessParts.Add($"{gen.Name}={FormatWitness(value)}");
+                    string formatted = FormatWitness(value);
+                    witnessInputs[gen.Name] = formatted;
+                    witnessParts.Add($"{gen.Name}={formatted}");
                 }
 
-                string? failure = EvaluatePropertyExpressions(assembly, targetType, prop, env, run, seed, witnessParts);
+                FuzzFailure? failure = EvaluatePropertyExpressions(assembly, targetType, prop, env, run, seed, witnessInputs, witnessParts);
                 if (failure is not null)
                 {
                     failures.Add(failure);
@@ -95,13 +119,14 @@ internal static class FuzzRunner
         return failures;
     }
 
-    private static string? EvaluatePropertyExpressions(
+    private static FuzzFailure? EvaluatePropertyExpressions(
         Assembly assembly,
         Type targetType,
         SpecFuzzProperty prop,
         Dictionary<string, object?> env,
         int run,
         ulong seed,
+        Dictionary<string, string> witnessInputs,
         List<string> witnessParts)
     {
         foreach (string exprText in prop.Expressions)
@@ -111,23 +136,33 @@ internal static class FuzzRunner
                 object? result = FuzzExprEvaluator.Evaluate(exprText, assembly, targetType, env);
                 if (result is not true)
                 {
-                    return $"Fuzz property '{exprText}' falsified on run {run + 1}/{prop.Runs} (seed={seed}, witness: {string.Join(", ", witnessParts)}).";
+                    return new FuzzFailure(
+                        $"Fuzz property '{exprText}' falsified on run {run + 1}/{prop.Runs} (seed={seed}, witness: {string.Join(", ", witnessParts)}).",
+                        seed,
+                        witnessInputs);
                 }
             }
             catch (TargetInvocationException ex)
             {
                 string inner = ex.InnerException?.Message ?? ex.Message;
-                return $"Fuzz property '{exprText}' threw on run {run + 1}/{prop.Runs} (seed={seed}, witness: {string.Join(", ", witnessParts)}): {inner}";
+                return new FuzzFailure(
+                    $"Fuzz property '{exprText}' threw on run {run + 1}/{prop.Runs} (seed={seed}, witness: {string.Join(", ", witnessParts)}): {inner}",
+                    seed,
+                    witnessInputs);
             }
             catch (Exception ex) when (ex is FormatException
                 or InvalidOperationException
+                or InvalidCastException
                 or NotSupportedException
                 or DivideByZeroException
                 or OverflowException
                 or ArgumentException
                 or AmbiguousMatchException)
             {
-                return $"Fuzz property '{exprText}' failed on run {run + 1}/{prop.Runs} (seed={seed}, witness: {string.Join(", ", witnessParts)}): {ex.Message}";
+                return new FuzzFailure(
+                    $"Fuzz property '{exprText}' failed on run {run + 1}/{prop.Runs} (seed={seed}, witness: {string.Join(", ", witnessParts)}): {ex.Message}",
+                    seed,
+                    witnessInputs);
             }
         }
 

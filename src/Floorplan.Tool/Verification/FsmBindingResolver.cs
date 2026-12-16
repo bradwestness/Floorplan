@@ -34,6 +34,71 @@ internal sealed record FsmMethodBinding(
 /// </summary>
 internal static class FsmBindingResolver
 {
+    public static List<(INamedTypeSymbol StateEnum, FsmEnumMap StateMap)> ResolveTerminalStateEnums(
+        string specFileName,
+        SpecStateMachine fsm,
+        CoreBinding core)
+    {
+        List<(INamedTypeSymbol, FsmEnumMap)> results = [];
+        List<FsmMethodBinding> bindings = ResolveBindings(specFileName, fsm, core, []);
+        HashSet<INamedTypeSymbol> checkedEnums = new(SymbolEqualityComparer.Default);
+        foreach (FsmMethodBinding binding in bindings)
+        {
+            if (!checkedEnums.Add(binding.StateEnum))
+            {
+                continue;
+            }
+
+            FsmEnumMap? stateMap = FsmEnumValidator.TryBuildEnumMap(specFileName, binding.Method.Name, binding.StateEnum, []);
+            if (stateMap is not null && FsmEnumValidator.ValidateStateEnumCompleteness(specFileName, binding.Method.Name, fsm, stateMap, []))
+            {
+                results.Add((binding.StateEnum, stateMap));
+            }
+        }
+
+        return results;
+    }
+
+    public static bool TryFindTerminalMethod(
+        CoreBinding core,
+        string methodName,
+        INamedTypeSymbol stateEnum,
+        string specFileName,
+        List<VerifyIssue> issues,
+        out MethodDeclarationSyntax? foundSyntax,
+        out IMethodSymbol? foundMethod)
+    {
+        foundSyntax = null;
+        foundMethod = null;
+        bool sawAnyNameMatch = false;
+
+        foreach (MemberDeclarationSyntax member in core.Syntax.Members)
+        {
+            if (member is not MethodDeclarationSyntax m || !string.Equals(m.Identifier.Text, methodName, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            sawAnyNameMatch = true;
+            if (core.Model.GetDeclaredSymbol(m) is IMethodSymbol candidate
+                && candidate.IsStatic
+                && candidate.Parameters.Length == 1
+                && SymbolEqualityComparer.Default.Equals(candidate.Parameters[0].Type, stateEnum)
+                && candidate.ReturnType.SpecialType == SpecialType.System_Boolean)
+            {
+                foundSyntax = m;
+                foundMethod = candidate;
+                return true;
+            }
+        }
+
+        string message = sawAnyNameMatch
+            ? $"FSM terminal check method '{methodName}' must have signature '({stateEnum.Name}) -> bool'."
+            : $"FSM terminal check method '{methodName}' declared via '- Terminal check:' was not found on '{core.Type.Name}'.";
+        issues.Add(new VerifyIssue("fsm", specFileName, methodName, message));
+        return false;
+    }
+
     public static List<FsmMethodBinding> ResolveBindings(
         string specFileName,
         SpecStateMachine fsm,
