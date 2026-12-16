@@ -1,12 +1,17 @@
+using System.Collections.Immutable;
 using System.Text;
+using Floorplan.Analyzers.Generation;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
 
 namespace Floorplan.Analyzers;
 
 /// <summary>
 /// Incremental source generator that discovers <c>*.cs.md</c> specifications from <c>AdditionalFiles</c>
-/// and emits deterministic <c>*.g.cs</c> spec metadata artifacts.
+/// and emits deterministic spec metadata (<c>*.Floorplan.g.cs</c>), boundary precondition guards
+/// (<c>*.Guards.g.cs</c>) from <c>- Given</c> clauses, and xUnit <c>[Fact]</c> example tests
+/// (<c>*.Examples.g.cs</c>) when xUnit is referenced.
 /// </summary>
 [Generator(LanguageNames.CSharp)]
 public sealed class FloorplanSpecGenerator : IIncrementalGenerator
@@ -14,46 +19,148 @@ public sealed class FloorplanSpecGenerator : IIncrementalGenerator
     /// <inheritdoc />
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        IncrementalValuesProvider<AdditionalText> specFiles = context.AdditionalTextsProvider
-            .Where(static file => file.Path.EndsWith(".cs.md", StringComparison.OrdinalIgnoreCase));
+        IncrementalValueProvider<ImmutableArray<SpecParseResult>> parsedSpecs = context.AdditionalTextsProvider
+            .Where(static file => file.Path.EndsWith(".cs.md", StringComparison.OrdinalIgnoreCase))
+            .Select(static (file, cancellationToken) => SpecMarkdownParser.Parse(
+                file.Path,
+                file.GetText(cancellationToken)?.ToString()))
+            .Collect();
 
-        IncrementalValuesProvider<(string FilePath, string? Content)> specContents = specFiles
-            .Select(static (file, cancellationToken) => (
-                FilePath: file.Path,
-                Content: file.GetText(cancellationToken)?.ToString()));
+        IncrementalValueProvider<GeneratorOptions> options = context.AnalyzerConfigOptionsProvider
+            .Select(static (provider, _) => ReadOptions(provider));
 
-        context.RegisterSourceOutput(specContents, static (productionContext, item) =>
+        IncrementalValueProvider<((ImmutableArray<SpecParseResult> Specs, GeneratorOptions Options) Left, Compilation Compilation)> combined =
+            parsedSpecs.Combine(options).Combine(context.CompilationProvider);
+
+        context.RegisterSourceOutput(combined, static (productionContext, input) =>
         {
-            EmitSpecMetadata(productionContext, item.FilePath, item.Content);
+            EmitAll(productionContext, input.Compilation, input.Left.Specs, input.Left.Options);
         });
     }
 
-    private static void EmitSpecMetadata(SourceProductionContext context, string filePath, string? content)
+    private static GeneratorOptions ReadOptions(AnalyzerConfigOptionsProvider provider)
     {
-        if (content is null || string.IsNullOrWhiteSpace(content))
+        bool generateGuards = !IsDisabled(provider.GlobalOptions, "build_property.FloorplanGenerateGuards");
+        bool generateTests = !IsDisabled(provider.GlobalOptions, "build_property.FloorplanGenerateTests");
+        return new GeneratorOptions(generateGuards, generateTests);
+    }
+
+    private static bool IsDisabled(AnalyzerConfigOptions options, string key)
+    {
+        return options.TryGetValue(key, out string? value)
+            && string.Equals(value?.Trim(), "false", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void EmitAll(
+        SourceProductionContext context,
+        Compilation compilation,
+        ImmutableArray<SpecParseResult> parsedSpecs,
+        GeneratorOptions options)
+    {
+        if (parsedSpecs.IsDefaultOrEmpty)
         {
-            context.ReportDiagnostic(Diagnostic.Create(
-                DiagnosticDescriptors.InvalidSpec,
-                Location.None,
-                Path.GetFileName(filePath),
-                "Specification file is empty."));
             return;
         }
 
-        string? parsedTitle = ExtractTitle(content);
-        if (parsedTitle is null || string.IsNullOrWhiteSpace(parsedTitle))
+        context.CancellationToken.ThrowIfCancellationRequested();
+        bool emitTests = options.GenerateTests && ExampleTestEmitter.IsXunitAvailable(compilation);
+        List<ResolvedCoreBinding> cores = CoreBindingResolver.DiscoverCores(
+            compilation,
+            includeReferencedAssemblies: emitTests,
+            context.CancellationToken);
+
+        List<SpecParseResult> ordered = DeduplicateAndSort(parsedSpecs);
+
+        var usedHintNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var usedMetadataClasses = new HashSet<string>(StringComparer.Ordinal);
+        var usedTestClasses = new HashSet<string>(StringComparer.Ordinal);
+        var emittedGuardTypes = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (SpecParseResult parsed in ordered)
         {
-            context.ReportDiagnostic(Diagnostic.Create(
-                DiagnosticDescriptors.InvalidSpec,
-                Location.None,
-                Path.GetFileName(filePath),
-                "Missing top-level '# <name>' heading."));
-            return;
+            context.CancellationToken.ThrowIfCancellationRequested();
+            foreach (string parseError in parsed.Errors)
+            {
+                context.ReportDiagnostic(Diagnostic.Create(
+                    DiagnosticDescriptors.InvalidSpec,
+                    Location.None,
+                    Path.GetFileName(parsed.FilePath),
+                    parseError));
+            }
+
+            if (parsed.Document is null)
+            {
+                continue;
+            }
+
+            ResolvedCoreBinding? binding = CoreBindingResolver.MatchSpec(parsed.FilePath, cores);
+
+            if (binding is null || binding.IsInCurrentAssembly)
+            {
+                EmitSpecMetadata(context, parsed.FilePath, parsed.Document.Name, usedMetadataClasses, usedHintNames);
+            }
+
+            if (binding is null)
+            {
+                continue;
+            }
+
+            if (options.GenerateGuards && binding.IsInCurrentAssembly)
+            {
+                string typeKey = binding.TypeSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+                if (emittedGuardTypes.Add(typeKey))
+                {
+                    GuardCodeEmitter.EmitGuards(context, compilation, parsed.Document, parsed.FilePath, binding, usedHintNames);
+                }
+            }
+
+            if (emitTests)
+            {
+                ExampleTestEmitter.EmitTests(
+                    context,
+                    compilation,
+                    parsed.Document,
+                    parsed.FilePath,
+                    binding,
+                    usedTestClasses,
+                    usedHintNames);
+            }
+        }
+    }
+
+    private static List<SpecParseResult> DeduplicateAndSort(ImmutableArray<SpecParseResult> parsedSpecs)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var ordered = new List<SpecParseResult>(parsedSpecs.Length);
+
+        foreach (SpecParseResult item in parsedSpecs)
+        {
+            string normalized = CoreBindingResolver.NormalizePath(item.FilePath);
+            if (seen.Add(normalized))
+            {
+                ordered.Add(item);
+            }
         }
 
-        string identifier = SanitizeIdentifier(parsedTitle);
-        string escapedTitle = EscapeStringLiteral(parsedTitle);
-        string escapedFileName = EscapeStringLiteral(Path.GetFileName(filePath));
+        ordered.Sort(static (a, b) => string.CompareOrdinal(
+            CoreBindingResolver.NormalizePath(a.FilePath),
+            CoreBindingResolver.NormalizePath(b.FilePath)));
+        return ordered;
+    }
+
+    private static void EmitSpecMetadata(
+        SourceProductionContext context,
+        string filePath,
+        string specName,
+        HashSet<string> usedMetadataClasses,
+        HashSet<string> usedHintNames)
+    {
+        string baseId = IdentifierHelper.SanitizeIdentifier(specName);
+        string identifier = IdentifierHelper.AllocateUniqueName(baseId, usedMetadataClasses);
+        string hintName = IdentifierHelper.AllocateUniqueHintName(identifier, ".Floorplan.g.cs", usedHintNames);
+
+        string escapedTitle = IdentifierHelper.EscapeStringLiteral(specName);
+        string escapedFileName = IdentifierHelper.EscapeStringLiteral(Path.GetFileName(filePath));
 
         var source = new StringBuilder();
         source.AppendLine("// <auto-generated/>");
@@ -67,53 +174,28 @@ public sealed class FloorplanSpecGenerator : IIncrementalGenerator
         source.Append("    public const string SourceFile = \"").Append(escapedFileName).AppendLine("\";");
         source.AppendLine("}");
 
-        context.AddSource($"{identifier}.Floorplan.g.cs", SourceText.From(source.ToString(), Encoding.UTF8));
+        context.AddSource(hintName, SourceText.From(source.ToString(), Encoding.UTF8));
     }
 
-    private static string? ExtractTitle(string markdown)
+    private readonly struct GeneratorOptions : IEquatable<GeneratorOptions>
     {
-        string normalized = markdown.Replace("\r\n", "\n");
-        string[] lines = normalized.Split('\n');
-        foreach (string line in lines)
+        public GeneratorOptions(bool generateGuards, bool generateTests)
         {
-            string trimmed = line.Trim();
-            if (trimmed.StartsWith("# ", StringComparison.Ordinal))
-            {
-                return trimmed.Substring(2).Trim();
-            }
+            GenerateGuards = generateGuards;
+            GenerateTests = generateTests;
         }
 
-        return null;
-    }
+        public bool GenerateGuards { get; }
 
-    private static string SanitizeIdentifier(string raw)
-    {
-        var sb = new StringBuilder(raw.Length);
-        bool capitalizeNext = true;
+        public bool GenerateTests { get; }
 
-        foreach (char ch in raw)
+        public bool Equals(GeneratorOptions other)
         {
-            if (char.IsLetterOrDigit(ch))
-            {
-                sb.Append(capitalizeNext ? char.ToUpperInvariant(ch) : ch);
-                capitalizeNext = false;
-            }
-            else
-            {
-                capitalizeNext = true;
-            }
+            return GenerateGuards == other.GenerateGuards && GenerateTests == other.GenerateTests;
         }
 
-        if (sb.Length == 0 || char.IsDigit(sb[0]))
-        {
-            sb.Insert(0, '_');
-        }
+        public override bool Equals(object? obj) => obj is GeneratorOptions other && Equals(other);
 
-        return sb.ToString();
-    }
-
-    private static string EscapeStringLiteral(string value)
-    {
-        return value.Replace("\\", "\\\\").Replace("\"", "\\\"");
+        public override int GetHashCode() => (GenerateGuards ? 1 : 0) | (GenerateTests ? 2 : 0);
     }
 }

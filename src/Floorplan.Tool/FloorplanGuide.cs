@@ -64,7 +64,7 @@ internal static class FloorplanGuide
         # Verified Cores, Shells & `*.g.cs` Conventions
 
         - Put generated and agent-authored Floorplan implementations in **`*.g.cs`** files so `.gitattributes` (`*.g.cs linguist-generated=true`) collapses them in human PR diffs, and `Floorplan.Analyzers` automatically nests them underneath sibling `*.cs.md` specs in Visual Studio, Rider, and VS Code via MSBuild `<DependentUpon>` (plus `.vscode/settings.json` from `dotnet fp init`).
-        - Mark pure business-rule classes/structs with `[FloorplanCore("RelativeSpec.cs.md")]` (Z3-provable value types & other `[FloorplanCore]` types only).
+        - Mark pure business-rule classes/structs with `[FloorplanCore("RelativeSpec.cs.md")]` (Z3-provable value types & other `[FloorplanCore]` types only). `Floorplan.Analyzers` automatically generates companion `<Core>Guards` boundary precondition helpers (`Check*`, `Ensure*`, `Try*`, guarded pass-throughs) from `- Given` clauses, and generates native xUnit `[Fact]` tests from inline Markdown example tables whenever xUnit is referenced.
         - Mark SDK adapter interfaces with `[FloorplanCapability("RelativeSpec.cs.md")]` (implemented by thin human-reviewed `.cs` adapters in `Infrastructure/`).
         - Mark capability-confined orchestration handlers with `[FloorplanShell("RelativeSpec.cs.md")]` (may inject only `[FloorplanCore]`, `[FloorplanCapability]`, `[FloorplanShell]`, or `TimeProvider`).
         - Floorplan Roslyn analyzers run with `GeneratedCodeAnalysisFlags.Analyze | ReportDiagnostics`, so `*.g.cs` files are always enforced at compile time.
