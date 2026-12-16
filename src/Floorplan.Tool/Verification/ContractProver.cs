@@ -54,7 +54,7 @@ internal static class ContractProver
         List<VerifyIssue> issues,
         ref int cachedCount)
     {
-        if (specFn.Contracts.Count == 0 && overflowMode != OverflowMode.Checked)
+        if (specFn.Contracts.Count == 0 && overflowMode == OverflowMode.Unbounded)
         {
             return 0;
         }
@@ -82,26 +82,36 @@ internal static class ContractProver
         List<string> postconditions = [];
         Func<string, long?> enumResolver = SmtQueryBuilder.BuildEnumResolver(method);
         HashSet<string> realIdentifiers = SmtQueryBuilder.CollectRealIdentifiers(method);
+        HashSet<string> bitVecIdentifiers = SmtQueryBuilder.CollectBitVecIdentifiers(method, overflowMode);
+        int bitVecWidth = BitVecSmt.GetBitWidth(overflowMode);
 
         foreach (SpecContract contract in specFn.Contracts)
         {
-            if (!TryEncodeContract(specFileName, specFn.Name, contract, enumResolver, realIdentifiers, preconditions, postconditions, issues))
+            if (!TryEncodeContract(specFileName, specFn.Name, contract, enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers, preconditions, postconditions, issues))
             {
                 return 0;
             }
         }
 
         int proved = 0;
-        foreach (SafetyObligation safety in context.SafetyObligations)
+        try
         {
-            string query = SmtQueryBuilder.BuildQuery(specFn, method, loweredBody, overflowMode, preconditions, safety.AssertionSmt);
-            proved += EvaluateVerdict(solver.Check(query), specFileName, specFn.Name, safety.Description, issues, ref cachedCount);
-        }
+            foreach (SafetyObligation safety in context.SafetyObligations)
+            {
+                string query = SmtQueryBuilder.BuildQuery(specFn, method, loweredBody, overflowMode, preconditions, safety.AssertionSmt);
+                proved += EvaluateVerdict(solver.Check(query), specFileName, specFn.Name, safety.Description, issues, ref cachedCount);
+            }
 
-        foreach (string postcondition in postconditions)
+            foreach (string postcondition in postconditions)
+            {
+                string query = SmtQueryBuilder.BuildQuery(specFn, method, loweredBody, overflowMode, preconditions, postcondition);
+                proved += EvaluateVerdict(solver.Check(query), specFileName, specFn.Name, $"postcondition: {postcondition}", issues, ref cachedCount);
+            }
+        }
+        catch (NotSupportedException ex)
         {
-            string query = SmtQueryBuilder.BuildQuery(specFn, method, loweredBody, overflowMode, preconditions, postcondition);
-            proved += EvaluateVerdict(solver.Check(query), specFileName, specFn.Name, $"postcondition: {postcondition}", issues, ref cachedCount);
+            issues.Add(new VerifyIssue("proof", specFileName, specFn.Name, ex.Message));
+            return 0;
         }
 
         return proved;
@@ -146,6 +156,8 @@ internal static class ContractProver
         SpecContract contract,
         Func<string, long?> enumResolver,
         HashSet<string> realIdentifiers,
+        int bitVecWidth,
+        HashSet<string> bitVecIdentifiers,
         List<string> preconditions,
         List<string> postconditions,
         List<VerifyIssue> issues)
@@ -154,22 +166,22 @@ internal static class ContractProver
         {
             if (contract.Kind == SpecContractKind.Given)
             {
-                preconditions.Add(SmtEncoder.Encode(ContractExprParser.Parse(contract.Expression), enumResolver, realIdentifiers));
+                preconditions.Add(SmtEncoder.Encode(ContractExprParser.Parse(contract.Expression), enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers));
                 return true;
             }
 
             if (contract.Kind == SpecContractKind.Returns)
             {
-                postconditions.Add(SmtEncoder.Encode(ContractExprParser.Parse(contract.Expression), enumResolver, realIdentifiers));
+                postconditions.Add(SmtEncoder.Encode(ContractExprParser.Parse(contract.Expression), enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers));
                 return true;
             }
 
-            string condSmt = SmtEncoder.Encode(ContractExprParser.Parse(contract.Condition ?? "true"), enumResolver, realIdentifiers);
-            string postSmt = SmtEncoder.Encode(ContractExprParser.Parse(contract.Expression), enumResolver, realIdentifiers);
+            string condSmt = SmtEncoder.Encode(ContractExprParser.Parse(contract.Condition ?? "true"), enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers);
+            string postSmt = SmtEncoder.Encode(ContractExprParser.Parse(contract.Expression), enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers);
             postconditions.Add($"(=> {condSmt} {postSmt})");
             return true;
         }
-        catch (FormatException ex)
+        catch (Exception ex) when (ex is FormatException or NotSupportedException)
         {
             issues.Add(new VerifyIssue("contract", specFileName, fnName, ex.Message));
             return false;

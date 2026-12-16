@@ -26,7 +26,7 @@ internal static class FloorplanGuide
     public const string SpecSection = """
         # Floorplan Spec Format (`*.cs.md`)
 
-        Write human-reviewed Executable Markdown specifications in `*.cs.md` files:
+        Floorplan `*.cs.md` specifications implement VerifiedMark Core v0.1 (Level 1 + Closed-World Mermaid FSM) and the canonical .NET / C# Profile (`verifiedmark-dotnet/0.1`):
 
         ```markdown
         # Orders/RefundRules
@@ -53,7 +53,7 @@ internal static class FloorplanGuide
         Key rules:
         - Top-level `# <Namespace/Name>` heading is required.
         - `## Permissions` declares allowed capabilities (`- Only: \`pure\``, or comma-separated capabilities).
-        - Optional `## Limits` declares verification bounds (`- Overflow: checked | unbounded`).
+        - Optional `## Limits` declares verification bounds (`- Overflow: checked | unbounded | bv32 | bv64`).
         - Optional `## States` declares Mermaid `stateDiagram-v2` finite state machines (with optional `- Verify: \`MethodName\`` binding), exhaustively checked for determinism, reachability, dead-ends/traps, enum completeness, and C# transition equivalence via Z3.
         - `## Behavior` lists public operations as `### \`Name(param: type) -> returnType\`` (supporting `int`, `long`, `decimal`, `bool`, `string`, `enum`, and `readonly record struct`).
         - Contracts use `- Given \`...\``, `- Returns \`...\``, and `- When \`cond\`, returns \`post\`` (or `, then \`post\``), with dotted struct fields (`order.Subtotal`, `result.Total`) and string helpers (`len`, `starts_with`, `ends_with`, `contains`).
@@ -64,7 +64,7 @@ internal static class FloorplanGuide
         # Verified Cores, Shells & `*.g.cs` Conventions
 
         - Put generated and agent-authored Floorplan implementations in **`*.g.cs`** files so `.gitattributes` (`*.g.cs linguist-generated=true`) collapses them in human PR diffs, and `Floorplan.Analyzers` automatically nests them underneath sibling `*.cs.md` specs in Visual Studio, Rider, and VS Code via MSBuild `<DependentUpon>` (plus `.vscode/settings.json` from `dotnet fp init`).
-        - Mark pure business-rule classes/structs with `[FloorplanCore("RelativeSpec.cs.md")]` (Z3-provable value types & other `[FloorplanCore]` types only).
+        - Mark pure business-rule classes/structs with `[FloorplanCore("RelativeSpec.cs.md")]` (Z3-provable value types & other `[FloorplanCore]` types only). `Floorplan.Analyzers` automatically generates companion `<Core>Guards` boundary precondition helpers (`Check*`, `Ensure*`, `Try*`, guarded pass-throughs) from `- Given` clauses, and generates native xUnit `[Fact]` tests from inline Markdown example tables whenever xUnit is referenced.
         - Mark SDK adapter interfaces with `[FloorplanCapability("RelativeSpec.cs.md")]` (implemented by thin human-reviewed `.cs` adapters in `Infrastructure/`).
         - Mark capability-confined orchestration handlers with `[FloorplanShell("RelativeSpec.cs.md")]` (may inject only `[FloorplanCore]`, `[FloorplanCapability]`, `[FloorplanShell]`, or `TimeProvider`).
         - Floorplan Roslyn analyzers run with `GeneratedCodeAnalysisFlags.Analyze | ReportDiagnostics`, so `*.g.cs` files are always enforced at compile time.
@@ -142,9 +142,9 @@ internal static class FloorplanGuide
             ---
             name: floorplan
             description: >-
-              Author and verify Floorplan Executable Markdown (*.cs.md) specifications and
-              agent-managed *.g.cs implementations in .NET projects using dotnet fp and
-              Floorplan Roslyn analyzers.
+              Author and verify Floorplan VerifiedMark (*.cs.md, verifiedmark-dotnet/0.1)
+              specifications and agent-managed *.g.cs implementations in .NET projects using
+              dotnet fp and Floorplan Roslyn analyzers.
             ---
             """,
             SpecSection,

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Floorplan.Spec;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Operations;
 
@@ -30,7 +31,7 @@ internal static class PatternLowerer
 
         foreach (ISwitchExpressionArmOperation arm in arms)
         {
-            string cond = LowerPattern(arm.Pattern, scrutinee, op => lowerExprWithPath(op, remainingPath).RequireScalar());
+            string cond = LowerPattern(arm.Pattern, scrutinee, op => lowerExprWithPath(op, remainingPath).RequireScalar(), context.OverflowMode);
             if (arm.Guard is not null)
             {
                 string guardSmt = lowerExprWithPath(arm.Guard, ScalarOpLowerer.ConjoinPath(remainingPath, cond)).RequireScalar();
@@ -66,19 +67,20 @@ internal static class PatternLowerer
     public static string LowerPattern(
         IPatternOperation pattern,
         LoweredValue scrutinee,
-        Func<IOperation, string> lowerExpr)
+        Func<IOperation, string> lowerExpr,
+        OverflowMode overflowMode = OverflowMode.Unbounded)
     {
         return pattern switch
         {
             IDiscardPatternOperation => "true",
             IConstantPatternOperation constPat => LowerConstantPattern(constPat, scrutinee, lowerExpr),
             IBinaryPatternOperation binPat when binPat.OperatorKind == BinaryOperatorKind.Or =>
-                $"(or {LowerPattern(binPat.LeftPattern, scrutinee, lowerExpr)} {LowerPattern(binPat.RightPattern, scrutinee, lowerExpr)})",
+                $"(or {LowerPattern(binPat.LeftPattern, scrutinee, lowerExpr, overflowMode)} {LowerPattern(binPat.RightPattern, scrutinee, lowerExpr, overflowMode)})",
             IBinaryPatternOperation binPat when binPat.OperatorKind == BinaryOperatorKind.And =>
-                $"(and {LowerPattern(binPat.LeftPattern, scrutinee, lowerExpr)} {LowerPattern(binPat.RightPattern, scrutinee, lowerExpr)})",
-            INegatedPatternOperation negPat => $"(not {LowerPattern(negPat.Pattern, scrutinee, lowerExpr)})",
-            IRelationalPatternOperation relPat => LowerRelationalPattern(relPat, scrutinee, lowerExpr),
-            IRecursivePatternOperation recPat => LowerRecursivePattern(recPat, scrutinee, lowerExpr),
+                $"(and {LowerPattern(binPat.LeftPattern, scrutinee, lowerExpr, overflowMode)} {LowerPattern(binPat.RightPattern, scrutinee, lowerExpr, overflowMode)})",
+            INegatedPatternOperation negPat => $"(not {LowerPattern(negPat.Pattern, scrutinee, lowerExpr, overflowMode)})",
+            IRelationalPatternOperation relPat => LowerRelationalPattern(relPat, scrutinee, lowerExpr, overflowMode),
+            IRecursivePatternOperation recPat => LowerRecursivePattern(recPat, scrutinee, lowerExpr, overflowMode),
             _ => throw new NotSupportedException($"Pattern kind '{pattern.Kind}' is not supported in SMT."),
         };
     }
@@ -86,13 +88,14 @@ internal static class PatternLowerer
     private static string LowerRecursivePattern(
         IRecursivePatternOperation recPat,
         LoweredValue scrutinee,
-        Func<IOperation, string> lowerExpr)
+        Func<IOperation, string> lowerExpr,
+        OverflowMode overflowMode)
     {
         ValidateRecursivePattern(recPat);
 
         var clauses = new List<string>();
-        LowerDeconstructionSubpatterns(recPat, scrutinee, lowerExpr, clauses);
-        LowerPropertySubpatterns(recPat, scrutinee, lowerExpr, clauses);
+        LowerDeconstructionSubpatterns(recPat, scrutinee, lowerExpr, overflowMode, clauses);
+        LowerPropertySubpatterns(recPat, scrutinee, lowerExpr, overflowMode, clauses);
 
         return clauses.Count switch
         {
@@ -127,6 +130,7 @@ internal static class PatternLowerer
         IRecursivePatternOperation recPat,
         LoweredValue scrutinee,
         Func<IOperation, string> lowerExpr,
+        OverflowMode overflowMode,
         List<string> clauses)
     {
         if (recPat.DeconstructionSubpatterns.Length == 0)
@@ -146,7 +150,7 @@ internal static class PatternLowerer
                     throw new NotSupportedException($"Unable to resolve positional tuple element {i + 1} for '{recPat.InputType.Name}'.");
                 }
 
-                AddSubpatternClause(recPat.DeconstructionSubpatterns[i], elemSmt, lowerExpr, clauses);
+                AddSubpatternClause(recPat.DeconstructionSubpatterns[i], elemSmt, lowerExpr, overflowMode, clauses);
             }
 
             return;
@@ -167,7 +171,7 @@ internal static class PatternLowerer
                 throw new NotSupportedException($"Unable to resolve record positional member '{paramName}' for '{recPat.InputType.Name}'.");
             }
 
-            AddSubpatternClause(recPat.DeconstructionSubpatterns[i], elemSmt, lowerExpr, clauses);
+            AddSubpatternClause(recPat.DeconstructionSubpatterns[i], elemSmt, lowerExpr, overflowMode, clauses);
         }
     }
 
@@ -175,6 +179,7 @@ internal static class PatternLowerer
         IRecursivePatternOperation recPat,
         LoweredValue scrutinee,
         Func<IOperation, string> lowerExpr,
+        OverflowMode overflowMode,
         List<string> clauses)
     {
         foreach (IPropertySubpatternOperation propSub in recPat.PropertySubpatterns)
@@ -185,7 +190,7 @@ internal static class PatternLowerer
                 throw new NotSupportedException($"Unable to resolve property subpattern member '{memberName ?? "<nested-or-unknown>"}' in SMT.");
             }
 
-            AddSubpatternClause(propSub.Pattern, fieldSmt, lowerExpr, clauses);
+            AddSubpatternClause(propSub.Pattern, fieldSmt, lowerExpr, overflowMode, clauses);
         }
     }
 
@@ -212,9 +217,10 @@ internal static class PatternLowerer
         IPatternOperation subpattern,
         string elementSmt,
         Func<IOperation, string> lowerExpr,
+        OverflowMode overflowMode,
         List<string> clauses)
     {
-        string sub = LowerPattern(subpattern, LoweredValue.FromScalar(elementSmt), lowerExpr);
+        string sub = LowerPattern(subpattern, LoweredValue.FromScalar(elementSmt), lowerExpr, overflowMode);
         if (sub != "true")
         {
             clauses.Add(sub);
@@ -233,17 +239,19 @@ internal static class PatternLowerer
     private static string LowerRelationalPattern(
         IRelationalPatternOperation relPat,
         LoweredValue scrutinee,
-        Func<IOperation, string> lowerExpr)
+        Func<IOperation, string> lowerExpr,
+        OverflowMode overflowMode)
     {
         ValidateScalarPattern(relPat);
         string scrutineeSmt = scrutinee.RequireScalar();
         string value = lowerExpr(relPat.Value);
+        bool isBitVec = StructSmtHelper.IsBitVecScalarType(relPat.InputType, overflowMode);
         return relPat.OperatorKind switch
         {
-            BinaryOperatorKind.LessThan => $"(< {scrutineeSmt} {value})",
-            BinaryOperatorKind.LessThanOrEqual => $"(<= {scrutineeSmt} {value})",
-            BinaryOperatorKind.GreaterThan => $"(> {scrutineeSmt} {value})",
-            BinaryOperatorKind.GreaterThanOrEqual => $"(>= {scrutineeSmt} {value})",
+            BinaryOperatorKind.LessThan => isBitVec ? $"(bvslt {scrutineeSmt} {value})" : $"(< {scrutineeSmt} {value})",
+            BinaryOperatorKind.LessThanOrEqual => isBitVec ? $"(bvsle {scrutineeSmt} {value})" : $"(<= {scrutineeSmt} {value})",
+            BinaryOperatorKind.GreaterThan => isBitVec ? $"(bvsgt {scrutineeSmt} {value})" : $"(> {scrutineeSmt} {value})",
+            BinaryOperatorKind.GreaterThanOrEqual => isBitVec ? $"(bvsge {scrutineeSmt} {value})" : $"(>= {scrutineeSmt} {value})",
             _ => throw new NotSupportedException($"Relational pattern operator '{relPat.OperatorKind}' is not supported in SMT."),
         };
     }

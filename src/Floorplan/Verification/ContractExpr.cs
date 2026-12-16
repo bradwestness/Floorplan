@@ -10,6 +10,9 @@ public enum ContractUnaryOp
 
     /// <summary>Logical negation (<c>not</c> / <c>!</c>).</summary>
     Not,
+
+    /// <summary>Bitwise complement (<c>~</c>).</summary>
+    BitNot,
 }
 
 /// <summary>
@@ -58,6 +61,24 @@ public enum ContractBinaryOp
 
     /// <summary>Logical implication (<c>implies</c> / <c>=&gt;</c>).</summary>
     Implies,
+
+    /// <summary>Bitwise AND (<c>&amp;</c>).</summary>
+    BitAnd,
+
+    /// <summary>Bitwise OR (<c>|</c>).</summary>
+    BitOr,
+
+    /// <summary>Bitwise XOR (<c>^</c>).</summary>
+    BitXor,
+
+    /// <summary>Left shift (<c>&lt;&lt;</c>).</summary>
+    ShiftLeft,
+
+    /// <summary>Signed arithmetic right shift (<c>&gt;&gt;</c>).</summary>
+    ShiftRight,
+
+    /// <summary>Unsigned logical right shift (<c>&gt;&gt;&gt;</c>).</summary>
+    UnsignedShiftRight,
 }
 
 /// <summary>
@@ -68,6 +89,10 @@ public abstract record ContractExpr;
 /// <summary>Integer literal contract expression.</summary>
 /// <param name="Value">Signed 64-bit integer value.</param>
 public sealed record IntLiteralExpr(long Value) : ContractExpr;
+
+/// <summary>Unsigned hexadecimal bit-pattern literal contract expression (e.g. <c>0xFF</c>, <c>0x80000000</c>).</summary>
+/// <param name="Value">Unsigned 64-bit bit-pattern value.</param>
+public sealed record HexLiteralExpr(ulong Value) : ContractExpr;
 
 /// <summary>Exact base-10 decimal literal contract expression.</summary>
 /// <param name="Value">Decimal value.</param>
