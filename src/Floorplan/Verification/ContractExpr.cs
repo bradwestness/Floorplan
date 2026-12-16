@@ -102,6 +102,9 @@ public sealed record DecimalLiteralExpr(decimal Value) : ContractExpr;
 /// <param name="Value">Boolean value.</param>
 public sealed record BoolLiteralExpr(bool Value) : ContractExpr;
 
+/// <summary>Null literal contract expression (<c>null</c>) used with <c>Nullable&lt;T&gt;</c> equality checks.</summary>
+public sealed record NullLiteralExpr : ContractExpr;
+
 /// <summary>String literal contract expression.</summary>
 /// <param name="Value">Unescaped string value.</param>
 public sealed record StringLiteralExpr(string Value) : ContractExpr;

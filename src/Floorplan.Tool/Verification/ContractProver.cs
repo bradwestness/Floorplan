@@ -2,6 +2,7 @@ using Floorplan.Spec;
 using Floorplan.Verification;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Operations;
 
 namespace Floorplan.Tool.Verification;
 
@@ -59,14 +60,15 @@ internal static class ContractProver
         IReadOnlyDictionary<string, ContractExpr> effectiveConstants = constants ?? new Dictionary<string, ContractExpr>(StringComparer.Ordinal);
         IReadOnlyList<ResolvedInvariant> effectiveInvariants = invariants ?? [];
 
+        IOperation? bodyOp = model.GetOperation(syntax);
         if (specFn.Contracts.Count == 0
             && overflowMode == OverflowMode.Unbounded
-            && !InvariantContractHelper.HasReturnInvariant(method.ReturnType, effectiveInvariants))
+            && !InvariantContractHelper.HasReturnInvariant(method.ReturnType, effectiveInvariants)
+            && !UsesNullableValueType(method, bodyOp))
         {
             return 0;
         }
 
-        IOperation? bodyOp = model.GetOperation(syntax);
         if (bodyOp is null)
         {
             issues.Add(new VerifyIssue("proof", specFileName, specFn.Name, $"Unable to inspect Roslyn IOperation tree for '{specFn.Name}'."));
@@ -90,6 +92,7 @@ internal static class ContractProver
         Func<string, long?> enumResolver = SmtQueryBuilder.BuildEnumResolver(method);
         HashSet<string> realIdentifiers = SmtQueryBuilder.CollectRealIdentifiers(method);
         HashSet<string> bitVecIdentifiers = SmtQueryBuilder.CollectBitVecIdentifiers(method, overflowMode);
+        Dictionary<string, string> nullableUnderlyingTypes = SmtQueryBuilder.CollectNullableUnderlyingTypes(method);
         int bitVecWidth = BitVecSmt.GetBitWidth(overflowMode);
 
         if (!InvariantContractHelper.TryAppendInvariantClauses(
@@ -116,7 +119,7 @@ internal static class ContractProver
 
         foreach (SpecContract contract in specFn.Contracts)
         {
-            if (!TryEncodeContract(specFileName, specFn.Name, contract, effectiveConstants, shadowedIdentifiers, enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers, preconditions, postconditions, issues))
+            if (!TryEncodeContract(specFileName, specFn.Name, contract, effectiveConstants, shadowedIdentifiers, enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers, nullableUnderlyingTypes, preconditions, postconditions, issues))
             {
                 return 0;
             }
@@ -189,6 +192,7 @@ internal static class ContractProver
         HashSet<string> realIdentifiers,
         int bitVecWidth,
         HashSet<string> bitVecIdentifiers,
+        Dictionary<string, string> nullableUnderlyingTypes,
         List<string> preconditions,
         List<string> postconditions,
         List<VerifyIssue> issues)
@@ -198,21 +202,21 @@ internal static class ContractProver
             if (contract.Kind == SpecContractKind.Given)
             {
                 ContractExpr expr = ContractExprRewriter.SubstituteConstants(ContractExprParser.Parse(contract.Expression), constants, shadowedIdentifiers);
-                preconditions.Add(SmtEncoder.Encode(expr, enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers));
+                preconditions.Add(SmtEncoder.Encode(expr, enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers, nullableUnderlyingTypes));
                 return true;
             }
 
             if (contract.Kind == SpecContractKind.Returns)
             {
                 ContractExpr expr = ContractExprRewriter.SubstituteConstants(ContractExprParser.Parse(contract.Expression), constants, shadowedIdentifiers);
-                postconditions.Add(SmtEncoder.Encode(expr, enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers));
+                postconditions.Add(SmtEncoder.Encode(expr, enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers, nullableUnderlyingTypes));
                 return true;
             }
 
             ContractExpr condExpr = ContractExprRewriter.SubstituteConstants(ContractExprParser.Parse(contract.Condition ?? "true"), constants, shadowedIdentifiers);
             ContractExpr postExpr = ContractExprRewriter.SubstituteConstants(ContractExprParser.Parse(contract.Expression), constants, shadowedIdentifiers);
-            string condSmt = SmtEncoder.Encode(condExpr, enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers);
-            string postSmt = SmtEncoder.Encode(postExpr, enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers);
+            string condSmt = SmtEncoder.Encode(condExpr, enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers, nullableUnderlyingTypes);
+            string postSmt = SmtEncoder.Encode(postExpr, enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers, nullableUnderlyingTypes);
             postconditions.Add($"(=> {condSmt} {postSmt})");
             return true;
         }
@@ -221,5 +225,29 @@ internal static class ContractProver
             issues.Add(new VerifyIssue("contract", specFileName, fnName, ex.Message));
             return false;
         }
+    }
+
+    private static bool UsesNullableValueType(IMethodSymbol method, IOperation? bodyOp)
+    {
+        if (NullableSmtHelper.IsAnyNullableType(method.ReturnType)
+            || method.Parameters.Any(static p => NullableSmtHelper.IsAnyNullableType(p.Type)))
+        {
+            return true;
+        }
+
+        if (bodyOp is null)
+        {
+            return false;
+        }
+
+        foreach (IOperation op in bodyOp.DescendantsAndSelf())
+        {
+            if (NullableSmtHelper.IsAnyNullableType(op.Type))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

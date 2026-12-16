@@ -105,6 +105,9 @@ public enum ContractTokenKind
 
     /// <summary>Unsigned logical right shift (<c>&gt;&gt;&gt;</c>).</summary>
     UnsignedShiftRight,
+
+    /// <summary><c>null</c></summary>
+    Null,
 }
 
 /// <summary>
@@ -377,6 +380,11 @@ public static class ContractExprParser
             if (Match(ContractTokenKind.False))
             {
                 return new BoolLiteralExpr(false);
+            }
+
+            if (Match(ContractTokenKind.Null))
+            {
+                return new NullLiteralExpr();
             }
 
             if (Match(ContractTokenKind.Identifier))

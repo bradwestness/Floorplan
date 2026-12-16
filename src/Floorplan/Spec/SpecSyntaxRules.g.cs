@@ -71,6 +71,7 @@ public static class SpecSyntaxRules
             "implies" => ContractTokenKind.Implies,
             "true" => ContractTokenKind.True,
             "false" => ContractTokenKind.False,
+            "null" => ContractTokenKind.Null,
             _ => ContractTokenKind.Identifier,
         };
     }

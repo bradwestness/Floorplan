@@ -68,6 +68,8 @@ internal sealed class GuardBoolLiteralExpr : GuardExpr
     public bool Value { get; }
 }
 
+internal sealed class GuardNullLiteralExpr : GuardExpr;
+
 internal sealed class GuardCharLiteralExpr : GuardExpr
 {
     public GuardCharLiteralExpr(char value)

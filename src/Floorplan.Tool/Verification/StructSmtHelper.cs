@@ -19,9 +19,19 @@ internal sealed record StructMemberInfo(string Name, ITypeSymbol Type);
 /// </summary>
 internal static class StructSmtHelper
 {
+    public static bool IsScalarizedType(ITypeSymbol type)
+    {
+        return IsProvableReadOnlyStruct(type) || NullableSmtHelper.IsProvableNullable(type);
+    }
+
     public static bool IsProvableReadOnlyStruct(ITypeSymbol type)
     {
         if (type is not INamedTypeSymbol named || !named.IsValueType || !named.IsReadOnly)
+        {
+            return false;
+        }
+
+        if (named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
         {
             return false;
         }
@@ -61,6 +71,11 @@ internal static class StructSmtHelper
 
     public static IReadOnlyList<StructMemberInfo> GetScalarMembers(ITypeSymbol type)
     {
+        if (NullableSmtHelper.IsProvableNullable(type) && type is INamedTypeSymbol nullableNamed)
+        {
+            return NullableSmtHelper.GetNullableMembers(nullableNamed);
+        }
+
         if (!IsProvableReadOnlyStruct(type) || type is not INamedTypeSymbol named)
         {
             return [];
@@ -94,7 +109,7 @@ internal static class StructSmtHelper
 
     public static LoweredValue CreateParameterValue(string paramName, ITypeSymbol type)
     {
-        if (!IsProvableReadOnlyStruct(type))
+        if (!IsScalarizedType(type))
         {
             return LoweredValue.FromScalar(paramName);
         }
@@ -110,6 +125,11 @@ internal static class StructSmtHelper
 
     public static LoweredValue CreateDefaultValue(ITypeSymbol type, OverflowMode overflowMode = OverflowMode.Unbounded)
     {
+        if (NullableSmtHelper.IsAnyNullableType(type))
+        {
+            return NullableSmtHelper.CreateNullValue(type, overflowMode);
+        }
+
         if (IsProvableReadOnlyStruct(type))
         {
             ImmutableDictionary<string, string>.Builder fields = ImmutableDictionary.CreateBuilder<string, string>(StringComparer.Ordinal);
@@ -126,14 +146,18 @@ internal static class StructSmtHelper
 
     public static LoweredValue? TryLowerCompositeExpression(
         IOperation expr,
-        Func<IOperation, LoweredValue> lowerExpr,
+        Func<IOperation, string, LoweredValue> lowerExprWithPath,
+        string pathCondition,
         OverflowMode overflowMode = OverflowMode.Unbounded)
     {
         return expr switch
         {
             IDefaultValueOperation defOp when defOp.Type is not null => CreateDefaultValue(defOp.Type, overflowMode),
-            IObjectCreationOperation creation => LowerObjectCreation(creation, lowerExpr, overflowMode),
-            ITupleOperation tuple => LowerTuple(tuple, lowerExpr),
+            IObjectCreationOperation creation => LowerObjectCreation(creation, op => lowerExprWithPath(op, pathCondition), overflowMode),
+            ITupleOperation tuple => LowerTuple(tuple, op => lowerExprWithPath(op, pathCondition)),
+            ICoalesceOperation coalesce => NullableOpLowerer.LowerCoalesce(coalesce, lowerExprWithPath, pathCondition, overflowMode),
+            ILiteralOperation lit when lit.ConstantValue.Value is null && lit.Type is { } litType && NullableSmtHelper.IsAnyNullableType(litType) =>
+                NullableSmtHelper.CreateNullValue(litType, overflowMode),
             _ => null,
         };
     }
@@ -143,6 +167,11 @@ internal static class StructSmtHelper
         Func<IOperation, LoweredValue> lowerExpr,
         OverflowMode overflowMode = OverflowMode.Unbounded)
     {
+        if (NullableSmtHelper.TryLowerObjectCreation(creation, lowerExpr, overflowMode) is LoweredValue nullableCreated)
+        {
+            return nullableCreated;
+        }
+
         if (creation.Type is null || !IsProvableReadOnlyStruct(creation.Type))
         {
             throw new NotSupportedException($"Object creation of '{creation.Type?.ToDisplayString()}' is not supported in SMT.");
@@ -220,6 +249,11 @@ internal static class StructSmtHelper
 
     public static string DefaultScalarSmt(ITypeSymbol type, OverflowMode overflowMode = OverflowMode.Unbounded)
     {
+        if (NullableSmtHelper.IsAnyNullableType(type))
+        {
+            throw new NotSupportedException($"Nullable type '{type.ToDisplayString()}' is not supported as a scalar in SMT.");
+        }
+
         if (type.TypeKind == TypeKind.Enum)
         {
             return "0";

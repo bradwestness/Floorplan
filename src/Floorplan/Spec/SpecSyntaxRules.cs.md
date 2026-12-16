@@ -65,6 +65,7 @@ Classifies a contract-expression identifier word into a keyword token or `Contra
 - When `word == "implies"`, returns `result == ContractTokenKind.Implies`
 - When `word == "true"`, returns `result == ContractTokenKind.True`
 - When `word == "false"`, returns `result == ContractTokenKind.False`
+- When `word == "null"`, returns `result == ContractTokenKind.Null`
 
 | word | returns |
 | --- | --- |
@@ -74,6 +75,7 @@ Classifies a contract-expression identifier word into a keyword token or `Contra
 | "implies" | Implies |
 | "true" | True |
 | "false" | False |
+| "null" | Null |
 | "amountCents" | Identifier |
 
 ### `IsAsciiIdentStart(codePoint: int) -> bool`

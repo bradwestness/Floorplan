@@ -87,6 +87,7 @@ internal sealed class GuardExprLowerer
             GuardIntLiteralExpr i => new LoweredExpr(GuardTypeHelper.FormatIntLiteral(i.RawDigits, isNegated: false), GuardExprKind.Numeric, null),
             GuardDecimalLiteralExpr d => new LoweredExpr(d.RawDigits + "m", GuardExprKind.Numeric, null),
             GuardBoolLiteralExpr b => new LoweredExpr(b.Value ? "true" : "false", GuardExprKind.Bool, null),
+            GuardNullLiteralExpr => new LoweredExpr("null", GuardExprKind.Null, null),
             GuardCharLiteralExpr c => new LoweredExpr(SymbolDisplay.FormatLiteral(c.Value, quote: true), GuardExprKind.Char, null),
             GuardStringLiteralExpr s => new LoweredExpr(SymbolDisplay.FormatLiteral(s.Value, quote: true), GuardExprKind.String, null),
             GuardIdentifierExpr id => LowerIdentifier(id.Name, expectedEnumType),
@@ -173,7 +174,34 @@ internal sealed class GuardExprLowerer
             }
         }
 
+        if (expr.Op is GuardBinaryOp.Equal or GuardBinaryOp.NotEqual)
+        {
+            ValidateNullableEquality(lhs, rhs);
+        }
+
         return new LoweredExpr($"({lhs.Code} {GuardTypeHelper.MapBinaryOperator(expr.Op)} {rhs.Code})", GuardExprKind.Bool, null);
+    }
+
+    private static void ValidateNullableEquality(LoweredExpr lhs, LoweredExpr rhs)
+    {
+        bool leftNull = lhs.Kind == GuardExprKind.Null;
+        bool rightNull = rhs.Kind == GuardExprKind.Null;
+        bool leftNullable = GuardTypeHelper.IsNullableValueType(lhs.Type);
+        bool rightNullable = GuardTypeHelper.IsNullableValueType(rhs.Type);
+        if (!leftNull && !rightNull && !leftNullable && !rightNullable)
+        {
+            return;
+        }
+
+        bool valid = (leftNull && rightNull)
+            || (leftNullable && rightNull)
+            || (rightNullable && leftNull)
+            || (leftNullable && rightNullable && SymbolEqualityComparer.Default.Equals(lhs.Type, rhs.Type));
+        if (!valid)
+        {
+            throw new InvalidOperationException(
+                "Nullable<T> equality in Given clauses only supports comparing against 'null' or another Nullable<T> of the same type; use '.HasValue' and '.Value'.");
+        }
     }
 
     private LoweredExpr LowerCall(GuardCallExpr call)

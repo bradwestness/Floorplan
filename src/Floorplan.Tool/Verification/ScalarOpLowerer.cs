@@ -12,6 +12,23 @@ namespace Floorplan.Tool.Verification;
 /// </summary>
 internal static class ScalarOpLowerer
 {
+    public static LoweredValue? TryLowerScalarExpression(
+        IOperation expr,
+        Func<IOperation, string, LoweredValue> lowerExprWithPath,
+        LoweringContext context,
+        string pathCondition)
+    {
+        return expr switch
+        {
+            IConversionOperation conv => LowerConversion(conv, op => lowerExprWithPath(op, pathCondition), context, pathCondition),
+            ILiteralOperation lit => LoweredValue.FromScalar(LowerLiteralValue(lit.ConstantValue.Value, lit.Type, context.OverflowMode)),
+            IFieldReferenceOperation fieldRef => LowerFieldReference(fieldRef, op => lowerExprWithPath(op, pathCondition), context.OverflowMode),
+            IUnaryOperation unary => LowerUnary(unary, lowerExprWithPath, context, pathCondition),
+            IBinaryOperation binary => LowerBinary(binary, lowerExprWithPath, context, pathCondition),
+            _ => null,
+        };
+    }
+
     public static string LowerLiteralValue(
         object? value,
         ITypeSymbol? targetType = null,
@@ -47,8 +64,15 @@ internal static class ScalarOpLowerer
     public static LoweredValue LowerConversion(
         IConversionOperation conv,
         Func<IOperation, LoweredValue> lowerExpr,
-        OverflowMode overflowMode = OverflowMode.Unbounded)
+        LoweringContext context,
+        string pathCondition)
     {
+        if (NullableSmtHelper.TryLowerConversion(conv, lowerExpr, context, pathCondition) is LoweredValue nullableConv)
+        {
+            return nullableConv;
+        }
+
+        OverflowMode overflowMode = context.OverflowMode;
         if (OverflowObligations.IsDecimalType(conv.Operand.Type) && !OverflowObligations.IsDecimalType(conv.Type))
         {
             throw new NotSupportedException(
@@ -133,14 +157,19 @@ internal static class ScalarOpLowerer
 
     public static LoweredValue LowerUnary(
         IUnaryOperation unary,
-        Func<IOperation, LoweredValue> lowerExpr,
+        Func<IOperation, string, LoweredValue> lowerExprWithPath,
         LoweringContext context,
         string pathCondition)
     {
+        if (NullableOpLowerer.TryLowerUnary(unary, lowerExprWithPath, context, pathCondition) is LoweredValue nullableUnary)
+        {
+            return nullableUnary;
+        }
+
         StructSmtHelper.ValidateBitVecIntegerType(unary.Type, context.OverflowMode);
         bool isBitVec = StructSmtHelper.IsBitVecScalarType(unary.Type, context.OverflowMode);
 
-        string inner = lowerExpr(unary.Operand).RequireScalar();
+        string inner = lowerExprWithPath(unary.Operand, pathCondition).RequireScalar();
         OverflowObligations.RecordUnaryObligations(context, unary, inner, pathCondition);
 
         string result = unary.OperatorKind switch
@@ -163,6 +192,11 @@ internal static class ScalarOpLowerer
         LoweringContext context,
         string pathCondition)
     {
+        if (NullableOpLowerer.TryLowerBinary(binary, lowerExprWithPath, context, pathCondition) is LoweredValue nullableBinary)
+        {
+            return nullableBinary;
+        }
+
         bool isShift = binary.OperatorKind is BinaryOperatorKind.LeftShift
             or BinaryOperatorKind.RightShift
             or BinaryOperatorKind.UnsignedRightShift;
@@ -194,18 +228,6 @@ internal static class ScalarOpLowerer
 
         OverflowObligations.RecordBinaryObligations(context, binary, left, right, result, pathCondition);
         return LoweredValue.FromScalar(result);
-    }
-
-    public static LoweredValue LowerTernary(
-        IConditionalOperation ternary,
-        IOperation falseBranch,
-        Func<IOperation, string, LoweredValue> lowerExprWithPath,
-        string pathCondition)
-    {
-        string cond = lowerExprWithPath(ternary.Condition, pathCondition).RequireScalar();
-        LoweredValue whenTrue = lowerExprWithPath(ternary.WhenTrue, ConjoinPath(pathCondition, cond));
-        LoweredValue whenFalse = lowerExprWithPath(falseBranch, ConjoinPath(pathCondition, $"(not {cond})"));
-        return StructSmtHelper.MergeConditional(cond, whenTrue, whenFalse);
     }
 
     public static string ConjoinPath(string currentPath, string branchCondition)
@@ -253,7 +275,7 @@ internal static class ScalarOpLowerer
         return lowerExprWithPath(unwrapped, pathCondition).RequireScalar();
     }
 
-    private static string LowerBitVecBinary(BinaryOperatorKind op, string left, string right, int width)
+    internal static string LowerBitVecBinary(BinaryOperatorKind op, string left, string right, int width)
     {
         string mask = BitVecSmt.ShiftMask(width);
         return op switch
@@ -281,11 +303,21 @@ internal static class ScalarOpLowerer
 
     private static string LowerNonBitVecBinary(IBinaryOperation binary, string left, string right)
     {
-        bool isDecimal = OverflowObligations.IsDecimalType(binary.Type)
-            || OverflowObligations.IsDecimalType(binary.LeftOperand.Type);
-        bool isBool = binary.Type?.SpecialType == SpecialType.System_Boolean;
+        return LowerNonBitVecBinaryForType(binary.OperatorKind, binary.Type, binary.LeftOperand.Type, left, right);
+    }
 
-        return binary.OperatorKind switch
+    internal static string LowerNonBitVecBinaryForType(
+        BinaryOperatorKind operatorKind,
+        ITypeSymbol? resultType,
+        ITypeSymbol? leftType,
+        string left,
+        string right)
+    {
+        bool isDecimal = OverflowObligations.IsDecimalType(resultType)
+            || OverflowObligations.IsDecimalType(leftType);
+        bool isBool = resultType?.SpecialType == SpecialType.System_Boolean;
+
+        return operatorKind switch
         {
             BinaryOperatorKind.Add => $"(+ {left} {right})",
             BinaryOperatorKind.Subtract => $"(- {left} {right})",
@@ -306,8 +338,8 @@ internal static class ScalarOpLowerer
             BinaryOperatorKind.Or when isBool => $"(or {left} {right})",
             BinaryOperatorKind.ExclusiveOr when isBool => $"(xor {left} {right})",
             BinaryOperatorKind.And or BinaryOperatorKind.Or or BinaryOperatorKind.ExclusiveOr =>
-                throw new NotSupportedException($"Bitwise operator '{binary.OperatorKind}' requires bit-vector mode ('Overflow: bv32' or 'Overflow: bv64')."),
-            _ => throw new NotSupportedException($"Binary operator '{binary.OperatorKind}' is not supported in SMT."),
+                throw new NotSupportedException($"Bitwise operator '{operatorKind}' requires bit-vector mode ('Overflow: bv32' or 'Overflow: bv64')."),
+            _ => throw new NotSupportedException($"Binary operator '{operatorKind}' is not supported in SMT."),
         };
     }
 }

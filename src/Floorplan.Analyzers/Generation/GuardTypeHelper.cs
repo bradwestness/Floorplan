@@ -11,6 +11,7 @@ internal enum GuardExprKind
     String,
     Char,
     Enum,
+    Null,
     Other,
 }
 
@@ -27,11 +28,17 @@ internal static class GuardTypeHelper
             : name;
     }
 
+    public static bool IsNullableValueType(ITypeSymbol? type)
+    {
+        return type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T, TypeArguments.Length: 1 };
+    }
+
     public static void ValidateSupportedType(ITypeSymbol type, string name)
     {
-        if (type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
+        if (type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T, TypeArguments.Length: 1 } nullable)
         {
-            throw new InvalidOperationException($"Nullable value type on '{name}' is not supported in Given clauses.");
+            ValidateSupportedType(nullable.TypeArguments[0], name);
+            return;
         }
 
         if (type.SpecialType is SpecialType.System_Single or SpecialType.System_Double)
