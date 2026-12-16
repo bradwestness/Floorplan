@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Floorplan.Samples.MusicStore\Floorplan.Samples.MusicStore.csproj" />
+    <ProjectReference Include="..\Floorplan.Samples.MusicStore.Web\Floorplan.Samples.MusicStore.Web.csproj" />
     <ProjectReference Include="..\..\src\Floorplan.Analyzers\Floorplan.Analyzers.csproj"
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false" />
