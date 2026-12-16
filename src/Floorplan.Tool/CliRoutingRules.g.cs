@@ -18,6 +18,9 @@ public enum CliCommand
     /// <summary>Bootstrap Floorplan conventions into a repository.</summary>
     Init,
 
+    /// <summary>Inspect or provision the pinned Z3 solver binary.</summary>
+    Setup,
+
     /// <summary>Print version-locked spec and workflow guide.</summary>
     Guide,
 
@@ -53,6 +56,27 @@ public enum ManagedFileAction
 }
 
 /// <summary>
+/// Resolution action decided for locating or provisioning the Z3 solver executable.
+/// </summary>
+public enum Z3ResolutionAction
+{
+    /// <summary>Use the explicit <c>FLOORPLAN_Z3</c> environment variable override.</summary>
+    UseEnv,
+
+    /// <summary>Use the existing <c>z3</c> executable found on <c>PATH</c>.</summary>
+    UsePath,
+
+    /// <summary>Use the previously provisioned binary in Floorplan's managed tool cache.</summary>
+    UseManagedCache,
+
+    /// <summary>Download and SHA-256-verify the pinned Z3 release into the managed tool cache.</summary>
+    Download,
+
+    /// <summary>No local binary found and downloading is disallowed.</summary>
+    Unavailable,
+}
+
+/// <summary>
 /// Floorplan-verified CLI routing, exit-code, and idempotent file-action rules for <c>dotnet fp</c>.
 /// </summary>
 [FloorplanCore("CliRoutingRules.cs.md")]
@@ -70,6 +94,7 @@ public static class CliRoutingRules
             "-h" or "--help" or "help" => CliCommand.Help,
             "-v" or "--version" or "version" => CliCommand.Version,
             "init" => CliCommand.Init,
+            "setup" => CliCommand.Setup,
             "guide" => CliCommand.Guide,
             "verify" => CliCommand.Verify,
             "parse" => CliCommand.Parse,
@@ -119,5 +144,44 @@ public static class CliRoutingRules
         }
 
         return syncRequested ? ManagedFileAction.Update : ManagedFileAction.KeepExisting;
+    }
+
+    /// <summary>
+    /// Determines how <c>dotnet fp</c> locates or provisions the Z3 solver executable.
+    /// </summary>
+    /// <param name="hasEnvOverride">Whether <c>FLOORPLAN_Z3</c> is set.</param>
+    /// <param name="onPath">Whether <c>z3</c> is already available on <c>PATH</c>.</param>
+    /// <param name="inManagedCache">Whether the pinned managed binary already exists on disk.</param>
+    /// <param name="allowDownload">Whether network provisioning is permitted.</param>
+    /// <param name="forceInstall">Whether the caller forced reinstalling the managed binary.</param>
+    /// <returns>The <see cref="Z3ResolutionAction"/> to execute.</returns>
+    public static Z3ResolutionAction DecideZ3Action(
+        bool hasEnvOverride,
+        bool onPath,
+        bool inManagedCache,
+        bool allowDownload,
+        bool forceInstall)
+    {
+        if (forceInstall)
+        {
+            return allowDownload ? Z3ResolutionAction.Download : Z3ResolutionAction.Unavailable;
+        }
+
+        if (hasEnvOverride)
+        {
+            return Z3ResolutionAction.UseEnv;
+        }
+
+        if (onPath)
+        {
+            return Z3ResolutionAction.UsePath;
+        }
+
+        if (inManagedCache)
+        {
+            return Z3ResolutionAction.UseManagedCache;
+        }
+
+        return allowDownload ? Z3ResolutionAction.Download : Z3ResolutionAction.Unavailable;
     }
 }

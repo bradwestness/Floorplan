@@ -79,7 +79,7 @@ internal static class FloorplanGuide
 
         1. Confirm or update the governing `*.cs.md` specification first.
         2. Implement or update the corresponding `*.g.cs` file (`[FloorplanCore]` / `[FloorplanShell]`).
-        3. Run `dotnet fp verify [dir]` (with optional `--json`, `--overflow`, `--no-cache`, or `--cache-dir <dir>`) to run Roslyn boundary analyzers (`FP0002`–`FP0004`), Z3 formal proofs (persisted in `.floorplan-cache/`), Mermaid `stateDiagram-v2` FSM verification, and inline Markdown example tables.
+        3. Run `dotnet fp verify [dir]` (with optional `--json`, `--overflow`, `--no-cache`, `--cache-dir <dir>`, or `--no-download`) to run Roslyn boundary analyzers (`FP0002`–`FP0004`), Z3 formal proofs (persisted in `.floorplan-cache/`), Mermaid `stateDiagram-v2` FSM verification, and inline Markdown example tables. If `z3` is not on `PATH` (or `FLOORPLAN_Z3`), `dotnet fp` automatically provisions a pinned, SHA-256-verified Z3 binary into `~/.floorplan/tools/z3/` (or run `dotnet fp setup` ahead of time).
         4. Run `dotnet build` and `dotnet test` to verify full compilation and tests.
         5. Run `dotnet fp init --sync` after upgrading `Floorplan.Tool` to refresh `.agents/skills/floorplan/SKILL.md` and the `AGENTS.md` pointer block.
         """;
