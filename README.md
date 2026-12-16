@@ -57,8 +57,9 @@ dotnet format --verify-no-changes --no-restore
 dotnet build --configuration Release --no-restore
 dotnet run --project src/Floorplan.Tool --configuration Release --no-build -- verify src/Floorplan
 dotnet run --project src/Floorplan.Tool --configuration Release --no-build -- verify src/Floorplan.Tool
-dotnet run --project src/Floorplan.Tool --configuration Release --no-build -- verify samples/Floorplan.Samples.MusicStore
+dotnet run --project src/Floorplan.Tool --configuration Release --no-build -- verify samples/MusicStore/src/MusicStore.Core
 dotnet test --configuration Release --no-build
+dotnet test samples/MusicStore/MusicStore.slnx --configuration Release
 ```
 
 Run the CLI directly from source:
@@ -72,7 +73,7 @@ dotnet run --project src/Floorplan.Tool -- guide
 
 ## Documentation
 
-- [MusicStore Sample Application](https://github.com/bradwestness/Floorplan/tree/main/samples/Floorplan.Samples.MusicStore) — canonical two-project showcase: a zero-SDK verified core/shell library (`Floorplan.Samples.MusicStore`) paired with a thin ASP.NET Core Minimal API composition root (`Floorplan.Samples.MusicStore.Web`) and auto-generated xUnit example tests
+- [MusicStore Sample Solution](https://github.com/bradwestness/Floorplan/tree/main/samples/MusicStore) — standalone `MusicStore.slnx` showcasing Floorplan's canonical two-project idiom: a zero-SDK verified core/shell library (`MusicStore.Core`) paired with a thin ASP.NET Core Minimal API host (`MusicStore.Web`) and auto-generated xUnit example tests (`MusicStore.Tests`)
 - [Spec Format (`*.cs.md`) & VerifiedMark Conformance](https://github.com/bradwestness/Floorplan/wiki/Spec-Format) — implementing [VerifiedMark Core `v0.1`](https://github.com/bradwestness/verifiedmark/blob/main/SPEC.md) + the canonical [.NET / C# Profile (`verifiedmark-dotnet/0.1`)](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md)
 - [Wiki](https://github.com/bradwestness/Floorplan/wiki)
 - [Roadmap](https://github.com/bradwestness/Floorplan/blob/main/ROADMAP.md)
