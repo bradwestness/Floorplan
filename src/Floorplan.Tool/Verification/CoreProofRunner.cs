@@ -63,6 +63,7 @@ internal static class CoreProofRunner
             ? new HashSet<string>(StringComparer.Ordinal)
             : null;
 
+        using var emittedCore = new EmittedCoreAssembly(compilation);
         foreach ((string specPath, FloorplanSpec spec) in parsedSpecs)
         {
             foreach (SpecFunction fn in spec.Functions)
@@ -99,7 +100,8 @@ internal static class CoreProofRunner
                 functionFilter,
                 matchedFunctions,
                 skipExamplesAndFsm: skipExamplesAndFsm,
-                suppressInProcessExecution: coreHasCapabilityViolation);
+                suppressInProcessExecution: coreHasCapabilityViolation,
+                emittedAssembly: emittedCore);
         }
 
         ReportUnmatchedFunctions(fullTarget, parsedSpecs, declaredFunctions, functionFilter, matchedFunctions, issues);

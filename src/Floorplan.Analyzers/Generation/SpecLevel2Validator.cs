@@ -49,6 +49,133 @@ internal static class SpecLevel2Validator
         declaredRole = sectionHeading;
     }
 
+    public static void ValidatePermissionBullet(
+        string trimmed,
+        int lineNumber,
+        ref string? declaredPermissionMode,
+        ImmutableArray<string>.Builder errors)
+    {
+        if (!trimmed.StartsWith("- ", StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        string body = trimmed.Substring(2).TrimStart();
+        string? requestedMode = null;
+        string raw = string.Empty;
+        if (TryStripPrefix(body, "Only:", out raw))
+        {
+            requestedMode = "Only";
+        }
+        else if (TryStripPrefix(body, "Allow:", out raw) || TryStripPrefix(body, "Allows:", out raw))
+        {
+            requestedMode = "Allow";
+        }
+        else if (TryStripPrefix(body, "Deny:", out raw)
+            || TryStripPrefix(body, "Denies:", out raw)
+            || TryStripPrefix(body, "Forbid:", out raw)
+            || TryStripPrefix(body, "Forbids:", out raw))
+        {
+            requestedMode = "Deny";
+        }
+
+        if (requestedMode is null)
+        {
+            return;
+        }
+
+        bool hasCapability = false;
+        foreach (string part in raw.Split(','))
+        {
+            string cleaned = part.Trim().Trim('`').Trim();
+            if (cleaned.Length > 0)
+            {
+                hasCapability = true;
+                break;
+            }
+        }
+
+        if (!hasCapability)
+        {
+            errors.Add($"Line {lineNumber}: Permission directive must declare at least one capability.");
+            return;
+        }
+
+        if (string.Equals(requestedMode, "Only", StringComparison.Ordinal))
+        {
+            if (string.Equals(declaredPermissionMode, "Only", StringComparison.Ordinal))
+            {
+                errors.Add($"Line {lineNumber}: Duplicate '- Only:' permission directive is not allowed.");
+            }
+            else if (string.Equals(declaredPermissionMode, "Allow", StringComparison.Ordinal))
+            {
+                errors.Add($"Line {lineNumber}: Cannot mix '- Only:' and '- Allow:' permission directives.");
+            }
+            else
+            {
+                declaredPermissionMode = "Only";
+            }
+        }
+        else if (string.Equals(requestedMode, "Allow", StringComparison.Ordinal))
+        {
+            if (string.Equals(declaredPermissionMode, "Only", StringComparison.Ordinal))
+            {
+                errors.Add($"Line {lineNumber}: Cannot mix '- Only:' and '- Allow:' permission directives.");
+            }
+            else
+            {
+                declaredPermissionMode = "Allow";
+            }
+        }
+    }
+
+    public static void ValidateLimitBullet(
+        string trimmed,
+        int lineNumber,
+        ref bool hasExplicitOverflow,
+        ImmutableArray<string>.Builder errors)
+    {
+        if (!trimmed.StartsWith("- ", StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        string body = trimmed.Substring(2).TrimStart();
+        if (!TryStripPrefix(body, "Overflow:", out string raw)
+            && !TryStripPrefix(body, "SMT mode:", out raw)
+            && !TryStripPrefix(body, "Arithmetic:", out raw))
+        {
+            return;
+        }
+
+        if (hasExplicitOverflow)
+        {
+            errors.Add($"Line {lineNumber}: Duplicate '- Overflow:' directive in '## Limits'.");
+            return;
+        }
+
+        string cleaned = raw.Trim().Trim('`').Trim().ToLowerInvariant();
+        if (cleaned is not ("unbounded" or "int" or "checked" or "bv32" or "bv64"))
+        {
+            errors.Add($"Line {lineNumber}: Invalid overflow mode '{cleaned}'. Expected one of: unbounded, int, checked, bv32, bv64.");
+            return;
+        }
+
+        hasExplicitOverflow = true;
+    }
+
+    private static bool TryStripPrefix(string body, string prefix, out string rest)
+    {
+        if (body.StartsWith(prefix, StringComparison.Ordinal))
+        {
+            rest = body.Substring(prefix.Length);
+            return true;
+        }
+
+        rest = string.Empty;
+        return false;
+    }
+
     public static void ParseConstantBullet(
         string trimmed,
         int lineNumber,

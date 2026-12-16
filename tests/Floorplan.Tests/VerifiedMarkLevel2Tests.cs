@@ -20,6 +20,7 @@ public sealed class VerifiedMarkLevel2Tests
     [InlineData("04_negative_test_suite.v.md")]
     [InlineData("05_interface_and_scenarios.v.md")]
     [InlineData("06_stateful_scenarios.v.md")]
+    [InlineData("07_bitwise_contracts.v.md")]
     public void OfficialValidConformanceFixturesParseCleanlyInCoreAndAnalyzer(string fileName)
     {
         string path = Path.Combine(ConformanceRoot, "valid", fileName);
@@ -42,6 +43,9 @@ public sealed class VerifiedMarkLevel2Tests
     [InlineData("07_result_constant_shadow.v.md")]
     [InlineData("08_unsafe_table_file_fixture.v.md")]
     [InlineData("09_duplicate_constant.v.md")]
+    [InlineData("10_invalid_overflow_mode.v.md")]
+    [InlineData("11_duplicate_overflow_mode.v.md")]
+    [InlineData("12_conflicting_permissions.v.md")]
     public void OfficialInvalidConformanceFixturesFailInCoreAndAnalyzer(string fileName)
     {
         string path = Path.Combine(ConformanceRoot, "invalid", fileName);

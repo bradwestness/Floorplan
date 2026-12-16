@@ -1,10 +1,7 @@
 using System.Globalization;
 using System.Reflection;
-using System.Runtime.Loader;
 using Floorplan.Spec;
-using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.Emit;
 
 namespace Floorplan.Tool.Verification;
 
@@ -29,7 +26,8 @@ internal static class ExampleTableRunner
         SpecFunction specFunction,
         out int rowsExecuted,
         IReadOnlyList<SpecConstant>? constants = null,
-        bool suppressExecution = false)
+        bool suppressExecution = false,
+        EmittedCoreAssembly? emittedAssembly = null)
     {
         rowsExecuted = 0;
         if (specFunction.Examples is null || specFunction.Examples.Rows.Count == 0)
@@ -49,28 +47,15 @@ internal static class ExampleTableRunner
 
         Dictionary<string, string> constantMap = BuildConstantMap(constants);
 
-        using var peStream = new MemoryStream();
-        EmitResult emitResult = compilation.Emit(peStream);
-        if (!emitResult.Success)
-        {
-            List<string> errorMessages = [];
-            foreach (Diagnostic diagnostic in emitResult.Diagnostics)
-            {
-                if (diagnostic.Severity == DiagnosticSeverity.Error)
-                {
-                    errorMessages.Add(diagnostic.GetMessage(CultureInfo.InvariantCulture));
-                }
-            }
-
-            string errors = string.Join("; ", errorMessages);
-            return [new ExampleFailure($"Failed to emit in-memory assembly for example execution: {errors}")];
-        }
-
-        peStream.Position = 0;
-        var loadContext = new CollectibleContext();
+        EmittedCoreAssembly? ownedAssembly = null;
         try
         {
-            Assembly assembly = loadContext.LoadFromStream(peStream);
+            EmittedCoreAssembly targetAssembly = emittedAssembly ?? (ownedAssembly = new EmittedCoreAssembly(compilation));
+            if (!targetAssembly.TryGetAssembly(out Assembly? assembly, out string? emitError) || assembly is null)
+            {
+                return [new ExampleFailure($"Failed to emit in-memory assembly for example execution: {emitError}")];
+            }
+
             Type? targetType = assembly.GetType(typeFullName);
             if (targetType is null)
             {
@@ -87,7 +72,7 @@ internal static class ExampleTableRunner
         }
         finally
         {
-            loadContext.Unload();
+            ownedAssembly?.Dispose();
         }
     }
 
@@ -326,10 +311,5 @@ internal static class ExampleTableRunner
         }
 
         return -1;
-    }
-
-    private sealed class CollectibleContext() : AssemblyLoadContext(isCollectible: true)
-    {
-        protected override Assembly? Load(AssemblyName assemblyName) => null;
     }
 }

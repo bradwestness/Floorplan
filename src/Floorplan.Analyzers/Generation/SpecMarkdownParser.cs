@@ -53,6 +53,8 @@ internal static class SpecMarkdownParser
             state.Title = trimmed.Substring(2).Trim();
             state.InBehavior = false;
             state.InConstants = false;
+            state.InPermissions = false;
+            state.InLimits = false;
             state.InAuxiliaryRole = false;
             state.InSubSection = false;
             return;
@@ -65,9 +67,23 @@ internal static class SpecMarkdownParser
             SpecLevel2Validator.ValidateDocumentRole(section, ref state.DeclaredRole, lineNumber, state.Errors);
             state.InBehavior = string.Equals(section, "Behavior", StringComparison.Ordinal);
             state.InConstants = string.Equals(section, "Constants", StringComparison.Ordinal);
+            state.InPermissions = string.Equals(section, "Permissions", StringComparison.Ordinal);
+            state.InLimits = string.Equals(section, "Limits", StringComparison.Ordinal);
             state.InAuxiliaryRole = string.Equals(section, "Interface", StringComparison.Ordinal)
                 || string.Equals(section, "Tests", StringComparison.Ordinal);
             state.InSubSection = false;
+            return;
+        }
+
+        if (state.InPermissions)
+        {
+            SpecLevel2Validator.ValidatePermissionBullet(trimmed, lineNumber, ref state.DeclaredPermissionMode, state.Errors);
+            return;
+        }
+
+        if (state.InLimits)
+        {
+            SpecLevel2Validator.ValidateLimitBullet(trimmed, lineNumber, ref state.HasExplicitOverflow, state.Errors);
             return;
         }
 
@@ -380,8 +396,12 @@ internal static class SpecMarkdownParser
     {
         public string? Title;
         public string? DeclaredRole;
+        public string? DeclaredPermissionMode;
+        public bool HasExplicitOverflow;
         public bool InBehavior;
         public bool InConstants;
+        public bool InPermissions;
+        public bool InLimits;
         public bool InAuxiliaryRole;
         public bool InSubSection;
         public Dictionary<string, string> Constants { get; } = new(StringComparer.Ordinal);
