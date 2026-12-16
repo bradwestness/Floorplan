@@ -1,0 +1,4 @@
+<Project>
+  <!-- Automatically nest *.g.cs and *.*.g.cs underneath sibling *.cs.md specs in IDEs -->
+  <Import Project="$(MSBuildThisFileDirectory)..\src\Floorplan.Analyzers\buildTransitive\Floorplan.Analyzers.targets" />
+</Project>

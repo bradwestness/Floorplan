@@ -84,4 +84,123 @@ public sealed class CliTests
             Directory.Delete(tempDir, recursive: true);
         }
     }
+
+    [Fact]
+    public async Task Run_Verify_ResolvesSourceGeneratedGuardsReferencedByShell()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), $"floorplan-shell-guards-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+
+        try
+        {
+            File.WriteAllText(Path.Combine(tempDir, "DiscountRules.cs.md"), """
+                # Demo/DiscountRules
+
+                ## Permissions
+                - Only: `pure`
+
+                ## Behavior
+
+                ### `Apply(price: int, discount: int) -> int`
+                - Given `price >= 0`
+                - Given `0 <= discount <= price`
+                - Returns `result == price - discount`
+
+                | price | discount | returns |
+                | --- | --- | --- |
+                | 100 | 25 | 75 |
+                """);
+
+            File.WriteAllText(Path.Combine(tempDir, "DiscountRules.g.cs"), """
+                using Floorplan;
+
+                namespace Demo;
+
+                [FloorplanCore("DiscountRules.cs.md")]
+                public static class DiscountRules
+                {
+                    public static int Apply(int price, int discount) => price - discount;
+                }
+                """);
+
+            File.WriteAllText(Path.Combine(tempDir, "CheckoutShell.cs"), """
+                using Floorplan;
+
+                namespace Demo;
+
+                [FloorplanShell]
+                public sealed class CheckoutShell
+                {
+                    public int Checkout(int price, int discount)
+                    {
+                        if (!DiscountRulesGuards.CheckApply(price, discount))
+                        {
+                            return -1;
+                        }
+
+                        return DiscountRulesGuards.Apply(price, discount);
+                    }
+                }
+                """);
+
+            using var verifyOut = new StringWriter();
+            using var verifyErr = new StringWriter();
+            int exitCode = await Program.RunAsync(["verify", tempDir, "--no-cache"], verifyOut, verifyErr);
+
+            Assert.Equal(0, exitCode);
+            Assert.Contains("PASS", verifyOut.ToString(), StringComparison.Ordinal);
+            Assert.Empty(verifyErr.ToString());
+        }
+        finally
+        {
+            Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Run_Verify_SurfacesGeneratorFp0001ErrorsInsteadOfSwallowingThem()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), $"floorplan-gen-fp0001-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+
+        try
+        {
+            File.WriteAllText(Path.Combine(tempDir, "BrokenGuardRules.cs.md"), """
+                # Demo/BrokenGuardRules
+
+                ## Permissions
+                - Only: `pure`
+
+                ## Behavior
+
+                ### `Check(x: int) -> bool`
+                - Given `unknownVar > 0`
+                - Returns `result == (x > 0)`
+                """);
+
+            File.WriteAllText(Path.Combine(tempDir, "BrokenGuardRules.g.cs"), """
+                using Floorplan;
+
+                namespace Demo;
+
+                [FloorplanCore("BrokenGuardRules.cs.md")]
+                public static class BrokenGuardRules
+                {
+                    public static bool Check(int x) => x > 0;
+                }
+                """);
+
+            using var verifyOut = new StringWriter();
+            using var verifyErr = new StringWriter();
+            int exitCode = await Program.RunAsync(["verify", tempDir, "--no-cache"], verifyOut, verifyErr);
+
+            Assert.Equal(1, exitCode);
+            Assert.Contains("FP0001", verifyErr.ToString(), StringComparison.Ordinal);
+            Assert.Contains("[generator]", verifyErr.ToString(), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(tempDir, recursive: true);
+        }
+    }
 }
