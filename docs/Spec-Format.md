@@ -90,6 +90,15 @@ Floorplan enforces `## Permissions` at compile time inside any standard .NET bui
 - `FP0001` validates `*.cs.md` syntax directly during IDE editing and `dotnet build`.
 - Every Floorplan analyzer runs with `GeneratedCodeAnalysisFlags.Analyze | GeneratedCodeAnalysisFlags.ReportDiagnostics`, so `*.g.cs` implementations can never bypass capability or contract checks.
 
+### Recommended Solution Layout (Two-Project Idiom)
+
+For real-world .NET applications, split verified business logic from framework bootstrapping:
+
+- **`MyApp.Core` (Verified Business-Logic Library):** Zero third-party NuGet dependencies beyond `Floorplan` + `Floorplan.Analyzers`. Contains pure value models, `[FloorplanCore]` specs (`*.cs.md` → `*.g.cs`), `[FloorplanCapability]` interfaces, and `[FloorplanShell]` orchestrators. Verify directly with `dotnet fp verify src/MyApp.Core`.
+- **`MyApp.Web` / `MyApp.Host` (Thin Composition Root & Adapters):** Standard ASP.NET Core / Worker / Console project referencing `MyApp.Core` plus EF Core, Stripe, Azure SDKs, etc. Owns `Program.cs` DI registration, thin `Infrastructure/` implementations of `[FloorplanCapability]`, and HTTP/gRPC endpoints delegating straight to `[FloorplanShell]`.
+
+See the reference implementation in [`samples/Floorplan.Samples.MusicStore`](https://github.com/bradwestness/Floorplan/tree/main/samples/Floorplan.Samples.MusicStore) + [`samples/Floorplan.Samples.MusicStore.Web`](https://github.com/bradwestness/Floorplan/tree/main/samples/Floorplan.Samples.MusicStore.Web).
+
 ---
 
 ## MSBuild Integration, Generated Files (`*.g.cs`) & IDE Nesting

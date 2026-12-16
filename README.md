@@ -72,7 +72,7 @@ dotnet run --project src/Floorplan.Tool -- guide
 
 ## Documentation
 
-- [MusicStore Sample Application](https://github.com/bradwestness/Floorplan/tree/main/samples/Floorplan.Samples.MusicStore) — complete end-to-end `[FloorplanCore]` / `[FloorplanCapability]` / `[FloorplanShell]` showcase with Mermaid FSMs, checked & `bv32` Z3 proofs, source-generated `*Guards`, and auto-generated xUnit example tests
+- [MusicStore Sample Application](https://github.com/bradwestness/Floorplan/tree/main/samples/Floorplan.Samples.MusicStore) — canonical two-project showcase: a zero-SDK verified core/shell library (`Floorplan.Samples.MusicStore`) paired with a thin ASP.NET Core Minimal API composition root (`Floorplan.Samples.MusicStore.Web`) and auto-generated xUnit example tests
 - [Spec Format (`*.cs.md`) & VerifiedMark Conformance](https://github.com/bradwestness/Floorplan/wiki/Spec-Format) — implementing [VerifiedMark Core `v0.1`](https://github.com/bradwestness/verifiedmark/blob/main/SPEC.md) + the canonical [.NET / C# Profile (`verifiedmark-dotnet/0.1`)](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md)
 - [Wiki](https://github.com/bradwestness/Floorplan/wiki)
 - [Roadmap](https://github.com/bradwestness/Floorplan/blob/main/ROADMAP.md)

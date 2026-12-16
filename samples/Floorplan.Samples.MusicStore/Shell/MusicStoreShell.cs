@@ -253,6 +253,12 @@ public sealed class MusicStoreShell(
 
     private static bool TryToExactCents(decimal amount, out int cents)
     {
+        if (amount < int.MinValue / 100m || amount > int.MaxValue / 100m)
+        {
+            cents = 0;
+            return false;
+        }
+
         decimal scaled = amount * 100m;
         decimal truncated = decimal.Truncate(scaled);
         if (scaled != truncated || truncated < int.MinValue || truncated > int.MaxValue)

@@ -1,9 +1,9 @@
 using Floorplan.Samples.MusicStore.Catalog;
 using Floorplan.Samples.MusicStore.Domain;
-using Floorplan.Samples.MusicStore.Infrastructure;
 using Floorplan.Samples.MusicStore.Orders;
 using Floorplan.Samples.MusicStore.Security;
 using Floorplan.Samples.MusicStore.Shell;
+using Floorplan.Samples.MusicStore.Web.Infrastructure;
 
 namespace Floorplan.Samples.MusicStore.Tests;
 
