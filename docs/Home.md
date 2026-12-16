@@ -1,24 +1,21 @@
 # Floorplan Wiki
 
-Welcome to **Floorplan** (`dotnet fp`)—an agent-first Executable Markdown (`*.cs.md`) specification, Roslyn capability confinement, and Z3 formal verification toolkit for .NET / C# applications.
+Welcome to **Floorplan** (`dotnet fp`)—a .NET / C# implementation of **[VerifiedMark](https://verifiedmark.westness.cc/)** (`verifiedmark-core/0.1` + [`verifiedmark-dotnet/0.1`](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md)) combining `*.cs.md` specifications, Roslyn capability confinement, and Z3 formal verification.
 
 ## Philosophy: Review the Floorplan, Not the Wiring
 
-- **Humans own `*.cs.md`:** Concise, GitHub-rendered specifications declaring capabilities (`## Permissions`), formal contracts (`Given` / `When` / `Returns`), state machines, and executable examples.
-- **Agents own `*.g.cs`:** Generated and agent-authored C# implementations collapsed in PR diffs via `*.g.cs linguist-generated=true` in `.gitattributes`.
-- **Mechanical verification replaces manual code review:** Roslyn 3-tier boundary analyzers (`FP0001`–`FP0004`), Z3 formal proofs on `[FloorplanCore]` types, and concrete Markdown example execution (`dotnet fp verify`) verify that implementations match their specs.
+- **Humans own `*.cs.md`:** Concise, GitHub-rendered VerifiedMark specifications declaring capabilities (`## Permissions`), verification bounds (`## Limits`), formal contracts (`Given` / `When` / `Returns`), Mermaid state machines (`## States`), and executable example tables.
+- **Agents own `*.g.cs`:** Generated and agent-authored C# implementations nested under sibling `*.cs.md` specs in your IDE and collapsed in GitHub PR diffs via `*.g.cs linguist-generated=true`.
+- **Mechanical verification replaces manual code review:** Roslyn 3-tier boundary analyzers (`FP0001`–`FP0004`), disk-cached Z3 formal proofs on `[FloorplanCore]` types, and concrete Markdown example execution (`dotnet fp verify`) verify that implementations match their specs.
 
-## Onboarding a Project (`dotnet fp init`)
+## Quick Onboarding
 
-Run `dotnet fp init` (optionally with `--sample`) in any .NET repository to configure:
-- `.gitattributes` with `*.g.cs linguist-generated=true`
-- `.vscode/settings.json` file nesting (`*.cs.md` → `${capture}.g.cs, ${capture}.*.g.cs`) alongside automatic MSBuild `<DependentUpon>` nesting in Visual Studio, Rider, and VS Code C# Dev Kit via `Floorplan.Analyzers`
-- `.agents/skills/floorplan/SKILL.md` with the version-locked `*.cs.md` grammar and workflow
-- A compact fenced Floorplan section in `AGENTS.md` (refreshable via `dotnet fp init --sync`)
-
-Run `dotnet fp guide [all|spec|core|workflow]` at any time to print the reference directly from the installed CLI, and `dotnet fp setup` (or `--check` / `--force`) to inspect or pre-provision the pinned, SHA-256-verified Z3 binary (`FLOORPLAN_Z3` → `PATH` → `~/.floorplan/tools/z3/`).
+- `dotnet fp init [--sample]` — bootstraps `.gitattributes`, `.vscode/settings.json` file nesting, `.agents/skills/floorplan/SKILL.md`, and a fenced `AGENTS.md` pointer block (refresh later with `dotnet fp init --sync`).
+- `dotnet fp setup [--check|--force]` — inspects or pre-provisions the pinned, SHA-256-verified Z3 binary (`FLOORPLAN_Z3` → `PATH` → `~/.floorplan/tools/z3/`).
+- `dotnet fp guide [all|spec|core|workflow]` — prints the version-locked spec and workflow reference directly from the CLI.
+- `dotnet fp verify [dir] [--overflow] [--json]` — runs Roslyn boundary analyzers, Z3 formal proofs, Mermaid FSM verification, and Markdown example tables.
 
 ## Documentation
 
-- [Spec Format (`*.cs.md`)](Spec-Format)
-- [Floorplan VerifiedMark Conformance](VerifiedMark-Profile) — How Floorplan implements [VerifiedMark Core `v0.1`](https://github.com/bradwestness/verifiedmark/blob/main/SPEC.md) + the canonical [.NET Profile (`verifiedmark-dotnet/0.1`)](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md).
+- [Spec Format (`*.cs.md`) & VerifiedMark Conformance](Spec-Format) — Quick example plus Floorplan's Roslyn analyzers, MSBuild/IDE nesting, proof caching, and `dotnet fp` bindings.
+- [VerifiedMark Core `v0.1`](https://github.com/bradwestness/verifiedmark/blob/main/SPEC.md) & [.NET / C# Profile (`verifiedmark-dotnet/0.1`)](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md) — Canonical upstream specification grammar and SMT semantics.
