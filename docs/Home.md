@@ -8,6 +8,15 @@ Welcome to **Floorplan** (`dotnet fp`)—an agent-first Executable Markdown (`*.
 - **Agents own `*.g.cs`:** Generated and agent-authored C# implementations collapsed in PR diffs via `*.g.cs linguist-generated=true` in `.gitattributes`.
 - **Mechanical verification replaces manual code review:** Roslyn capability analyzers (`FP0001`–`FP0002`), Z3 formal proofs on `[FloorplanCore]` types, and deterministic scenario harnesses verify that implementations match their specs.
 
+## Onboarding a Project (`dotnet fp init`)
+
+Run `dotnet fp init` (optionally with `--sample`) in any .NET repository to configure:
+- `.gitattributes` with `*.g.cs linguist-generated=true`
+- `.agents/skills/floorplan/SKILL.md` with the version-locked `*.cs.md` grammar and workflow
+- A compact fenced Floorplan section in `AGENTS.md` (refreshable via `dotnet fp init --sync`)
+
+Run `dotnet fp guide [all|spec|core|workflow]` at any time to print the reference directly from the installed CLI.
+
 ## Documentation
 
 - [Spec Format (`*.cs.md`)](Spec-Format)

@@ -36,10 +36,31 @@ public static class Program
 
         return args[0] switch
         {
+            "init" => InitCommand.Run(args[1..], stdout, stderr),
+            "guide" => RunGuide(args[1..], stdout, stderr),
             "parse" => RunParse(args[1..], stdout, stderr),
             "check" => RunCheck(args[1..], stdout, stderr),
             _ => PrintUnknownCommand(args[0], stderr),
         };
+    }
+
+    private static int RunGuide(string[] args, TextWriter stdout, TextWriter stderr)
+    {
+        if (args.Length > 1)
+        {
+            stderr.WriteLine("Usage: dotnet fp guide [all|spec|core|workflow]");
+            return 2;
+        }
+
+        string topic = args.Length == 1 ? args[0] : "all";
+        if (!FloorplanGuide.TryGetTopic(topic, out string content))
+        {
+            stderr.WriteLine($"Unknown guide topic '{topic}'. Available topics: all, spec, core, workflow.");
+            return 2;
+        }
+
+        stdout.WriteLine(content);
+        return 0;
     }
 
     private static int RunParse(string[] args, TextWriter stdout, TextWriter stderr)
@@ -121,10 +142,12 @@ public static class Program
         stdout.WriteLine("Floorplan (dotnet fp) — Agent-first Executable Markdown (*.cs.md) verifier for .NET");
         stdout.WriteLine();
         stdout.WriteLine("Usage:");
-        stdout.WriteLine("  dotnet fp parse <spec.cs.md>   Parse a spec and print its JSON AST");
-        stdout.WriteLine("  dotnet fp check [path]         Validate all *.cs.md specs under a file or directory");
-        stdout.WriteLine("  dotnet fp --version            Print CLI version");
-        stdout.WriteLine("  dotnet fp --help               Show this help");
+        stdout.WriteLine("  dotnet fp init [dir] [--sync] [--sample]   Bootstrap .gitattributes, AGENTS.md, and Floorplan agent skill");
+        stdout.WriteLine("  dotnet fp guide [all|spec|core|workflow]   Print version-locked spec format & agent workflow guide");
+        stdout.WriteLine("  dotnet fp parse <spec.cs.md>               Parse a spec and print its JSON AST");
+        stdout.WriteLine("  dotnet fp check [path]                     Validate all *.cs.md specs under a file or directory");
+        stdout.WriteLine("  dotnet fp --version                        Print CLI version");
+        stdout.WriteLine("  dotnet fp --help                           Show this help");
     }
 
     private static int PrintUnknownCommand(string command, TextWriter stderr)

@@ -8,6 +8,7 @@ Forward-looking priorities for **Floorplan** in **Now / Next / Later** order. Sh
 - Source-generated xUnit tests (`*.g.cs`) directly from `*.cs.md` example tables and Mermaid `stateDiagram-v2` state machines.
 
 ## Next
+- `dotnet new` project templates (`Floorplan.Templates`) and optional `.mcp.json` registration in `dotnet fp init --mcp`.
 - Per-slice `## Permissions` Roslyn analyzer enforcing allowed DI capability interfaces on `[FloorplanShell]` handlers and ASP.NET endpoint auth/tenant rules.
 - `dotnet fp mcp` JSON-RPC 2.0 MCP verification oracle for AI coding agents.
 - Boundary runtime precondition guards emitted as `*.g.cs` wrappers/interceptors from `Given` clauses.

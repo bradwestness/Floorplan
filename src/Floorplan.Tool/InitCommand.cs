@@ -1,0 +1,215 @@
+namespace Floorplan.Tool;
+
+/// <summary>
+/// Bootstraps or refreshes Floorplan conventions in a target repository
+/// (<c>.gitattributes</c>, <c>.agents/skills/floorplan/SKILL.md</c>, <c>AGENTS.md</c>, and optional starter slice).
+/// </summary>
+internal static class InitCommand
+{
+    public static int Run(string[] args, TextWriter stdout, TextWriter stderr)
+    {
+        if (!TryParseArgs(args, out string targetDir, out bool sync, out bool includeSample, out string? error))
+        {
+            stderr.WriteLine(error);
+            stderr.WriteLine("Usage: dotnet fp init [directory] [--sync] [--sample]");
+            return 2;
+        }
+
+        string fullDir = Path.GetFullPath(targetDir);
+        Directory.CreateDirectory(fullDir);
+
+        WriteStatus(stdout, "gitattributes", EnsureGitAttributes(fullDir));
+        WriteStatus(stdout, "skill", EnsureSkillFile(fullDir, sync));
+        WriteStatus(stdout, "agents", EnsureAgentsFile(fullDir, sync));
+
+        if (includeSample)
+        {
+            WriteStatus(stdout, "sample-spec", EnsureSampleFile(fullDir, "FloorplanSample/RefundRules.cs.md", FloorplanGuide.SampleSpec));
+            WriteStatus(stdout, "sample-impl", EnsureSampleFile(fullDir, "FloorplanSample/RefundRules.g.cs", FloorplanGuide.SampleImplementation));
+        }
+
+        stdout.WriteLine();
+        stdout.WriteLine("Floorplan initialized. Run 'dotnet fp guide' for the spec & workflow reference.");
+        return 0;
+    }
+
+    private static bool TryParseArgs(
+        string[] args,
+        out string targetDir,
+        out bool sync,
+        out bool includeSample,
+        out string? error)
+    {
+        targetDir = ".";
+        sync = false;
+        includeSample = false;
+        error = null;
+        bool hasDir = false;
+
+        foreach (string arg in args)
+        {
+            if (arg is "--sync" or "--force")
+            {
+                sync = true;
+            }
+            else if (arg == "--sample")
+            {
+                includeSample = true;
+            }
+            else if (arg.StartsWith('-'))
+            {
+                error = $"Unknown option '{arg}' for 'init'.";
+                return false;
+            }
+            else if (hasDir)
+            {
+                error = $"Unexpected extra argument '{arg}' for 'init'.";
+                return false;
+            }
+            else
+            {
+                targetDir = arg;
+                hasDir = true;
+            }
+        }
+
+        return true;
+    }
+
+    private static (string Action, string RelativePath) EnsureGitAttributes(string rootDir)
+    {
+        const string relativePath = ".gitattributes";
+        string fullPath = Path.Combine(rootDir, relativePath);
+
+        if (!File.Exists(fullPath))
+        {
+            string fresh = string.Join(
+                '\n',
+                "* text=auto",
+                string.Empty,
+                "# Collapse generated and agent-authored *.g.cs files in PR diffs",
+                FloorplanGuide.GitAttributesRule,
+                string.Empty);
+            File.WriteAllText(fullPath, fresh);
+            return ("CREATED", relativePath);
+        }
+
+        string existing = File.ReadAllText(fullPath);
+        if (HasLinguistGeneratedRule(existing))
+        {
+            return ("UNCHANGED", relativePath);
+        }
+
+        string separator = existing.Length == 0 || existing.EndsWith('\n') ? "\n" : "\n\n";
+        string updated = existing
+            + separator
+            + "# Collapse generated and agent-authored *.g.cs files in PR diffs\n"
+            + FloorplanGuide.GitAttributesRule
+            + "\n";
+        File.WriteAllText(fullPath, updated);
+        return ("UPDATED", relativePath);
+    }
+
+    private static bool HasLinguistGeneratedRule(string gitAttributes)
+    {
+        foreach (string rawLine in gitAttributes.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n'))
+        {
+            string line = rawLine.Trim();
+            if (line.StartsWith("*.g.cs", StringComparison.Ordinal)
+                && line.Contains("linguist-generated=true", StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static (string Action, string RelativePath) EnsureSkillFile(string rootDir, bool sync)
+    {
+        const string relativePath = ".agents/skills/floorplan/SKILL.md";
+        string fullPath = Path.Combine(rootDir, ".agents", "skills", "floorplan", "SKILL.md");
+        string desired = FloorplanGuide.BuildSkillMarkdown();
+
+        if (!File.Exists(fullPath))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(fullPath) ?? rootDir);
+            File.WriteAllText(fullPath, desired);
+            return ("CREATED", relativePath);
+        }
+
+        string existing = File.ReadAllText(fullPath);
+        if (string.Equals(existing, desired, StringComparison.Ordinal))
+        {
+            return ("UNCHANGED", relativePath);
+        }
+
+        if (!sync)
+        {
+            return ("EXISTS", $"{relativePath} (pass --sync to refresh)");
+        }
+
+        File.WriteAllText(fullPath, desired);
+        return ("UPDATED", relativePath);
+    }
+
+    private static (string Action, string RelativePath) EnsureAgentsFile(string rootDir, bool sync)
+    {
+        const string relativePath = "AGENTS.md";
+        string fullPath = Path.Combine(rootDir, relativePath);
+        string snippet = FloorplanGuide.AgentsSnippet;
+
+        if (!File.Exists(fullPath))
+        {
+            File.WriteAllText(fullPath, $"# AGENTS.md\n\n{snippet}\n");
+            return ("CREATED", relativePath);
+        }
+
+        string existing = File.ReadAllText(fullPath);
+        int startIndex = existing.IndexOf(FloorplanGuide.AgentsMarkerStart, StringComparison.Ordinal);
+        int endIndex = startIndex >= 0
+            ? existing.IndexOf(FloorplanGuide.AgentsMarkerEnd, startIndex, StringComparison.Ordinal)
+            : -1;
+
+        if (startIndex >= 0 && endIndex > startIndex)
+        {
+            int endAfterMarker = endIndex + FloorplanGuide.AgentsMarkerEnd.Length;
+            string currentBlock = existing[startIndex..endAfterMarker];
+            if (string.Equals(currentBlock, snippet, StringComparison.Ordinal))
+            {
+                return ("UNCHANGED", relativePath);
+            }
+
+            if (!sync)
+            {
+                return ("EXISTS", $"{relativePath} (pass --sync to refresh Floorplan section)");
+            }
+
+            string replaced = string.Concat(existing[..startIndex], snippet, existing[endAfterMarker..]);
+            File.WriteAllText(fullPath, replaced);
+            return ("UPDATED", relativePath);
+        }
+
+        string separator = existing.Length == 0 || existing.EndsWith('\n') ? "\n" : "\n\n";
+        File.WriteAllText(fullPath, $"{existing}{separator}{snippet}\n");
+        return ("UPDATED", relativePath);
+    }
+
+    private static (string Action, string RelativePath) EnsureSampleFile(string rootDir, string relativePath, string content)
+    {
+        string fullPath = Path.Combine(rootDir, relativePath.Replace('/', Path.DirectorySeparatorChar));
+        if (File.Exists(fullPath))
+        {
+            return ("UNCHANGED", relativePath);
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath) ?? rootDir);
+        File.WriteAllText(fullPath, content + "\n");
+        return ("CREATED", relativePath);
+    }
+
+    private static void WriteStatus(TextWriter stdout, string label, (string Action, string RelativePath) result)
+    {
+        stdout.WriteLine($"{result.Action,-9} {result.RelativePath} ({label})");
+    }
+}

@@ -1,0 +1,170 @@
+namespace Floorplan.Tool;
+
+/// <summary>
+/// Authoritative, version-locked Floorplan documentation and scaffold templates used by
+/// <c>dotnet fp guide</c> and <c>dotnet fp init</c>.
+/// </summary>
+internal static class FloorplanGuide
+{
+    public const string AgentsMarkerStart = "<!-- floorplan:start -->";
+    public const string AgentsMarkerEnd = "<!-- floorplan:end -->";
+    public const string GitAttributesRule = "*.g.cs linguist-generated=true";
+
+    public const string AgentsSnippet = """
+        <!-- floorplan:start -->
+        ## Floorplan (`*.cs.md` → `*.g.cs`)
+
+        This repository uses **Floorplan** (`dotnet fp`) for spec-first, mechanically verified C# development:
+        - Humans author and review **`*.cs.md`** specifications.
+        - Agents author and update **`*.g.cs`** implementations (collapsed in PR diffs via `.gitattributes`, still strictly checked by Floorplan Roslyn analyzers).
+        - Before authoring or modifying any Floorplan slice, read `.agents/skills/floorplan/SKILL.md` or run `dotnet fp guide`.
+        - Verify specs and implementations with `dotnet fp check .`, `dotnet build`, and `dotnet test`.
+        <!-- floorplan:end -->
+        """;
+
+    public const string SpecSection = """
+        # Floorplan Spec Format (`*.cs.md`)
+
+        Write human-reviewed Executable Markdown specifications in `*.cs.md` files:
+
+        ```markdown
+        # Orders/RefundRules
+
+        Determines whether an order refund is permitted.
+
+        ## Permissions
+        - Only: `pure`
+
+        ## Behavior
+
+        ### `CanRefund(amountCents: long, capturedCents: long, refundedCents: long) -> bool`
+
+        - Given `capturedCents >= 0`
+        - When `amountCents <= 0`, returns `result == false`
+        - Returns `result == (amountCents > 0 and amountCents <= capturedCents - refundedCents)`
+
+        | amountCents | capturedCents | refundedCents | returns |
+        | --- | --- | --- | --- |
+        | 500 | 1000 | 0 | true |
+        | 1500 | 1000 | 0 | false |
+        ```
+
+        Key rules:
+        - Top-level `# <Namespace/Name>` heading is required.
+        - `## Permissions` declares allowed capabilities (`- Only: \`pure\``, or comma-separated capabilities).
+        - `## Behavior` lists public operations as `### \`Name(param: type) -> returnType\``.
+        - Contracts use `- Given \`...\``, `- Returns \`...\``, and `- When \`cond\`, returns \`post\`` (or `, then \`post\``).
+        - Inline Markdown tables directly under `### \`...\`` provide executable examples.
+        """;
+
+    public const string CoreSection = """
+        # Verified Cores, Shells & `*.g.cs` Conventions
+
+        - Put generated and agent-authored Floorplan implementations in **`*.g.cs`** files so `.gitattributes` (`*.g.cs linguist-generated=true`) collapses them in human PR diffs.
+        - Mark pure business-rule classes/structs with `[FloorplanCore("RelativeSpec.cs.md")]`.
+        - Mark capability-confined orchestration handlers with `[FloorplanShell("RelativeSpec.cs.md")]`.
+        - Floorplan Roslyn analyzers run with `GeneratedCodeAnalysisFlags.Analyze | ReportDiagnostics`, so `*.g.cs` files are always enforced at compile time.
+        - Diagnostics:
+          - `FP0001`: Invalid or empty `*.cs.md` specification.
+          - `FP0002`: Ambient capability escape (`DateTime.Now`/`UtcNow`, `Console`, `File`, `Directory`, `Environment`, `HttpClient`, `Guid.NewGuid`, `Random.Shared`) inside `[FloorplanCore]`. Fix by passing inputs as parameters or moving side effects into `[FloorplanShell]` with injected capabilities (e.g. `TimeProvider`).
+        """;
+
+    public const string WorkflowSection = """
+        # Agent Workflow (`dotnet fp`)
+
+        1. Confirm or update the governing `*.cs.md` specification first.
+        2. Run `dotnet fp check .` (or `dotnet fp parse <file.cs.md>`) to verify spec syntax.
+        3. Implement or update the corresponding `*.g.cs` file (`[FloorplanCore]` / `[FloorplanShell]`).
+        4. Run `dotnet build` and `dotnet test` to verify capability confinement (`FP0001`–`FP0002`) and tests.
+        5. Run `dotnet fp init --sync` after upgrading `Floorplan.Tool` to refresh `.agents/skills/floorplan/SKILL.md` and the `AGENTS.md` pointer block.
+        """;
+
+    public const string SampleSpec = """
+        # Sample/RefundRules
+
+        Determines whether a requested order refund amount is within the remaining refundable balance.
+
+        ## Permissions
+        - Only: `pure`
+
+        ## Behavior
+
+        ### `CanRefund(amountCents: long, capturedCents: long, refundedCents: long) -> bool`
+
+        - Given `capturedCents >= 0`
+        - Given `refundedCents >= 0`
+        - When `amountCents <= 0`, returns `result == false`
+        - Returns `result == (amountCents > 0 and amountCents <= capturedCents - refundedCents)`
+
+        | amountCents | capturedCents | refundedCents | returns |
+        | --- | --- | --- | --- |
+        | 500 | 1000 | 0 | true |
+        | 500 | 1000 | 500 | true |
+        | 501 | 1000 | 500 | false |
+        | 0 | 1000 | 0 | false |
+        """;
+
+    public const string SampleImplementation = """
+        // <auto-generated/>
+        // Managed by Floorplan from RefundRules.cs.md
+        #nullable enable
+
+        using Floorplan;
+
+        namespace FloorplanSample;
+
+        [FloorplanCore("RefundRules.cs.md")]
+        public static class RefundRules
+        {
+            public static bool CanRefund(long amountCents, long capturedCents, long refundedCents)
+            {
+                if (amountCents <= 0 || capturedCents < 0 || refundedCents < 0)
+                {
+                    return false;
+                }
+
+                return amountCents <= capturedCents - refundedCents;
+            }
+        }
+        """;
+
+    public static string BuildSkillMarkdown()
+    {
+        return string.Join(
+            "\n\n",
+            """
+            ---
+            name: floorplan
+            description: >-
+              Author and verify Floorplan Executable Markdown (*.cs.md) specifications and
+              agent-managed *.g.cs implementations in .NET projects using dotnet fp and
+              Floorplan Roslyn analyzers.
+            ---
+            """,
+            SpecSection,
+            CoreSection,
+            WorkflowSection) + "\n";
+    }
+
+    public static bool TryGetTopic(string topic, out string content)
+    {
+        switch (topic.ToLowerInvariant())
+        {
+            case "all":
+                content = string.Join("\n\n---\n\n", SpecSection, CoreSection, WorkflowSection);
+                return true;
+            case "spec":
+                content = SpecSection;
+                return true;
+            case "core":
+                content = CoreSection;
+                return true;
+            case "workflow":
+                content = WorkflowSection;
+                return true;
+            default:
+                content = string.Empty;
+                return false;
+        }
+    }
+}
