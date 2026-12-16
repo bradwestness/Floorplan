@@ -41,7 +41,7 @@ internal static class CoreProofRunner
         var issues = new List<VerifyIssue>();
         Dictionary<string, FloorplanSpec> parsedSpecs = SpecDiscovery.ParseAllSpecs(specFiles, issues);
         List<string> sourceFiles = SpecDiscovery.DiscoverFiles(fullRoot, "*.cs");
-        CSharpCompilation compilation = WorkspaceLoader.BuildCompilation(sourceFiles);
+        CSharpCompilation compilation = WorkspaceLoader.BuildCompilation(sourceFiles, [.. parsedSpecs.Keys], issues);
 
         await BoundaryCheckRunner.RunAsync(compilation, issues).ConfigureAwait(false);
 

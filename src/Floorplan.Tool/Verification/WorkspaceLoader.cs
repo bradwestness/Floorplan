@@ -20,7 +20,10 @@ internal static class WorkspaceLoader
         global using System.Threading.Tasks;
         """;
 
-    public static CSharpCompilation BuildCompilation(List<string> sourceFiles)
+    public static CSharpCompilation BuildCompilation(
+        List<string> sourceFiles,
+        IReadOnlyList<string>? specFiles = null,
+        List<VerifyIssue>? issues = null)
     {
         var trees = new List<SyntaxTree>(sourceFiles.Count + 1)
         {
@@ -35,11 +38,18 @@ internal static class WorkspaceLoader
         bool definesToolProgram = DefinesClass(trees, "CliRoutingRules");
         List<MetadataReference> references = BuildMetadataReferences(definesCoreAttribute, definesToolProgram);
 
-        return CSharpCompilation.Create(
+        CSharpCompilation compilation = CSharpCompilation.Create(
             assemblyName: "FloorplanVerifiedCore",
             syntaxTrees: trees,
             references: references,
             options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        if (specFiles is { Count: > 0 })
+        {
+            return WorkspaceGuardGenerator.AddGeneratedGuards(compilation, specFiles, issues);
+        }
+
+        return compilation;
     }
 
     private static bool DefinesClass(List<SyntaxTree> trees, string className)
