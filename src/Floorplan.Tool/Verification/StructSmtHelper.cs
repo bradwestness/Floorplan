@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Floorplan.Spec;
 using Floorplan.Verification;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Operations;
@@ -26,6 +27,36 @@ internal static class StructSmtHelper
         }
 
         return named.SpecialType == SpecialType.None && named.TypeKind == TypeKind.Struct;
+    }
+
+    public static bool IsBitVecScalarType(ITypeSymbol? type, OverflowMode overflowMode)
+    {
+        return overflowMode switch
+        {
+            OverflowMode.BitVec32 => type?.SpecialType == SpecialType.System_Int32,
+            OverflowMode.BitVec64 => type?.SpecialType == SpecialType.System_Int64,
+            _ => false,
+        };
+    }
+
+    public static void ValidateBitVecIntegerType(ITypeSymbol? type, OverflowMode overflowMode)
+    {
+        if (type is null || type.TypeKind == TypeKind.Enum)
+        {
+            return;
+        }
+
+        if (overflowMode == OverflowMode.BitVec32 && IsIntegerSpecialType(type.SpecialType) && type.SpecialType != SpecialType.System_Int32)
+        {
+            throw new NotSupportedException(
+                $"Integer type '{type.Name}' is incompatible with 'Overflow: bv32'; use 'int' or switch to 'Overflow: bv64'.");
+        }
+
+        if (overflowMode == OverflowMode.BitVec64 && IsIntegerSpecialType(type.SpecialType) && type.SpecialType != SpecialType.System_Int64)
+        {
+            throw new NotSupportedException(
+                $"Integer type '{type.Name}' is incompatible with 'Overflow: bv64'; use 'long' or switch to 'Overflow: bv32'.");
+        }
     }
 
     public static IReadOnlyList<StructMemberInfo> GetScalarMembers(ITypeSymbol type)
@@ -77,30 +108,31 @@ internal static class StructSmtHelper
         return LoweredValue.FromStruct(fields.ToImmutable());
     }
 
-    public static LoweredValue CreateDefaultValue(ITypeSymbol type)
+    public static LoweredValue CreateDefaultValue(ITypeSymbol type, OverflowMode overflowMode = OverflowMode.Unbounded)
     {
         if (IsProvableReadOnlyStruct(type))
         {
             ImmutableDictionary<string, string>.Builder fields = ImmutableDictionary.CreateBuilder<string, string>(StringComparer.Ordinal);
             foreach (StructMemberInfo member in GetScalarMembers(type))
             {
-                fields[member.Name] = DefaultScalarSmt(member.Type);
+                fields[member.Name] = DefaultScalarSmt(member.Type, overflowMode);
             }
 
             return LoweredValue.FromStruct(fields.ToImmutable());
         }
 
-        return LoweredValue.FromScalar(DefaultScalarSmt(type));
+        return LoweredValue.FromScalar(DefaultScalarSmt(type, overflowMode));
     }
 
     public static LoweredValue? TryLowerCompositeExpression(
         IOperation expr,
-        Func<IOperation, LoweredValue> lowerExpr)
+        Func<IOperation, LoweredValue> lowerExpr,
+        OverflowMode overflowMode = OverflowMode.Unbounded)
     {
         return expr switch
         {
-            IDefaultValueOperation defOp when defOp.Type is not null => CreateDefaultValue(defOp.Type),
-            IObjectCreationOperation creation => LowerObjectCreation(creation, lowerExpr),
+            IDefaultValueOperation defOp when defOp.Type is not null => CreateDefaultValue(defOp.Type, overflowMode),
+            IObjectCreationOperation creation => LowerObjectCreation(creation, lowerExpr, overflowMode),
             ITupleOperation tuple => LowerTuple(tuple, lowerExpr),
             _ => null,
         };
@@ -108,7 +140,8 @@ internal static class StructSmtHelper
 
     public static LoweredValue LowerObjectCreation(
         IObjectCreationOperation creation,
-        Func<IOperation, LoweredValue> lowerExpr)
+        Func<IOperation, LoweredValue> lowerExpr,
+        OverflowMode overflowMode = OverflowMode.Unbounded)
     {
         if (creation.Type is null || !IsProvableReadOnlyStruct(creation.Type))
         {
@@ -119,7 +152,7 @@ internal static class StructSmtHelper
         ImmutableDictionary<string, string>.Builder fields = ImmutableDictionary.CreateBuilder<string, string>(StringComparer.Ordinal);
         foreach (StructMemberInfo member in members)
         {
-            fields[member.Name] = DefaultScalarSmt(member.Type);
+            fields[member.Name] = DefaultScalarSmt(member.Type, overflowMode);
         }
 
         foreach (IArgumentOperation arg in creation.Arguments)
@@ -185,11 +218,17 @@ internal static class StructSmtHelper
         return LoweredValue.FromStruct(merged.ToImmutable());
     }
 
-    public static string DefaultScalarSmt(ITypeSymbol type)
+    public static string DefaultScalarSmt(ITypeSymbol type, OverflowMode overflowMode = OverflowMode.Unbounded)
     {
         if (type.TypeKind == TypeKind.Enum)
         {
             return "0";
+        }
+
+        ValidateBitVecIntegerType(type, overflowMode);
+        if (IsBitVecScalarType(type, overflowMode))
+        {
+            return BitVecSmt.Zero(BitVecSmt.GetBitWidth(overflowMode));
         }
 
         return type.SpecialType switch
@@ -201,11 +240,20 @@ internal static class StructSmtHelper
         };
     }
 
-    public static string ResolveScalarSort(ITypeSymbol type, string fallbackSpecTypeName)
+    public static string ResolveScalarSort(
+        ITypeSymbol type,
+        string fallbackSpecTypeName,
+        OverflowMode overflowMode = OverflowMode.Unbounded)
     {
         if (type.TypeKind == TypeKind.Enum)
         {
             return "Int";
+        }
+
+        ValidateBitVecIntegerType(type, overflowMode);
+        if (IsBitVecScalarType(type, overflowMode))
+        {
+            return BitVecSmt.SortName(BitVecSmt.GetBitWidth(overflowMode));
         }
 
         return type.SpecialType switch
@@ -218,5 +266,18 @@ internal static class StructSmtHelper
                 or SpecialType.System_UInt32 or SpecialType.System_UInt64 or SpecialType.System_Char => "Int",
             _ => SmtEncoder.MapSort(fallbackSpecTypeName),
         };
+    }
+
+    private static bool IsIntegerSpecialType(SpecialType specialType)
+    {
+        return specialType is SpecialType.System_Int32
+            or SpecialType.System_Int64
+            or SpecialType.System_Int16
+            or SpecialType.System_SByte
+            or SpecialType.System_Byte
+            or SpecialType.System_UInt16
+            or SpecialType.System_UInt32
+            or SpecialType.System_UInt64
+            or SpecialType.System_Char;
     }
 }

@@ -224,7 +224,7 @@
               </div>
               <div class="tb-cell">
                 <span class="tb-label">Self-Verified</span>
-                <span class="tb-value">74 Z3 Proofs &middot; 94 Examples</span>
+                <span class="tb-value">76 Z3 Proofs &middot; 96 Examples</span>
               </div>
               <div class="tb-cell">
                 <span class="tb-label">Core Deps</span>
@@ -295,12 +295,12 @@
             <article class="card">
               <div class="card-head">
                 <svg class="card-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-                <h3>Path-Sensitive Checked Overflow</h3>
+                <h3>Checked &amp; Bit-Vector (<code>bv32</code>/<code>bv64</code>)</h3>
               </div>
               <p>
-                Add <code>- Overflow: checked</code> (or pass <code>--overflow</code>) to prove signed
-                <code>int</code>/<code>long</code> arithmetic never overflows, divisors are never zero, and
-                <code>MinValue / -1</code> is impossible across <code>if</code>, <code>&amp;&amp;</code>/<code>||</code>, and <code>switch</code> guards.
+                Choose <code>Overflow: checked</code> to prove signed overflow and divide-by-zero impossible, or
+                <code>bv32</code>/<code>bv64</code> for exact two&rsquo;s-complement wrapping, hex masks, and
+                <code>&amp;</code>/<code>|</code>/<code>^</code>/<code>~</code>/<code>&lt;&lt;</code>/<code>&gt;&gt;</code>/<code>&gt;&gt;&gt;</code> shifts.
               </p>
             </article>
 

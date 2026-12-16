@@ -34,6 +34,12 @@ public enum OverflowMode
 
     /// <summary>Checked C# signed integer bounds (<c>int</c>/<c>long</c>) and non-zero divisor proofs.</summary>
     Checked,
+
+    /// <summary>Exact 32-bit signed two's-complement wrapping bit-vectors (<c>(_ BitVec 32)</c>).</summary>
+    BitVec32,
+
+    /// <summary>Exact 64-bit signed two's-complement wrapping bit-vectors (<c>(_ BitVec 64)</c>).</summary>
+    BitVec64,
 }
 
 /// <summary>

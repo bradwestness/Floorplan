@@ -107,7 +107,7 @@ All generated and agent-authored Floorplan implementations use the `*.g.cs` (or 
 
 ## Z3 Verification, Caching & Provisioning (`dotnet fp`)
 
-- **Roslyn `IOperation` Lowering (`CSharpBodyLowerer`):** Lowers `[FloorplanCore]` methods—including C# tuple/property-pattern `switch` expressions and modular cross-`[FloorplanCore]` helper calls with cycle detection—directly into SMT-LIB2 verification conditions for contracts, path-sensitive `Overflow: checked` (`--overflow`), and exhaustive Mermaid `stateDiagram-v2` FSM equivalence with enum-decoded counterexamples.
+- **Roslyn `IOperation` Lowering (`CSharpBodyLowerer`):** Lowers `[FloorplanCore]` methods—including C# tuple/property-pattern `switch` expressions, bitwise/shift operators, and modular cross-`[FloorplanCore]` helper calls with cycle detection—directly into SMT-LIB2 verification conditions for contracts, path-sensitive `Overflow: checked` (`--overflow`), exact two's-complement wrapping `Overflow: bv32` / `bv64` (preserving explicit `checked(...)` and div/rem trap checks), and exhaustive Mermaid `stateDiagram-v2` FSM equivalence with enum-decoded counterexamples.
 - **Collectible Example Execution (`ExampleTableRunner`):** Compiles verified implementations into an isolated collectible `AssemblyLoadContext` to execute every Markdown example table row deterministically.
 - **Persistent Proof Cache (`.floorplan-cache/`):** Persists SHA-256 content-addressed Z3 `Proved` verdicts normalized across LF/CRLF line endings with atomic writes and corruption recovery. Use `--no-cache` to bypass disk caching or `--cache-dir <dir>` to customize the cache path, and add `.floorplan-cache/` to `.gitignore`.
 - **Zero-Config Z3 Provisioning (`dotnet fp setup`):** Resolves `FLOORPLAN_Z3` → `PATH` → `~/.floorplan/tools/z3/`, automatically provisioning a pinned, SHA-256-verified Z3 binary on first run across Linux, macOS, and Windows (x64 & ARM64). Disable downloads in strictly offline environments with `--no-download` or `FLOORPLAN_NO_DOWNLOAD=1`.
@@ -120,4 +120,3 @@ Floorplan currently conforms to **`verifiedmark-core/0.1` Level 1 + Closed-World
 
 - Per-function `#### State Machine` heading alongside `## States` / `## State Machine`
 - `## Constants`, `## Invariants`, `#### Fuzz`, and shared `verifiedmark/conformance/` fixture CI checks
-- `Overflow: bv32` / `bv64` bitvector wrapping mode

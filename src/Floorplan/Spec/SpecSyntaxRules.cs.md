@@ -30,11 +30,15 @@ Classifies a level-2 Markdown heading inside a `*.cs.md` document.
 Classifies an `- Overflow:` setting from `## Limits`.
 
 - When `value == "checked"`, returns `result == OverflowMode.Checked`
-- When `value != "checked"`, returns `result == OverflowMode.Unbounded`
+- When `value == "bv32"`, returns `result == OverflowMode.BitVec32`
+- When `value == "bv64"`, returns `result == OverflowMode.BitVec64`
+- When `value != "checked" and value != "bv32" and value != "bv64"`, returns `result == OverflowMode.Unbounded`
 
 | value | returns |
 | --- | --- |
 | "checked" | Checked |
+| "bv32" | BitVec32 |
+| "bv64" | BitVec64 |
 | "unbounded" | Unbounded |
 | "int" | Unbounded |
 

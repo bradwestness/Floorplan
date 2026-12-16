@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using Floorplan.Spec;
+using Floorplan.Verification;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Operations;
 
@@ -14,12 +16,19 @@ internal static class PatternAndCallLowerer
 
     public static LoweredValue LowerPropertyReference(
         IPropertyReferenceOperation propRef,
-        Func<IOperation, LoweredValue> lowerExpr)
+        Func<IOperation, LoweredValue> lowerExpr,
+        OverflowMode overflowMode = OverflowMode.Unbounded)
     {
         if (propRef.Property.ContainingType?.SpecialType == SpecialType.System_String
             && propRef.Property.Name == "Length"
             && propRef.Instance is not null)
         {
+            if (BitVecSmt.GetBitWidth(overflowMode) > 0)
+            {
+                throw new NotSupportedException(
+                    $"string.Length is not supported in '{overflowMode}' bit-vector mode.");
+            }
+
             return LoweredValue.FromScalar($"(str.len {lowerExpr(propRef.Instance).RequireScalar()})");
         }
 

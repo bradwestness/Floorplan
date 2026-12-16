@@ -44,25 +44,19 @@ public static class SmtEncoder
     /// <param name="expr">Contract expression AST.</param>
     /// <param name="enumResolver">Optional resolver mapping <c>EnumType.Member</c> names to integer values.</param>
     /// <param name="realIdentifiers">Optional set of identifier names whose SMT sort is <c>Real</c> (<c>decimal</c>).</param>
+    /// <param name="bitVecWidth">Optional bit-vector width (<c>32</c> or <c>64</c>) for two's-complement wrapping mode, or <c>0</c> for mathematical <c>Int</c>.</param>
+    /// <param name="bitVecIdentifiers">Optional set of identifier names whose SMT sort is <c>(_ BitVec bitVecWidth)</c>.</param>
     /// <returns>Valid SMT-LIB2 expression text.</returns>
     public static string Encode(
         ContractExpr expr,
         Func<string, long?>? enumResolver = null,
-        IReadOnlySet<string>? realIdentifiers = null)
+        IReadOnlySet<string>? realIdentifiers = null,
+        int bitVecWidth = 0,
+        IReadOnlySet<string>? bitVecIdentifiers = null)
     {
         ArgumentNullException.ThrowIfNull(expr);
-        return expr switch
-        {
-            IntLiteralExpr intLit => FormatInt(intLit.Value),
-            DecimalLiteralExpr decLit => FormatDecimal(decLit.Value),
-            BoolLiteralExpr boolLit => boolLit.Value ? "true" : "false",
-            StringLiteralExpr strLit => FormatString(strLit.Value),
-            IdentifierExpr id => EncodeIdentifier(id.Name, enumResolver),
-            CallContractExpr call => EncodeCall(call, enumResolver, realIdentifiers),
-            UnaryContractExpr unary => EncodeUnary(unary, enumResolver, realIdentifiers),
-            BinaryContractExpr binary => EncodeBinary(binary, enumResolver, realIdentifiers),
-            _ => throw new NotSupportedException($"Unsupported contract expression node '{expr.GetType().Name}'."),
-        };
+        var ctx = new EncodeContext(enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers);
+        return EncodeNode(expr, ctx, expectBitVec: false);
     }
 
     /// <summary>
@@ -131,52 +125,147 @@ public static class SmtEncoder
         return sb.ToString();
     }
 
-    private static string EncodeIdentifier(string name, Func<string, long?>? enumResolver)
+    private readonly record struct EncodeContext(
+        Func<string, long?>? EnumResolver,
+        IReadOnlySet<string>? RealIdentifiers,
+        int BitVecWidth,
+        IReadOnlySet<string>? BitVecIdentifiers);
+
+    private static string EncodeNode(ContractExpr expr, EncodeContext ctx, bool expectBitVec)
     {
-        if (enumResolver is not null && enumResolver(name) is long enumValue)
+        if (expectBitVec && ctx.BitVecWidth > 0)
         {
-            return FormatInt(enumValue);
+            return EncodeBitVecNode(expr, ctx);
+        }
+
+        return expr switch
+        {
+            IntLiteralExpr intLit => FormatInt(intLit.Value),
+            HexLiteralExpr hexLit => hexLit.Value.ToString(CultureInfo.InvariantCulture),
+            DecimalLiteralExpr decLit => FormatDecimal(decLit.Value),
+            BoolLiteralExpr boolLit => boolLit.Value ? "true" : "false",
+            StringLiteralExpr strLit => FormatString(strLit.Value),
+            IdentifierExpr id => EncodeIdentifier(id.Name, ctx, expectBitVec: false),
+            CallContractExpr call => EncodeCall(call, ctx),
+            UnaryContractExpr unary => EncodeUnary(unary, ctx, expectBitVec: false),
+            BinaryContractExpr binary => EncodeBinary(binary, ctx, expectBitVec: false),
+            _ => throw new NotSupportedException($"Unsupported contract expression node '{expr.GetType().Name}'."),
+        };
+    }
+
+    private static string EncodeBitVecNode(ContractExpr expr, EncodeContext ctx)
+    {
+        return expr switch
+        {
+            IntLiteralExpr intLit => BitVecSmt.FormatLiteral(intLit.Value, ctx.BitVecWidth),
+            HexLiteralExpr hexLit => BitVecSmt.FormatHexLiteral(hexLit.Value, ctx.BitVecWidth),
+            IdentifierExpr id => EncodeIdentifier(id.Name, ctx, expectBitVec: true),
+            UnaryContractExpr unary when unary.Operator is ContractUnaryOp.Negate or ContractUnaryOp.BitNot =>
+                EncodeUnary(unary, ctx, expectBitVec: true),
+            BinaryContractExpr binary when IsBitVecArithmeticOrBitwiseOp(binary.Operator) =>
+                EncodeBinary(binary, ctx, expectBitVec: true),
+            _ => throw new NotSupportedException(
+                $"Cannot mix non-bit-vector expression '{expr.GetType().Name}' into a {ctx.BitVecWidth}-bit bit-vector expression."),
+        };
+    }
+
+    private static string EncodeIdentifier(string name, EncodeContext ctx, bool expectBitVec)
+    {
+        if (ctx.EnumResolver is not null && ctx.EnumResolver(name) is long enumValue)
+        {
+            return expectBitVec && ctx.BitVecWidth > 0
+                ? BitVecSmt.FormatLiteral(enumValue, ctx.BitVecWidth)
+                : FormatInt(enumValue);
+        }
+
+        if (expectBitVec && ctx.BitVecIdentifiers is not null && !ctx.BitVecIdentifiers.Contains(name))
+        {
+            throw new NotSupportedException(
+                $"Identifier '{name}' is not a {ctx.BitVecWidth}-bit bit-vector and cannot be mixed into a bit-vector expression.");
         }
 
         return name;
     }
 
-    private static string EncodeCall(
-        CallContractExpr call,
-        Func<string, long?>? enumResolver,
-        IReadOnlySet<string>? realIdentifiers)
+    private static string EncodeCall(CallContractExpr call, EncodeContext ctx)
     {
         return (call.Name, call.Arguments.Count) switch
         {
-            ("len", 1) => $"(str.len {Encode(call.Arguments[0], enumResolver, realIdentifiers)})",
-            ("starts_with", 2) => $"(str.prefixof {Encode(call.Arguments[1], enumResolver, realIdentifiers)} {Encode(call.Arguments[0], enumResolver, realIdentifiers)})",
-            ("ends_with", 2) => $"(str.suffixof {Encode(call.Arguments[1], enumResolver, realIdentifiers)} {Encode(call.Arguments[0], enumResolver, realIdentifiers)})",
-            ("contains", 2) => $"(str.contains {Encode(call.Arguments[0], enumResolver, realIdentifiers)} {Encode(call.Arguments[1], enumResolver, realIdentifiers)})",
+            ("len", 1) => $"(str.len {EncodeNode(call.Arguments[0], ctx, expectBitVec: false)})",
+            ("starts_with", 2) => $"(str.prefixof {EncodeNode(call.Arguments[1], ctx, expectBitVec: false)} {EncodeNode(call.Arguments[0], ctx, expectBitVec: false)})",
+            ("ends_with", 2) => $"(str.suffixof {EncodeNode(call.Arguments[1], ctx, expectBitVec: false)} {EncodeNode(call.Arguments[0], ctx, expectBitVec: false)})",
+            ("contains", 2) => $"(str.contains {EncodeNode(call.Arguments[0], ctx, expectBitVec: false)} {EncodeNode(call.Arguments[1], ctx, expectBitVec: false)})",
             _ => throw new NotSupportedException($"Unsupported contract function '{call.Name}/{call.Arguments.Count}'."),
         };
     }
 
-    private static string EncodeUnary(
-        UnaryContractExpr unary,
-        Func<string, long?>? enumResolver,
-        IReadOnlySet<string>? realIdentifiers)
+    private static string EncodeUnary(UnaryContractExpr unary, EncodeContext ctx, bool expectBitVec)
     {
-        string inner = Encode(unary.Operand, enumResolver, realIdentifiers);
+        if (unary.Operator == ContractUnaryOp.Not)
+        {
+            return $"(not {EncodeNode(unary.Operand, ctx, expectBitVec: false)})";
+        }
+
+        bool useBitVec = ctx.BitVecWidth > 0
+            && (unary.Operator == ContractUnaryOp.BitNot || expectBitVec || IsBitVecExpr(unary.Operand, ctx));
+
+        if (useBitVec)
+        {
+            if (unary.Operator == ContractUnaryOp.Negate && unary.Operand is IntLiteralExpr intLit)
+            {
+                if (ctx.BitVecWidth == 32 && intLit.Value == 2147483648L)
+                {
+                    return BitVecSmt.SignedMinValue(32);
+                }
+
+                return BitVecSmt.FormatLiteral(checked(-intLit.Value), ctx.BitVecWidth);
+            }
+
+            string bvInner = EncodeNode(unary.Operand, ctx, expectBitVec: true);
+            return BitVecSmt.EncodeUnary(unary.Operator, bvInner);
+        }
+
+        if (unary.Operator == ContractUnaryOp.BitNot)
+        {
+            throw new NotSupportedException("Bitwise complement '~' requires bit-vector mode ('Overflow: bv32' or 'Overflow: bv64').");
+        }
+
+        string inner = EncodeNode(unary.Operand, ctx, expectBitVec: false);
         string opName = SmtSortRules.UnaryOperatorSymbol(unary.Operator);
         return $"({opName} {inner})";
     }
 
-    private static string EncodeBinary(
-        BinaryContractExpr binary,
-        Func<string, long?>? enumResolver,
-        IReadOnlySet<string>? realIdentifiers)
+    private static string EncodeBinary(BinaryContractExpr binary, EncodeContext ctx, bool expectBitVec)
     {
-        bool leftIsReal = IsRealExpr(binary.Left, realIdentifiers);
-        bool rightIsReal = IsRealExpr(binary.Right, realIdentifiers);
+        if (binary.Operator is ContractBinaryOp.And or ContractBinaryOp.Or or ContractBinaryOp.Implies)
+        {
+            string lBool = EncodeNode(binary.Left, ctx, expectBitVec: false);
+            string rBool = EncodeNode(binary.Right, ctx, expectBitVec: false);
+            return $"({SmtSortRules.BinaryOperatorSymbol(binary.Operator)} {lBool} {rBool})";
+        }
+
+        bool isBitwiseOp = IsBitwiseBinaryOp(binary.Operator);
+        bool useBitVec = ctx.BitVecWidth > 0
+            && (isBitwiseOp || expectBitVec || IsBitVecExpr(binary.Left, ctx) || IsBitVecExpr(binary.Right, ctx));
+
+        if (useBitVec)
+        {
+            string bvLeft = EncodeNode(binary.Left, ctx, expectBitVec: true);
+            string bvRight = EncodeNode(binary.Right, ctx, expectBitVec: true);
+            return BitVecSmt.EncodeBinary(binary.Operator, bvLeft, bvRight, ctx.BitVecWidth);
+        }
+
+        if (isBitwiseOp)
+        {
+            throw new NotSupportedException($"Bitwise operator '{binary.Operator}' requires bit-vector mode ('Overflow: bv32' or 'Overflow: bv64').");
+        }
+
+        bool leftIsReal = IsRealExpr(binary.Left, ctx.RealIdentifiers);
+        bool rightIsReal = IsRealExpr(binary.Right, ctx.RealIdentifiers);
         bool useReal = leftIsReal || rightIsReal;
 
-        string left = Encode(binary.Left, enumResolver, realIdentifiers);
-        string right = Encode(binary.Right, enumResolver, realIdentifiers);
+        string left = EncodeNode(binary.Left, ctx, expectBitVec: false);
+        string right = EncodeNode(binary.Right, ctx, expectBitVec: false);
 
         if (useReal && !leftIsReal)
         {
@@ -200,6 +289,48 @@ public static class SmtEncoder
 
         string opName = SmtSortRules.BinaryOperatorSymbol(binary.Operator);
         return $"({opName} {left} {right})";
+    }
+
+    private static bool IsBitVecArithmeticOrBitwiseOp(ContractBinaryOp op)
+    {
+        return IsBitwiseBinaryOp(op)
+            || op is ContractBinaryOp.Add
+                or ContractBinaryOp.Subtract
+                or ContractBinaryOp.Multiply
+                or ContractBinaryOp.Divide
+                or ContractBinaryOp.Modulo;
+    }
+
+    private static bool IsBitwiseBinaryOp(ContractBinaryOp op)
+    {
+        return op is ContractBinaryOp.BitAnd
+            or ContractBinaryOp.BitOr
+            or ContractBinaryOp.BitXor
+            or ContractBinaryOp.ShiftLeft
+            or ContractBinaryOp.ShiftRight
+            or ContractBinaryOp.UnsignedShiftRight;
+    }
+
+    private static bool IsBitVecExpr(ContractExpr expr, EncodeContext ctx)
+    {
+        if (ctx.BitVecWidth == 0)
+        {
+            return false;
+        }
+
+        return expr switch
+        {
+            IdentifierExpr id => ctx.BitVecIdentifiers is not null && ctx.BitVecIdentifiers.Contains(id.Name),
+            UnaryContractExpr { Operator: ContractUnaryOp.BitNot } => true,
+            UnaryContractExpr { Operator: ContractUnaryOp.Negate } u => IsBitVecExpr(u.Operand, ctx),
+            BinaryContractExpr b when IsBitwiseBinaryOp(b.Operator) => true,
+            BinaryContractExpr
+            {
+                Operator: ContractBinaryOp.Add or ContractBinaryOp.Subtract or ContractBinaryOp.Multiply
+                    or ContractBinaryOp.Divide or ContractBinaryOp.Modulo,
+            } b => IsBitVecExpr(b.Left, ctx) || IsBitVecExpr(b.Right, ctx),
+            _ => false,
+        };
     }
 
     private static bool IsRealExpr(ContractExpr expr, IReadOnlySet<string>? realIdentifiers)
