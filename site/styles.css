@@ -493,6 +493,17 @@ a:hover {
   margin: 0 auto 26px;
 }
 
+.subtitle a {
+  color: #ffffff;
+  font-weight: 600;
+  text-decoration-color: rgba(255, 255, 255, 0.58);
+}
+
+.subtitle a:hover {
+  color: #d8f0ff;
+  text-decoration-color: #ffffff;
+}
+
 .blueprint-sheet code {
   background: rgba(5, 34, 78, 0.48);
   border: 1px solid rgba(190, 228, 255, 0.28);
@@ -769,6 +780,17 @@ code {
   margin: 0;
   max-width: 720px;
   font-size: 0.98rem;
+}
+
+.desk-lead a {
+  color: var(--desk-text);
+  font-weight: 600;
+  text-decoration-color: color-mix(in srgb, var(--desk-text) 55%, transparent);
+}
+
+.desk-lead a:hover {
+  color: var(--desk-text);
+  text-decoration-color: var(--desk-text);
 }
 
 .desk-lead code {

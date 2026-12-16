@@ -1,3 +1,2 @@
 - [Home](Home)
-- [Spec Format (`*.cs.md`)](Spec-Format)
-- [Floorplan VerifiedMark Profile](VerifiedMark-Profile)
+- [Spec Format & VerifiedMark](Spec-Format)

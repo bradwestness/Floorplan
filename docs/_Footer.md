@@ -1,1 +1,1 @@
-Floorplan — Agent-first Executable Markdown (`*.cs.md`) verification for .NET.
+Floorplan — VerifiedMark (`*.cs.md`) formal verification for .NET.

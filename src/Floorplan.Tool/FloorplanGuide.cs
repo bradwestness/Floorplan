@@ -26,7 +26,7 @@ internal static class FloorplanGuide
     public const string SpecSection = """
         # Floorplan Spec Format (`*.cs.md`)
 
-        Write human-reviewed Executable Markdown specifications in `*.cs.md` files:
+        Floorplan `*.cs.md` specifications implement VerifiedMark Core v0.1 (Level 1 + Closed-World Mermaid FSM) and the canonical .NET / C# Profile (`verifiedmark-dotnet/0.1`):
 
         ```markdown
         # Orders/RefundRules
@@ -142,9 +142,9 @@ internal static class FloorplanGuide
             ---
             name: floorplan
             description: >-
-              Author and verify Floorplan Executable Markdown (*.cs.md) specifications and
-              agent-managed *.g.cs implementations in .NET projects using dotnet fp and
-              Floorplan Roslyn analyzers.
+              Author and verify Floorplan VerifiedMark (*.cs.md, verifiedmark-dotnet/0.1)
+              specifications and agent-managed *.g.cs implementations in .NET projects using
+              dotnet fp and Floorplan Roslyn analyzers.
             ---
             """,
             SpecSection,
