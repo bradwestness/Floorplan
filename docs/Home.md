@@ -15,7 +15,7 @@ Run `dotnet fp init` (optionally with `--sample`) in any .NET repository to conf
 - `.agents/skills/floorplan/SKILL.md` with the version-locked `*.cs.md` grammar and workflow
 - A compact fenced Floorplan section in `AGENTS.md` (refreshable via `dotnet fp init --sync`)
 
-Run `dotnet fp guide [all|spec|core|workflow]` at any time to print the reference directly from the installed CLI.
+Run `dotnet fp guide [all|spec|core|workflow]` at any time to print the reference directly from the installed CLI, and `dotnet fp setup` (or `--check` / `--force`) to inspect or pre-provision the pinned, SHA-256-verified Z3 binary (`FLOORPLAN_Z3` → `PATH` → `~/.floorplan/tools/z3/`).
 
 ## Documentation
 

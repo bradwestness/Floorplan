@@ -3,7 +3,6 @@
 Forward-looking priorities for **Floorplan** in **Now / Next / Later** order. Shipped items move to [CHANGELOG.md](CHANGELOG.md).
 
 ## Now
-- Automatic pinned, SHA-256-verified Z3 binary provisioning (`~/.floorplan/tools/z3/`, `FLOORPLAN_Z3`, `dotnet fp setup`) with `PATH` priority so `dotnet tool install` works zero-config across x64 & ARM64.
 - Source-generated boundary precondition guards (`*.g.cs`) from `Given` clauses and xUnit test generation from `*.cs.md` tables.
 - Bit-vector (`bv32`/`bv64`) exact two's-complement wrapping mode alongside `checked` and `unbounded` integer modes.
 

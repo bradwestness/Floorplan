@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Floorplan.Verification;
 
@@ -37,21 +38,51 @@ internal static class VerifyCommand
         WriteIndented = true,
     };
 
-    public static async Task<int> RunAsync(string[] args, TextWriter stdout, TextWriter stderr, Z3Solver? solver = null)
+    public static async Task<int> RunAsync(
+        string[] args,
+        TextWriter stdout,
+        TextWriter stderr,
+        Z3Solver? solver = null,
+        Z3ProvisionEnvironment? provisionEnvironment = null)
     {
         if (!TryParseArgs(args, out VerifyOptions options, out string? error))
         {
             stderr.WriteLine(error);
-            stderr.WriteLine("Usage: dotnet fp verify [directory] [--json] [--overflow] [--no-cache] [--cache-dir <dir>]");
-            return 2;
+            stderr.WriteLine("Usage: dotnet fp verify [directory] [--json] [--overflow] [--no-cache] [--cache-dir <dir>] [--no-download]");
+            return CliRoutingRules.ComputeExitCode(usageError: true, failureCount: 0);
         }
 
-        Z3Solver effectiveSolver = solver ?? CreateDefaultSolver(options);
+        Z3Solver effectiveSolver;
+        if (solver is not null)
+        {
+            effectiveSolver = solver;
+        }
+        else
+        {
+            (Z3Solver? resolvedSolver, VerifyReport? solverFailure) = await ResolveDefaultSolverAsync(
+                options,
+                stderr,
+                provisionEnvironment).ConfigureAwait(false);
+            if (solverFailure is not null)
+            {
+                WriteReport(solverFailure, options.JsonOutput, stdout, stderr);
+                return CliRoutingRules.ComputeExitCode(usageError: false, failureCount: solverFailure.Issues.Count);
+            }
+
+            effectiveSolver = resolvedSolver ?? new Z3Solver();
+        }
+
         VerifyReport report = await CoreProofRunner
             .VerifyDirectoryAsync(options.TargetPath, effectiveSolver, options.ForceOverflow)
             .ConfigureAwait(false);
 
-        if (options.JsonOutput)
+        WriteReport(report, options.JsonOutput, stdout, stderr);
+        return CliRoutingRules.ComputeExitCode(usageError: false, failureCount: report.Issues.Count);
+    }
+
+    private static void WriteReport(VerifyReport report, bool jsonOutput, TextWriter stdout, TextWriter stderr)
+    {
+        if (jsonOutput)
         {
             stdout.WriteLine(JsonSerializer.Serialize(report, JsonOptions));
         }
@@ -59,27 +90,50 @@ internal static class VerifyCommand
         {
             WriteHumanSummary(report, stdout, stderr);
         }
-
-        return CliRoutingRules.ComputeExitCode(usageError: false, failureCount: report.Issues.Count);
     }
 
-    private static Z3Solver CreateDefaultSolver(VerifyOptions options)
+    private static async Task<(Z3Solver? Solver, VerifyReport? Failure)> ResolveDefaultSolverAsync(
+        VerifyOptions options,
+        TextWriter stderr,
+        Z3ProvisionEnvironment? provisionEnvironment)
+    {
+        string fullRoot = options.TargetPath;
+        if (!Directory.Exists(fullRoot))
+        {
+            return (new Z3Solver(), null);
+        }
+
+        Z3ResolutionResult resolution = await Z3Provisioner
+            .ResolveAsync(
+                allowDownload: !options.DisableDownload,
+                forceInstall: false,
+                statusWriter: options.JsonOutput ? null : stderr,
+                environment: provisionEnvironment)
+            .ConfigureAwait(false);
+
+        if (!resolution.Success || resolution.ExecutablePath is not string z3Executable)
+        {
+            var failure = new VerifyReport(
+                false,
+                0,
+                0,
+                0,
+                [new VerifyIssue("solver", options.TargetPath, "z3", resolution.Error ?? "Unable to locate or provision z3.")]);
+            return (null, failure);
+        }
+
+        string? cacheDirectory = ResolveCacheDirectory(options, fullRoot);
+        return (new Z3Solver(z3Executable: z3Executable, cacheDirectory: cacheDirectory), null);
+    }
+
+    private static string? ResolveCacheDirectory(VerifyOptions options, string fullRoot)
     {
         if (options.DisableCache)
         {
-            return new Z3Solver();
+            return null;
         }
 
-        if (options.CacheDirectory is not null)
-        {
-            return new Z3Solver(cacheDirectory: options.CacheDirectory);
-        }
-
-        string fullRoot = Path.GetFullPath(options.TargetPath);
-        string? defaultCache = Directory.Exists(fullRoot)
-            ? Path.Combine(fullRoot, DefaultCacheFolderName)
-            : null;
-        return new Z3Solver(cacheDirectory: defaultCache);
+        return options.CacheDirectory ?? Path.Combine(fullRoot, DefaultCacheFolderName);
     }
 
     private static bool TryParseArgs(string[] args, out VerifyOptions options, out string? error)
@@ -88,6 +142,7 @@ internal static class VerifyCommand
         bool jsonOutput = false;
         bool forceOverflow = false;
         bool disableCache = false;
+        bool disableDownload = false;
         string? cacheDir = null;
         error = null;
         bool hasPath = false;
@@ -107,20 +162,27 @@ internal static class VerifyCommand
             {
                 disableCache = true;
             }
+            else if (arg == "--no-download")
+            {
+                disableDownload = true;
+            }
             else if (arg == "--cache-dir")
             {
-                if (IsMissingOptionValue(args, i))
+                if (!TryConsumeCacheDir(args, ref i, out cacheDir, out error))
                 {
-                    error = "Option '--cache-dir' requires a directory path.";
                     options = default;
                     return false;
                 }
-
-                cacheDir = args[++i];
             }
             else if (arg.StartsWith('-'))
             {
                 error = $"Unknown option '{arg}' for 'verify'.";
+                options = default;
+                return false;
+            }
+            else if (string.IsNullOrWhiteSpace(arg))
+            {
+                error = "Target directory path for 'verify' cannot be empty or whitespace.";
                 options = default;
                 return false;
             }
@@ -137,8 +199,61 @@ internal static class VerifyCommand
             }
         }
 
-        options = new VerifyOptions(targetPath, jsonOutput, forceOverflow, disableCache, cacheDir);
+        if (!TryGetFullPath(targetPath, out string? fullTargetPath))
+        {
+            error = "Invalid target directory path for 'verify'.";
+            options = default;
+            return false;
+        }
+
+        options = new VerifyOptions(fullTargetPath, jsonOutput, forceOverflow, disableCache, disableDownload, cacheDir);
         return true;
+    }
+
+    private static bool TryConsumeCacheDir(
+        string[] args,
+        ref int optionIndex,
+        out string? cacheDir,
+        out string? error)
+    {
+        if (IsMissingOptionValue(args, optionIndex))
+        {
+            cacheDir = null;
+            error = "Option '--cache-dir' requires a directory path.";
+            return false;
+        }
+
+        string rawCacheDir = args[++optionIndex];
+        if (!TryGetFullPath(rawCacheDir, out string? fullCacheDir))
+        {
+            cacheDir = null;
+            error = "Invalid directory path for '--cache-dir'.";
+            return false;
+        }
+
+        cacheDir = fullCacheDir;
+        error = null;
+        return true;
+    }
+
+    private static bool TryGetFullPath(string rawPath, [NotNullWhen(true)] out string? fullPath)
+    {
+        if (string.IsNullOrWhiteSpace(rawPath))
+        {
+            fullPath = null;
+            return false;
+        }
+
+        try
+        {
+            fullPath = Path.GetFullPath(rawPath);
+            return true;
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            fullPath = null;
+            return false;
+        }
     }
 
     private static bool IsMissingOptionValue(string[] args, int optionIndex)
@@ -175,5 +290,6 @@ internal static class VerifyCommand
         bool JsonOutput,
         bool ForceOverflow,
         bool DisableCache,
+        bool DisableDownload,
         string? CacheDirectory);
 }

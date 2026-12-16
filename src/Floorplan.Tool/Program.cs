@@ -32,6 +32,7 @@ public static class Program
             CliCommand.Help => Task.FromResult(PrintUsage(stdout)),
             CliCommand.Version => Task.FromResult(PrintVersion(stdout)),
             CliCommand.Init => Task.FromResult(InitCommand.Run(args[1..], stdout, stderr)),
+            CliCommand.Setup => SetupCommand.RunAsync(args[1..], stdout, stderr),
             CliCommand.Guide => Task.FromResult(RunGuide(args[1..], stdout, stderr)),
             CliCommand.Verify => VerifyCommand.RunAsync(args[1..], stdout, stderr),
             CliCommand.Parse => Task.FromResult(RunParse(args[1..], stdout, stderr)),
@@ -146,8 +147,9 @@ public static class Program
         stdout.WriteLine();
         stdout.WriteLine("Usage:");
         stdout.WriteLine("  dotnet fp init [dir] [--sync] [--sample]   Bootstrap .gitattributes, AGENTS.md, and Floorplan agent skill");
+        stdout.WriteLine("  dotnet fp setup [--check] [--force] [--json] Verify or provision the pinned Z3 solver binary");
         stdout.WriteLine("  dotnet fp guide [all|spec|core|workflow]   Print version-locked spec format & agent workflow guide");
-        stdout.WriteLine("  dotnet fp verify [dir] [--json] [--overflow] [--no-cache] [--cache-dir <dir>] Run Roslyn checks, Z3 proofs, FSM checks, and examples");
+        stdout.WriteLine("  dotnet fp verify [dir] [--json] [--overflow] [--no-cache] [--cache-dir <dir>] [--no-download] Run Roslyn checks, Z3 proofs, FSM checks, and examples");
         stdout.WriteLine("  dotnet fp parse <spec.cs.md>               Parse a spec and print its JSON AST");
         stdout.WriteLine("  dotnet fp check [path]                     Validate all *.cs.md specs under a file or directory");
         stdout.WriteLine("  dotnet fp --version                        Print CLI version");

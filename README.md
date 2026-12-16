@@ -44,11 +44,11 @@ Determines whether an order refund is permitted.
 | :--- | :--- |
 | **`Floorplan`** | Core `*.cs.md` parser (including Mermaid `stateDiagram-v2`), contract AST + SMT-LIB2 encoder, Z3 subprocess solver + persistent `.floorplan-cache/` SHA-256 proof cache, `[FloorplanCore]` / `[FloorplanCapability]` / `[FloorplanShell]` attributes, and self-verified rule cores (`net10.0;net11.0`, zero runtime NuGet dependencies) |
 | **`Floorplan.Analyzers`** | Roslyn 3-tier boundary & capability analyzers (`FP0001`–`FP0004`, active on `*.g.cs`) and `*.cs.md` → `*.g.cs` incremental source generator (`netstandard2.0`) |
-| **`Floorplan.Tool`** | `dotnet fp` CLI tool (`init`, `guide`, `verify`, `parse`, `check`) running Roslyn boundary checks, disk-cached Z3 formal proofs, Mermaid `stateDiagram-v2` exhaustive FSM verification, and Markdown example tables (`net10.0`) |
+| **`Floorplan.Tool`** | `dotnet fp` CLI tool (`init`, `setup`, `guide`, `verify`, `parse`, `check`) with automatic pinned SHA-256-verified Z3 provisioning, Roslyn boundary checks, disk-cached Z3 formal proofs, Mermaid `stateDiagram-v2` exhaustive FSM verification, and Markdown example tables (`net10.0`) |
 
 ## Quick Start
 
-Requires the **.NET 10+ SDK** and [`z3`](https://github.com/Z3Prover/z3) on `PATH`.
+Requires the **.NET 10+ SDK**. `dotnet fp` automatically uses `FLOORPLAN_Z3` or an existing `z3` on `PATH`, or provisions a pinned, SHA-256-verified [`z3`](https://github.com/Z3Prover/z3) binary into `~/.floorplan/tools/z3/` on first run (or via `dotnet fp setup`; pass `--no-download` or set `FLOORPLAN_NO_DOWNLOAD=1` for strictly offline environments).
 
 ```bash
 ./scripts/check-file-sizes.sh
