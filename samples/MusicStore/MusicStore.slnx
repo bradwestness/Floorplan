@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MusicStore.Core/MusicStore.Core.csproj" />
+    <Project Path="src/MusicStore.Web/MusicStore.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MusicStore.Tests/MusicStore.Tests.csproj" />
+  </Folder>
+</Solution>

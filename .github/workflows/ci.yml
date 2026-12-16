@@ -36,24 +36,31 @@ jobs:
         run: ./scripts/check-file-sizes.sh
 
       - name: Restore
-        run: dotnet restore
+        run: |
+          dotnet restore
+          dotnet restore samples/MusicStore/MusicStore.slnx
 
       - name: Verify Formatting
-        run: dotnet format --verify-no-changes --no-restore
+        run: |
+          dotnet format --verify-no-changes --no-restore
+          dotnet format samples/MusicStore/MusicStore.slnx --verify-no-changes --no-restore
 
       - name: Build
-        run: dotnet build --configuration Release --no-restore
+        run: |
+          dotnet build --configuration Release --no-restore
+          dotnet build samples/MusicStore/MusicStore.slnx --configuration Release --no-restore
 
       - name: Self-Verify Floorplan Specs (Roslyn + Z3 + Examples)
         run: |
           dotnet run --project src/Floorplan.Tool/Floorplan.Tool.csproj --configuration Release --no-build -- verify src/Floorplan
           dotnet run --project src/Floorplan.Tool/Floorplan.Tool.csproj --configuration Release --no-build -- verify src/Floorplan.Tool
-          dotnet run --project src/Floorplan.Tool/Floorplan.Tool.csproj --configuration Release --no-build -- verify samples/Floorplan.Samples.MusicStore
+          dotnet run --project src/Floorplan.Tool/Floorplan.Tool.csproj --configuration Release --no-build -- verify samples/MusicStore/src/MusicStore.Core
 
       - name: Test (net10.0 & net11.0) & Enforce Coverage Floor
         shell: bash
         run: |
           dotnet test --configuration Release --no-build --verbosity normal
+          dotnet test samples/MusicStore/MusicStore.slnx --configuration Release --no-build --verbosity normal
           dotnet test -f net10.0 --configuration Release --no-build --collect:"XPlat Code Coverage" --results-directory ./TestResults/coverage --verbosity minimal
           python3 - << 'EOF'
           import glob, sys, xml.etree.ElementTree as ET

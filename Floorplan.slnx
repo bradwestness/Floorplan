@@ -4,11 +4,6 @@
     <Project Path="src/Floorplan.Analyzers/Floorplan.Analyzers.csproj" />
     <Project Path="src/Floorplan.Tool/Floorplan.Tool.csproj" />
   </Folder>
-  <Folder Name="/samples/">
-    <Project Path="samples/Floorplan.Samples.MusicStore/Floorplan.Samples.MusicStore.csproj" />
-    <Project Path="samples/Floorplan.Samples.MusicStore.Web/Floorplan.Samples.MusicStore.Web.csproj" />
-    <Project Path="samples/Floorplan.Samples.MusicStore.Tests/Floorplan.Samples.MusicStore.Tests.csproj" />
-  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Floorplan.Tests/Floorplan.Tests.csproj" />
   </Folder>
