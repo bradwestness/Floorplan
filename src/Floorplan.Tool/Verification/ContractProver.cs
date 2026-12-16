@@ -52,9 +52,16 @@ internal static class ContractProver
         OverflowMode overflowMode,
         Z3Solver solver,
         List<VerifyIssue> issues,
-        ref int cachedCount)
+        ref int cachedCount,
+        IReadOnlyDictionary<string, ContractExpr>? constants = null,
+        IReadOnlyList<ResolvedInvariant>? invariants = null)
     {
-        if (specFn.Contracts.Count == 0 && overflowMode == OverflowMode.Unbounded)
+        IReadOnlyDictionary<string, ContractExpr> effectiveConstants = constants ?? new Dictionary<string, ContractExpr>(StringComparer.Ordinal);
+        IReadOnlyList<ResolvedInvariant> effectiveInvariants = invariants ?? [];
+
+        if (specFn.Contracts.Count == 0
+            && overflowMode == OverflowMode.Unbounded
+            && !InvariantContractHelper.HasReturnInvariant(method.ReturnType, effectiveInvariants))
         {
             return 0;
         }
@@ -85,9 +92,31 @@ internal static class ContractProver
         HashSet<string> bitVecIdentifiers = SmtQueryBuilder.CollectBitVecIdentifiers(method, overflowMode);
         int bitVecWidth = BitVecSmt.GetBitWidth(overflowMode);
 
+        if (!InvariantContractHelper.TryAppendInvariantClauses(
+            specFileName,
+            method,
+            effectiveInvariants,
+            effectiveConstants,
+            enumResolver,
+            realIdentifiers,
+            bitVecWidth,
+            bitVecIdentifiers,
+            preconditions,
+            postconditions,
+            issues))
+        {
+            return 0;
+        }
+
+        HashSet<string> shadowedIdentifiers = ["result"];
+        foreach (IParameterSymbol param in method.Parameters)
+        {
+            shadowedIdentifiers.Add(param.Name);
+        }
+
         foreach (SpecContract contract in specFn.Contracts)
         {
-            if (!TryEncodeContract(specFileName, specFn.Name, contract, enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers, preconditions, postconditions, issues))
+            if (!TryEncodeContract(specFileName, specFn.Name, contract, effectiveConstants, shadowedIdentifiers, enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers, preconditions, postconditions, issues))
             {
                 return 0;
             }
@@ -154,6 +183,8 @@ internal static class ContractProver
         string specFileName,
         string fnName,
         SpecContract contract,
+        IReadOnlyDictionary<string, ContractExpr> constants,
+        IReadOnlySet<string> shadowedIdentifiers,
         Func<string, long?> enumResolver,
         HashSet<string> realIdentifiers,
         int bitVecWidth,
@@ -166,18 +197,22 @@ internal static class ContractProver
         {
             if (contract.Kind == SpecContractKind.Given)
             {
-                preconditions.Add(SmtEncoder.Encode(ContractExprParser.Parse(contract.Expression), enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers));
+                ContractExpr expr = ContractExprRewriter.SubstituteConstants(ContractExprParser.Parse(contract.Expression), constants, shadowedIdentifiers);
+                preconditions.Add(SmtEncoder.Encode(expr, enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers));
                 return true;
             }
 
             if (contract.Kind == SpecContractKind.Returns)
             {
-                postconditions.Add(SmtEncoder.Encode(ContractExprParser.Parse(contract.Expression), enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers));
+                ContractExpr expr = ContractExprRewriter.SubstituteConstants(ContractExprParser.Parse(contract.Expression), constants, shadowedIdentifiers);
+                postconditions.Add(SmtEncoder.Encode(expr, enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers));
                 return true;
             }
 
-            string condSmt = SmtEncoder.Encode(ContractExprParser.Parse(contract.Condition ?? "true"), enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers);
-            string postSmt = SmtEncoder.Encode(ContractExprParser.Parse(contract.Expression), enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers);
+            ContractExpr condExpr = ContractExprRewriter.SubstituteConstants(ContractExprParser.Parse(contract.Condition ?? "true"), constants, shadowedIdentifiers);
+            ContractExpr postExpr = ContractExprRewriter.SubstituteConstants(ContractExprParser.Parse(contract.Expression), constants, shadowedIdentifiers);
+            string condSmt = SmtEncoder.Encode(condExpr, enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers);
+            string postSmt = SmtEncoder.Encode(postExpr, enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers);
             postconditions.Add($"(=> {condSmt} {postSmt})");
             return true;
         }

@@ -218,6 +218,13 @@ public static class SmtEncoder
                     return BitVecSmt.SignedMinValue(32);
                 }
 
+                if (intLit.Value == long.MinValue)
+                {
+                    return ctx.BitVecWidth == 64
+                        ? BitVecSmt.SignedMinValue(64)
+                        : throw new NotSupportedException("Integer literal '-(-9223372036854775808)' exceeds signed 32-bit range.");
+                }
+
                 return BitVecSmt.FormatLiteral(checked(-intLit.Value), ctx.BitVecWidth);
             }
 

@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Text;
 
 namespace Floorplan.Analyzers.Generation;
 
@@ -16,7 +15,7 @@ internal static class SpecMarkdownParser
             return new SpecParseResult(filePath, null, ImmutableArray.Create("Specification file is empty."));
         }
 
-        string[] lines = content.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+        string[] lines = SpecLevel2Validator.StripBom(content).Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
         var state = new ParseState();
 
         for (int i = 0; i < lines.Length; i++)
@@ -37,7 +36,7 @@ internal static class SpecMarkdownParser
             return new SpecParseResult(filePath, null, state.Errors.ToImmutable());
         }
 
-        var document = new SpecDocument(title, state.Functions.ToImmutable());
+        var document = new SpecDocument(title, state.Functions.ToImmutable(), state.Constants.ToImmutableArray());
         return new SpecParseResult(filePath, document, state.Errors.ToImmutable());
     }
 
@@ -53,6 +52,9 @@ internal static class SpecMarkdownParser
             state.FlushFunction();
             state.Title = trimmed.Substring(2).Trim();
             state.InBehavior = false;
+            state.InConstants = false;
+            state.InAuxiliaryRole = false;
+            state.InSubSection = false;
             return;
         }
 
@@ -60,7 +62,24 @@ internal static class SpecMarkdownParser
         {
             state.FlushFunction();
             string section = trimmed.Substring(3).Trim();
+            SpecLevel2Validator.ValidateDocumentRole(section, ref state.DeclaredRole, lineNumber, state.Errors);
             state.InBehavior = string.Equals(section, "Behavior", StringComparison.Ordinal);
+            state.InConstants = string.Equals(section, "Constants", StringComparison.Ordinal);
+            state.InAuxiliaryRole = string.Equals(section, "Interface", StringComparison.Ordinal)
+                || string.Equals(section, "Tests", StringComparison.Ordinal);
+            state.InSubSection = false;
+            return;
+        }
+
+        if (state.InConstants)
+        {
+            SpecLevel2Validator.ParseConstantBullet(trimmed, lineNumber, state.Constants, state.Errors);
+            return;
+        }
+
+        if (state.InAuxiliaryRole)
+        {
+            ProcessAuxiliaryRoleLine(state, trimmed, lineNumber);
             return;
         }
 
@@ -117,16 +136,42 @@ internal static class SpecMarkdownParser
         return count;
     }
 
+    private static void ProcessAuxiliaryRoleLine(ParseState state, string trimmed, int lineNumber)
+    {
+        if (trimmed.StartsWith("### ", StringComparison.Ordinal))
+        {
+            string heading = trimmed.Substring(4).Trim();
+            FunctionBuilder? parsed = TryParseFunctionHeading(heading);
+            if (parsed is null)
+            {
+                state.Errors.Add($"Line {lineNumber}: Invalid function heading '{heading}'. Expected 'name(arg: type) -> ret'.");
+            }
+            else
+            {
+                SpecLevel2Validator.ValidateParameters(parsed.Parameters, lineNumber, state.Errors);
+            }
+
+            return;
+        }
+
+        SpecLevel2Validator.ValidateAtFileInLine(trimmed, lineNumber, state.Errors);
+    }
+
     private static void ProcessBehaviorLine(ParseState state, string trimmed, int lineNumber)
     {
         if (trimmed.StartsWith("### ", StringComparison.Ordinal))
         {
             state.FlushFunction();
+            state.InSubSection = false;
             string heading = trimmed.Substring(4).Trim();
             state.CurrentFunction = TryParseFunctionHeading(heading);
             if (state.CurrentFunction is null)
             {
                 state.Errors.Add($"Line {lineNumber}: Invalid function heading '{heading}'. Expected 'name(arg: type) -> ret'.");
+            }
+            else
+            {
+                SpecLevel2Validator.ValidateParameters(state.CurrentFunction.Parameters, lineNumber, state.Errors);
             }
 
             return;
@@ -134,6 +179,19 @@ internal static class SpecMarkdownParser
 
         if (state.CurrentFunction is null)
         {
+            return;
+        }
+
+        if (trimmed.StartsWith("#### ", StringComparison.Ordinal))
+        {
+            state.CurrentFunction.EndCurrentTable();
+            state.InSubSection = SpecLevel2Validator.IsLevel2SubSection(trimmed.Substring(5).Trim());
+            return;
+        }
+
+        if (state.InSubSection)
+        {
+            SpecLevel2Validator.ValidateAtFileInLine(trimmed, lineNumber, state.Errors);
             return;
         }
 
@@ -259,11 +317,11 @@ internal static class SpecMarkdownParser
 
     private static void ParseTableRow(ParseState state, FunctionBuilder builder, string trimmed, int lineNumber)
     {
-        ImmutableArray<string> row = SplitMarkdownTableRow(trimmed);
+        ImmutableArray<string> row = SpecTableRowSplitter.SplitRow(trimmed);
         bool allSeparator = row.Length > 0;
         for (int i = 0; i < row.Length; i++)
         {
-            if (!IsSeparatorCell(row[i]))
+            if (!SpecTableRowSplitter.IsSeparatorCell(row[i]))
             {
                 allSeparator = false;
                 break;
@@ -288,112 +346,12 @@ internal static class SpecMarkdownParser
             return;
         }
 
+        for (int i = 0; i < row.Length; i++)
+        {
+            SpecLevel2Validator.ValidateAtFileInLine(row[i], lineNumber, state.Errors);
+        }
+
         builder.CurrentRows.Add(row);
-    }
-
-    private static ImmutableArray<string> SplitMarkdownTableRow(string trimmed)
-    {
-        string inner = StripOuterPipes(trimmed);
-        ImmutableArray<string>.Builder cells = ImmutableArray.CreateBuilder<string>();
-        var current = new StringBuilder();
-        char activeQuote = '\0';
-        bool escaped = false;
-
-        for (int i = 0; i < inner.Length; i++)
-        {
-            char ch = inner[i];
-            if (escaped)
-            {
-                if (ch != '|')
-                {
-                    current.Append('\\');
-                }
-
-                current.Append(ch);
-                escaped = false;
-                continue;
-            }
-
-            if (ch == '\\' && activeQuote != '`')
-            {
-                escaped = true;
-                continue;
-            }
-
-            if (activeQuote == '\0' && ch == '|')
-            {
-                cells.Add(current.ToString().Trim());
-                current.Clear();
-                continue;
-            }
-
-            activeQuote = UpdateQuoteState(activeQuote, ch);
-            current.Append(ch);
-        }
-
-        if (escaped)
-        {
-            current.Append('\\');
-        }
-
-        cells.Add(current.ToString().Trim());
-        return cells.ToImmutable();
-    }
-
-    private static string StripOuterPipes(string trimmed)
-    {
-        string inner = trimmed;
-        if (inner.Length > 0 && inner[0] == '|')
-        {
-            inner = inner.Substring(1);
-        }
-
-        if (inner.Length > 0 && inner[inner.Length - 1] == '|' && !IsEscapedAt(inner, inner.Length - 1))
-        {
-            inner = inner.Substring(0, inner.Length - 1);
-        }
-
-        return inner;
-    }
-
-    private static char UpdateQuoteState(char activeQuote, char ch)
-    {
-        if (activeQuote != '\0')
-        {
-            return ch == activeQuote ? '\0' : activeQuote;
-        }
-
-        return ch is '"' or '\'' or '`' ? ch : '\0';
-    }
-
-    private static bool IsEscapedAt(string text, int index)
-    {
-        int slashes = 0;
-        for (int i = index - 1; i >= 0 && text[i] == '\\'; i--)
-        {
-            slashes++;
-        }
-
-        return (slashes & 1) == 1;
-    }
-
-    private static bool IsSeparatorCell(string cell)
-    {
-        string stripped = cell.Trim(':', ' ');
-        if (stripped.Length == 0)
-        {
-            return false;
-        }
-
-        foreach (char ch in stripped)
-        {
-            if (ch != '-')
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     private static bool IsValidIdentifier(string value)
@@ -421,7 +379,12 @@ internal static class SpecMarkdownParser
     private sealed class ParseState
     {
         public string? Title;
+        public string? DeclaredRole;
         public bool InBehavior;
+        public bool InConstants;
+        public bool InAuxiliaryRole;
+        public bool InSubSection;
+        public Dictionary<string, string> Constants { get; } = new(StringComparer.Ordinal);
         public char FenceChar;
         public int FenceLength;
         public int FenceStartLine;

@@ -52,21 +52,28 @@ internal sealed class SpecParseResult : IEquatable<SpecParseResult>
 /// </summary>
 internal sealed class SpecDocument : IEquatable<SpecDocument>
 {
-    public SpecDocument(string name, ImmutableArray<SpecFunctionModel> functions)
+    public SpecDocument(
+        string name,
+        ImmutableArray<SpecFunctionModel> functions,
+        ImmutableArray<KeyValuePair<string, string>> constants = default)
     {
         Name = name;
         Functions = functions;
+        Constants = constants.IsDefault ? ImmutableArray<KeyValuePair<string, string>>.Empty : constants;
     }
 
     public string Name { get; }
 
     public ImmutableArray<SpecFunctionModel> Functions { get; }
 
+    public ImmutableArray<KeyValuePair<string, string>> Constants { get; }
+
     public bool Equals(SpecDocument? other)
     {
         return other is not null
             && string.Equals(Name, other.Name, StringComparison.Ordinal)
-            && SequenceEquals(Functions, other.Functions);
+            && SequenceEquals(Functions, other.Functions)
+            && ConstantSequenceEquals(Constants, other.Constants);
     }
 
     public override bool Equals(object? obj) => obj is SpecDocument other && Equals(other);
@@ -81,8 +88,35 @@ internal sealed class SpecDocument : IEquatable<SpecDocument>
                 hash = (hash * 397) ^ fn.GetHashCode();
             }
 
+            foreach (KeyValuePair<string, string> pair in Constants)
+            {
+                hash = (hash * 397) ^ StringComparer.Ordinal.GetHashCode(pair.Key);
+                hash = (hash * 397) ^ StringComparer.Ordinal.GetHashCode(pair.Value);
+            }
+
             return hash;
         }
+    }
+
+    private static bool ConstantSequenceEquals(
+        ImmutableArray<KeyValuePair<string, string>> left,
+        ImmutableArray<KeyValuePair<string, string>> right)
+    {
+        if (left.Length != right.Length)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < left.Length; i++)
+        {
+            if (!string.Equals(left[i].Key, right[i].Key, StringComparison.Ordinal)
+                || !string.Equals(left[i].Value, right[i].Value, StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     internal static bool SequenceEquals<T>(ImmutableArray<T> left, ImmutableArray<T> right)

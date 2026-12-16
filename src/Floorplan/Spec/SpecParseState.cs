@@ -1,6 +1,18 @@
 namespace Floorplan.Spec;
 
 /// <summary>
+/// Active H4 subsection context inside a <c>###</c> function declaration.
+/// </summary>
+internal enum FunctionSubSection
+{
+    None,
+    StateMachine,
+    Fuzz,
+    Case,
+    Scenario,
+}
+
+/// <summary>
 /// Mutable parser state accumulated while scanning a <c>*.cs.md</c> specification.
 /// </summary>
 internal sealed class SpecParseState
@@ -9,15 +21,29 @@ internal sealed class SpecParseState
 
     public SpecSectionKind Section { get; set; } = SpecSectionKind.Header;
 
+    public SpecDocumentKind? DeclaredDocumentKind { get; private set; }
+
     public OverflowMode Overflow { get; set; } = OverflowMode.Unbounded;
 
     public List<string> SummaryLines { get; } = [];
 
     public List<string> Permissions { get; } = [];
 
+    public List<SpecConstant> Constants { get; } = [];
+
+    public HashSet<string> ConstantNames { get; } = new(StringComparer.Ordinal);
+
+    public List<SpecInvariant> Invariants { get; } = [];
+
     public List<SpecFunction> Functions { get; } = [];
 
     public List<SpecStateMachine> StateMachines { get; } = [];
+
+    public List<SpecSequence> Sequences { get; } = [];
+
+    public string CurrentSequenceLabel { get; set; } = string.Empty;
+
+    public SpecExpectFailureBuilder? ExpectFailure { get; set; }
 
     public SpecFunctionBuilder? CurrentFunction { get; set; }
 
@@ -25,7 +51,17 @@ internal sealed class SpecParseState
 
     public int PendingStateTargetLine { get; private set; }
 
+    public bool PendingStateTargetIsImplicit { get; private set; }
+
+    public string? PendingTerminalCheckMethod { get; set; }
+
+    public int PendingTerminalCheckLine { get; set; }
+
     public bool InCodeFence { get; private set; }
+
+    public bool CaptureFenceLines { get; private set; }
+
+    public bool PreserveRawFenceLines { get; private set; }
 
     public bool IsMermaidFence { get; private set; }
 
@@ -35,9 +71,50 @@ internal sealed class SpecParseState
 
     public List<(string Line, int LineNumber)> FenceLines { get; } = [];
 
-    public void SetPendingStateTarget(string methodName, int lineNumber)
+    private readonly HashSet<SpecSectionKind> _seenSingleSections = [];
+
+    public void RegisterSectionHeading(SpecSectionKind kind, string rawHeading, int lineNumber)
     {
-        if (PendingStateTargetMethod is not null)
+        if (kind is SpecSectionKind.Behavior or SpecSectionKind.Interface or SpecSectionKind.Tests)
+        {
+            SpecDocumentKind docKind = kind switch
+            {
+                SpecSectionKind.Interface => SpecDocumentKind.Interface,
+                SpecSectionKind.Tests => SpecDocumentKind.Tests,
+                _ => SpecDocumentKind.Behavior,
+            };
+
+            if (DeclaredDocumentKind is not null && DeclaredDocumentKind != docKind)
+            {
+                throw new SpecParseException(
+                    $"Conflicting top-level sections: specification cannot declare both '## {DeclaredDocumentKind}' and '## {docKind}'.",
+                    lineNumber);
+            }
+
+            DeclaredDocumentKind = docKind;
+        }
+
+        if (kind is not SpecSectionKind.States and not SpecSectionKind.Sequence and not SpecSectionKind.Other
+            && !_seenSingleSections.Add(kind))
+        {
+            throw new SpecParseException($"Duplicate '## {rawHeading}' section.", lineNumber);
+        }
+
+        Section = kind;
+        if (kind == SpecSectionKind.Sequence)
+        {
+            int colon = rawHeading.IndexOf(':', StringComparison.Ordinal);
+            CurrentSequenceLabel = colon >= 0 ? rawHeading[(colon + 1)..].Trim() : string.Empty;
+        }
+        else if (kind == SpecSectionKind.ExpectFailure)
+        {
+            ExpectFailure = new SpecExpectFailureBuilder(lineNumber);
+        }
+    }
+
+    public void SetPendingStateTarget(string methodName, int lineNumber, bool isImplicit = false)
+    {
+        if (PendingStateTargetMethod is not null && !PendingStateTargetIsImplicit)
         {
             throw new SpecParseException(
                 $"Duplicate '- Verify:' directive for '{methodName}'; previous '- Verify: {PendingStateTargetMethod}' on line {PendingStateTargetLine} was not followed by a 'stateDiagram-v2' Mermaid block.",
@@ -46,12 +123,16 @@ internal sealed class SpecParseState
 
         PendingStateTargetMethod = methodName;
         PendingStateTargetLine = lineNumber;
+        PendingStateTargetIsImplicit = isImplicit;
     }
 
     public void ClearPendingStateTarget()
     {
         PendingStateTargetMethod = null;
         PendingStateTargetLine = 0;
+        PendingStateTargetIsImplicit = false;
+        PendingTerminalCheckMethod = null;
+        PendingTerminalCheckLine = 0;
     }
 
     public void EnsureNoPendingStateTarget()
@@ -62,12 +143,21 @@ internal sealed class SpecParseState
                 $"'- Verify: {PendingStateTargetMethod}' directive was not followed by a 'stateDiagram-v2' Mermaid block.",
                 PendingStateTargetLine);
         }
+
+        if (PendingTerminalCheckMethod is not null)
+        {
+            throw new SpecParseException(
+                $"'- Terminal check: {PendingTerminalCheckMethod}' directive was not followed by a 'stateDiagram-v2' Mermaid block.",
+                PendingTerminalCheckLine);
+        }
     }
 
-    public void BeginCodeFence(bool isMermaid, int startLine, int fenceLength)
+    public void BeginCodeFence(bool isMermaid, bool captureLines, bool preserveRawLines, int startLine, int fenceLength)
     {
         InCodeFence = true;
         IsMermaidFence = isMermaid;
+        CaptureFenceLines = captureLines;
+        PreserveRawFenceLines = preserveRawLines;
         FenceStartLine = startLine;
         OpeningFenceLength = fenceLength;
         FenceLines.Clear();
@@ -77,6 +167,8 @@ internal sealed class SpecParseState
     {
         InCodeFence = false;
         IsMermaidFence = false;
+        CaptureFenceLines = false;
+        PreserveRawFenceLines = false;
         FenceStartLine = 0;
         OpeningFenceLength = 0;
         FenceLines.Clear();
@@ -89,21 +181,88 @@ internal sealed class SpecParseState
             return;
         }
 
+        CurrentFunction.FlushSubSection();
         Functions.Add(CurrentFunction.Build());
         CurrentFunction = null;
     }
 }
 
 /// <summary>
-/// Mutable builder for a single <see cref="SpecFunction"/> section under <c>## Behavior</c>.
+/// Mutable builder for <see cref="SpecExpectFailure"/>.
+/// </summary>
+internal sealed class SpecExpectFailureBuilder(int lineNumber)
+{
+    public int LineNumber { get; } = lineNumber;
+
+    public string? Stage { get; set; }
+
+    public string? Contains { get; set; }
+
+    public SpecExpectFailure Build()
+    {
+        if (string.IsNullOrWhiteSpace(Stage))
+        {
+            throw new SpecParseException("'## Expect Failure' section requires a '- Stage: `...`' directive.", LineNumber);
+        }
+
+        return new SpecExpectFailure(Stage, Contains, LineNumber);
+    }
+}
+
+/// <summary>
+/// Mutable builder for a single <see cref="SpecFunction"/> section.
 /// </summary>
 internal sealed class SpecFunctionBuilder(string name, List<SpecParameter> parameters, string returnType)
 {
+    public string Name { get; } = name;
+
     public List<SpecContract> Contracts { get; } = [];
 
     public string[]? TableHeaders { get; set; }
 
     public List<IReadOnlyList<string>> TableRows { get; } = [];
+
+    public List<SpecFuzzProperty> FuzzProperties { get; } = [];
+
+    public List<SpecCaseFixture> Cases { get; } = [];
+
+    public List<SpecScenario> Scenarios { get; } = [];
+
+    public FunctionSubSection SubSection { get; set; } = FunctionSubSection.None;
+
+    public SpecFuzzBuilder? CurrentFuzz { get; set; }
+
+    public SpecCaseBuilder? CurrentCase { get; set; }
+
+    public SpecScenarioBuilder? CurrentScenario { get; set; }
+
+    public void FlushSubSection()
+    {
+        if (CurrentFuzz is not null)
+        {
+            if (CurrentFuzz.Expressions.Count == 0)
+            {
+                throw new SpecParseException("'#### Fuzz' block must declare at least one '- `...`' property expression.", CurrentFuzz.LineNumber);
+            }
+
+            FuzzProperties.Add(new SpecFuzzProperty(CurrentFuzz.Runs, CurrentFuzz.Generators, CurrentFuzz.Expressions, CurrentFuzz.LineNumber));
+            CurrentFuzz = null;
+        }
+
+        if (CurrentCase is not null)
+        {
+            Cases.Add(new SpecCaseFixture(CurrentCase.Label, CurrentCase.Bindings, CurrentCase.LineNumber));
+            CurrentCase = null;
+        }
+
+        if (CurrentScenario is not null)
+        {
+            Scenarios.Add(new SpecScenario(CurrentScenario.Label, CurrentScenario.Steps, CurrentScenario.LineNumber));
+            CurrentScenario = null;
+        }
+
+        SubSection = FunctionSubSection.None;
+    }
 
     public SpecFunction Build()
     {
@@ -111,6 +270,37 @@ internal sealed class SpecFunctionBuilder(string name, List<SpecParameter> param
             ? null
             : new SpecExampleTable(TableHeaders, TableRows);
 
-        return new SpecFunction(name, parameters, returnType, Contracts, table);
+        return new SpecFunction(Name, parameters, returnType, Contracts, table, FuzzProperties, Cases, Scenarios);
     }
+}
+
+internal sealed class SpecFuzzBuilder(int runs, List<SpecFuzzGenerator> generators, int lineNumber)
+{
+    public int Runs { get; } = runs;
+
+    public List<SpecFuzzGenerator> Generators { get; } = generators;
+
+    public List<string> Expressions { get; } = [];
+
+    public int LineNumber { get; } = lineNumber;
+}
+
+internal sealed class SpecCaseBuilder(string label, int lineNumber)
+{
+    public string Label { get; } = label;
+
+    public int LineNumber { get; } = lineNumber;
+
+    public Dictionary<string, string> Bindings { get; } = new(StringComparer.Ordinal);
+
+    public string? PendingFenceKey { get; set; }
+}
+
+internal sealed class SpecScenarioBuilder(string label, int lineNumber)
+{
+    public string Label { get; } = label;
+
+    public int LineNumber { get; } = lineNumber;
+
+    public List<SpecScenarioStep> Steps { get; } = [];
 }

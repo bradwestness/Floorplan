@@ -11,14 +11,32 @@ public enum SpecSectionKind
     /// <summary><c>## Permissions</c> capability section.</summary>
     Permissions,
 
+    /// <summary><c>## Constants</c> named constants section.</summary>
+    Constants,
+
+    /// <summary><c>## Invariants</c> type-bound structural invariants section.</summary>
+    Invariants,
+
     /// <summary><c>## Limits</c> verification and budget section.</summary>
     Limits,
 
-    /// <summary><c>## States</c> Mermaid <c>stateDiagram-v2</c> finite state machine section.</summary>
+    /// <summary><c>## States</c> or <c>## State Machine</c> Mermaid <c>stateDiagram-v2</c> section.</summary>
     States,
 
     /// <summary><c>## Behavior</c> public API and contract section.</summary>
     Behavior,
+
+    /// <summary><c>## Interface</c> contract-only interface section.</summary>
+    Interface,
+
+    /// <summary><c>## Tests</c> native test specification section.</summary>
+    Tests,
+
+    /// <summary><c>## Expect Failure</c> negative verification expectation section.</summary>
+    ExpectFailure,
+
+    /// <summary><c>## Sequence</c> Mermaid <c>sequenceDiagram</c> section.</summary>
+    Sequence,
 
     /// <summary>Unrecognized or narrative section.</summary>
     Other,
@@ -48,37 +66,96 @@ public enum OverflowMode
 /// <param name="Name">Logical module or feature name declared in the top-level heading.</param>
 /// <param name="Summary">Optional narrative description beneath the top-level heading.</param>
 /// <param name="Permissions">Declared capability allowlist from <c>## Permissions</c>.</param>
-/// <param name="Functions">Publicly specified operations under <c>## Behavior</c>.</param>
+/// <param name="Functions">Publicly specified operations under <c>## Behavior</c>, <c>## Interface</c>, or <c>## Tests</c>.</param>
 /// <param name="Overflow">Declared arithmetic overflow verification mode from <c>## Limits</c>.</param>
 /// <param name="StateMachines">Optional Mermaid <c>stateDiagram-v2</c> finite state machines declared in the spec.</param>
+/// <param name="Constants">Optional module-wide constants declared under <c>## Constants</c>.</param>
+/// <param name="Invariants">Optional type-bound invariants declared under <c>## Invariants</c>.</param>
+/// <param name="Sequences">Optional Mermaid <c>sequenceDiagram</c> interactions declared under <c>## Sequence</c>.</param>
+/// <param name="ExpectFailure">Optional negative verification expectation declared under <c>## Expect Failure</c>.</param>
+/// <param name="DocumentKind">Role of this specification (<c>Behavior</c>, <c>Interface</c>, or <c>Tests</c>).</param>
 public sealed record FloorplanSpec(
     string Name,
     string Summary,
     IReadOnlyList<string> Permissions,
     IReadOnlyList<SpecFunction> Functions,
     OverflowMode Overflow = OverflowMode.Unbounded,
-    IReadOnlyList<SpecStateMachine>? StateMachines = null)
+    IReadOnlyList<SpecStateMachine>? StateMachines = null,
+    IReadOnlyList<SpecConstant>? Constants = null,
+    IReadOnlyList<SpecInvariant>? Invariants = null,
+    IReadOnlyList<SpecSequence>? Sequences = null,
+    SpecExpectFailure? ExpectFailure = null,
+    SpecDocumentKind DocumentKind = SpecDocumentKind.Behavior)
 {
     /// <summary>
     /// Gets the finite state machines declared in the specification (empty when none are present).
     /// </summary>
     public IReadOnlyList<SpecStateMachine> StateMachines { get; init; } = StateMachines ?? [];
+
+    /// <summary>
+    /// Gets the module-wide constants declared under <c>## Constants</c> (empty when none are present).
+    /// </summary>
+    public IReadOnlyList<SpecConstant> Constants { get; init; } = Constants ?? [];
+
+    /// <summary>
+    /// Gets the type-bound structural invariants declared under <c>## Invariants</c> (empty when none are present).
+    /// </summary>
+    public IReadOnlyList<SpecInvariant> Invariants { get; init; } = Invariants ?? [];
+
+    /// <summary>
+    /// Gets the Mermaid interaction sequences declared under <c>## Sequence</c> (empty when none are present).
+    /// </summary>
+    public IReadOnlyList<SpecSequence> Sequences { get; init; } = Sequences ?? [];
 }
 
 /// <summary>
-/// A single function or operation declared under <c>## Behavior</c>.
+/// A single function or operation declared under <c>## Behavior</c>, <c>## Interface</c>, or <c>## Tests</c>.
 /// </summary>
 /// <param name="Name">Operation identifier.</param>
 /// <param name="Parameters">Ordered parameter declarations.</param>
 /// <param name="ReturnType">Declared return type name.</param>
 /// <param name="Contracts">Preconditions and postconditions attached to this operation.</param>
 /// <param name="Examples">Optional executable Markdown example table.</param>
+/// <param name="FuzzProperties">Optional deterministic <c>#### Fuzz</c> property blocks.</param>
+/// <param name="Cases">Optional multi-line <c>#### Case:</c> concrete fixtures.</param>
+/// <param name="Scenarios">Optional stateful <c>#### Scenario:</c> host fixtures.</param>
 public sealed record SpecFunction(
     string Name,
     IReadOnlyList<SpecParameter> Parameters,
     string ReturnType,
     IReadOnlyList<SpecContract> Contracts,
-    SpecExampleTable? Examples);
+    SpecExampleTable? Examples,
+    IReadOnlyList<SpecFuzzProperty>? FuzzProperties,
+    IReadOnlyList<SpecCaseFixture>? Cases,
+    IReadOnlyList<SpecScenario>? Scenarios)
+{
+    /// <summary>
+    /// Initializes a <see cref="SpecFunction"/> without Level 2 subsections.
+    /// </summary>
+    public SpecFunction(
+        string Name,
+        IReadOnlyList<SpecParameter> Parameters,
+        string ReturnType,
+        IReadOnlyList<SpecContract> Contracts,
+        SpecExampleTable? Examples)
+        : this(Name, Parameters, ReturnType, Contracts, Examples, null, null, null)
+    {
+    }
+    /// <summary>
+    /// Gets the <c>#### Fuzz</c> property blocks attached to this function.
+    /// </summary>
+    public IReadOnlyList<SpecFuzzProperty> FuzzProperties { get; init; } = FuzzProperties ?? [];
+
+    /// <summary>
+    /// Gets the <c>#### Case:</c> fixtures attached to this function.
+    /// </summary>
+    public IReadOnlyList<SpecCaseFixture> Cases { get; init; } = Cases ?? [];
+
+    /// <summary>
+    /// Gets the <c>#### Scenario:</c> fixtures attached to this function.
+    /// </summary>
+    public IReadOnlyList<SpecScenario> Scenarios { get; init; } = Scenarios ?? [];
+}
 
 /// <summary>
 /// A typed parameter in a <see cref="SpecFunction"/> signature.
