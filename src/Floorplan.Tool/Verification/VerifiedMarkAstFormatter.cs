@@ -1,0 +1,387 @@
+using System.Text.Json.Nodes;
+using Floorplan.Spec;
+
+namespace Floorplan.Tool.Verification;
+
+/// <summary>
+/// Serializes a parsed <see cref="FloorplanSpec"/> (or parse error) into the canonical
+/// <c>verifiedmark-ast/0.1</c> JSON Schema payload.
+/// </summary>
+internal static class VerifiedMarkAstFormatter
+{
+    public const string AstSchemaVersion = "verifiedmark-ast/0.1";
+
+    public static JsonObject BuildSuccessPayload(FloorplanSpec spec)
+    {
+        return new JsonObject
+        {
+            ["schema_version"] = AstSchemaVersion,
+            ["passed"] = true,
+            ["profile"] = VerifiedMarkReportFormatter.ProfileId,
+            ["spec"] = BuildSpecObject(spec),
+            ["diagnostics"] = new JsonArray(),
+        };
+    }
+
+    public static JsonObject BuildFailurePayload(
+        string specLabel,
+        string message,
+        int? lineNumber = null,
+        string stage = "parse")
+    {
+        var diag = new JsonObject
+        {
+            ["stage"] = stage,
+            ["severity"] = "error",
+            ["spec"] = string.IsNullOrWhiteSpace(specLabel) ? "<spec>" : specLabel,
+            ["message"] = string.IsNullOrWhiteSpace(message) ? "Failed to parse specification." : message,
+        };
+
+        if (lineNumber is > 0)
+        {
+            diag["line"] = lineNumber.Value;
+        }
+
+        return new JsonObject
+        {
+            ["schema_version"] = AstSchemaVersion,
+            ["passed"] = false,
+            ["profile"] = VerifiedMarkReportFormatter.ProfileId,
+            ["diagnostics"] = new JsonArray(diag),
+        };
+    }
+
+    private static JsonObject BuildSpecObject(FloorplanSpec spec)
+    {
+        var obj = new JsonObject
+        {
+            ["name"] = spec.Name,
+            ["description"] = spec.Summary,
+            ["document_kind"] = spec.DocumentKind switch
+            {
+                SpecDocumentKind.Interface => "interface",
+                SpecDocumentKind.Tests => "tests",
+                _ => "behavior",
+            },
+            ["permissions"] = BuildPermissionsObject(spec.Permissions),
+            ["limits"] = BuildLimitsObject(spec.Overflow),
+            ["constants"] = BuildConstantsArray(spec.Constants),
+            ["invariants"] = BuildInvariantsArray(spec.Invariants),
+            ["bindings"] = new JsonArray(),
+            ["functions"] = BuildFunctionsArray(spec.Functions),
+            ["state_machines"] = BuildStateMachinesArray(spec.StateMachines),
+            ["sequences"] = BuildSequencesArray(spec.Sequences),
+            ["topology"] = null,
+            ["expect_failure"] = BuildExpectFailureObject(spec.ExpectFailure),
+        };
+
+        return obj;
+    }
+
+    private static JsonObject BuildPermissionsObject(IReadOnlyList<string> permissions)
+    {
+        var caps = new JsonArray();
+        foreach (string cap in permissions)
+        {
+            caps.Add(cap);
+        }
+
+        return new JsonObject
+        {
+            ["mode"] = permissions.Count > 0 ? "only" : "unspecified",
+            ["capabilities"] = caps,
+        };
+    }
+
+    private static JsonObject BuildLimitsObject(OverflowMode overflow)
+    {
+        string overflowName = overflow switch
+        {
+            OverflowMode.Checked => "checked",
+            OverflowMode.BitVec32 => "bv32",
+            OverflowMode.BitVec64 => "bv64",
+            _ => "unbounded",
+        };
+
+        return new JsonObject
+        {
+            ["overflow"] = overflowName,
+            ["directives"] = new JsonObject(),
+        };
+    }
+
+    private static JsonArray BuildConstantsArray(IReadOnlyList<SpecConstant> constants)
+    {
+        var arr = new JsonArray();
+        foreach (SpecConstant c in constants)
+        {
+            arr.Add(new JsonObject
+            {
+                ["name"] = c.Name,
+                ["raw_value"] = c.RawValue,
+                ["line"] = Math.Max(1, c.LineNumber),
+            });
+        }
+
+        return arr;
+    }
+
+    private static JsonArray BuildInvariantsArray(IReadOnlyList<SpecInvariant> invariants)
+    {
+        var arr = new JsonArray();
+        foreach (SpecInvariant inv in invariants)
+        {
+            arr.Add(new JsonObject
+            {
+                ["type_name"] = inv.TypeName,
+                ["expression"] = inv.Expression,
+                ["line"] = Math.Max(1, inv.LineNumber),
+            });
+        }
+
+        return arr;
+    }
+
+    private static JsonArray BuildFunctionsArray(IReadOnlyList<SpecFunction> functions)
+    {
+        var arr = new JsonArray();
+        foreach (SpecFunction fn in functions)
+        {
+            arr.Add(BuildFunctionObject(fn));
+        }
+
+        return arr;
+    }
+
+    private static JsonObject BuildFunctionObject(SpecFunction fn)
+    {
+        var parameters = new JsonArray();
+        foreach (SpecParameter p in fn.Parameters)
+        {
+            parameters.Add(new JsonObject
+            {
+                ["name"] = p.Name,
+                ["type"] = p.TypeName,
+            });
+        }
+
+        var contracts = new JsonArray();
+        foreach (SpecContract c in fn.Contracts)
+        {
+            var contractObj = new JsonObject
+            {
+                ["kind"] = c.Kind switch
+                {
+                    SpecContractKind.Given => "given",
+                    SpecContractKind.WhenThen => "when_returns",
+                    _ => "returns",
+                },
+                ["expression"] = c.Expression,
+                ["line"] = 1,
+            };
+            if (c.Condition is not null)
+            {
+                contractObj["condition"] = c.Condition;
+            }
+
+            contracts.Add(contractObj);
+        }
+
+        return new JsonObject
+        {
+            ["name"] = fn.Name,
+            ["parameters"] = parameters,
+            ["return_type"] = fn.ReturnType,
+            ["line"] = 1,
+            ["contracts"] = contracts,
+            ["examples"] = BuildExamplesObject(fn.Examples),
+            ["cases"] = BuildCasesArray(fn.Cases),
+            ["scenarios"] = BuildScenariosArray(fn.Scenarios),
+            ["fuzz"] = BuildFuzzArray(fn.FuzzProperties),
+            ["simulate"] = new JsonArray(),
+        };
+    }
+
+    private static JsonObject? BuildExamplesObject(SpecExampleTable? examples)
+    {
+        if (examples is null)
+        {
+            return null;
+        }
+
+        var headers = new JsonArray();
+        foreach (string h in examples.Headers)
+        {
+            headers.Add(h);
+        }
+
+        var rows = new JsonArray();
+        foreach (IReadOnlyList<string> row in examples.Rows)
+        {
+            var r = new JsonArray();
+            foreach (string cell in row)
+            {
+                r.Add(cell);
+            }
+
+            rows.Add(r);
+        }
+
+        return new JsonObject
+        {
+            ["headers"] = headers,
+            ["rows"] = rows,
+        };
+    }
+
+    private static JsonArray BuildCasesArray(IReadOnlyList<SpecCaseFixture> cases)
+    {
+        var arr = new JsonArray();
+        foreach (SpecCaseFixture c in cases)
+        {
+            var bindings = new JsonObject();
+            foreach (KeyValuePair<string, string> kv in c.Bindings.OrderBy(static p => p.Key, StringComparer.Ordinal))
+            {
+                bindings[kv.Key] = kv.Value;
+            }
+
+            arr.Add(new JsonObject
+            {
+                ["label"] = c.Label,
+                ["bindings"] = bindings,
+            });
+        }
+
+        return arr;
+    }
+
+    private static JsonArray BuildScenariosArray(IReadOnlyList<SpecScenario> scenarios)
+    {
+        var arr = new JsonArray();
+        foreach (SpecScenario s in scenarios)
+        {
+            var steps = new JsonArray();
+            foreach (SpecScenarioStep step in s.Steps)
+            {
+                steps.Add(new JsonObject
+                {
+                    ["kind"] = step.Kind.ToLowerInvariant(),
+                    ["expression"] = step.Expression,
+                });
+            }
+
+            arr.Add(new JsonObject
+            {
+                ["label"] = s.Label,
+                ["steps"] = steps,
+            });
+        }
+
+        return arr;
+    }
+
+    private static JsonArray BuildFuzzArray(IReadOnlyList<SpecFuzzProperty> fuzzBlocks)
+    {
+        var arr = new JsonArray();
+        foreach (SpecFuzzProperty f in fuzzBlocks)
+        {
+            var gens = new JsonObject();
+            foreach (SpecFuzzGenerator g in f.Generators)
+            {
+                gens[g.Name] = FormattableString.Invariant($"{g.Kind}({g.Min}..={g.Max})");
+            }
+
+            var props = new JsonArray();
+            foreach (string expr in f.Expressions)
+            {
+                props.Add(expr);
+            }
+
+            arr.Add(new JsonObject
+            {
+                ["runs"] = f.Runs,
+                ["generators"] = gens,
+                ["properties"] = props,
+            });
+        }
+
+        return arr;
+    }
+
+    private static JsonArray BuildStateMachinesArray(IReadOnlyList<SpecStateMachine> stateMachines)
+    {
+        var arr = new JsonArray();
+        foreach (SpecStateMachine fsm in stateMachines)
+        {
+            var lines = new List<string> { "stateDiagram-v2" };
+            var referencedStates = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string initial in fsm.InitialStates)
+            {
+                lines.Add($"    [*] --> {initial}");
+                referencedStates.Add(initial);
+            }
+
+            foreach (SpecStateTransition t in fsm.Transitions)
+            {
+                lines.Add(t.Label is null ? $"    {t.From} --> {t.To}" : $"    {t.From} --> {t.To} : {t.Label}");
+                referencedStates.Add(t.From);
+                referencedStates.Add(t.To);
+            }
+
+            foreach (string terminal in fsm.TerminalStates)
+            {
+                lines.Add($"    {terminal} --> [*]");
+                referencedStates.Add(terminal);
+            }
+
+            foreach (string state in fsm.States)
+            {
+                if (!referencedStates.Contains(state))
+                {
+                    lines.Add($"    state {state}");
+                }
+            }
+
+            arr.Add(new JsonObject
+            {
+                ["target_method"] = fsm.TargetMethod,
+                ["terminal_check"] = fsm.TerminalCheckMethod,
+                ["mermaid"] = string.Join("\n", lines),
+            });
+        }
+
+        return arr;
+    }
+
+    private static JsonArray BuildSequencesArray(IReadOnlyList<SpecSequence> sequences)
+    {
+        var arr = new JsonArray();
+        foreach (SpecSequence seq in sequences)
+        {
+            string mermaid = seq.Lines.Count == 0
+                ? "sequenceDiagram"
+                : "sequenceDiagram\n" + string.Join("\n", seq.Lines);
+            arr.Add(new JsonObject
+            {
+                ["label"] = seq.Label,
+                ["mermaid"] = mermaid,
+            });
+        }
+
+        return arr;
+    }
+
+    private static JsonObject? BuildExpectFailureObject(SpecExpectFailure? expectFailure)
+    {
+        if (expectFailure is null)
+        {
+            return null;
+        }
+
+        return new JsonObject
+        {
+            ["stage"] = expectFailure.Stage,
+            ["contains"] = expectFailure.Contains,
+        };
+    }
+}

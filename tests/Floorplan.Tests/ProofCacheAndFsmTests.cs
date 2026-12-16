@@ -109,9 +109,12 @@ public sealed class ProofCacheAndFsmTests
             Assert.Equal(0, await Program.RunAsync(["verify", tempDir, "--json"], firstOut, firstErr));
             using (JsonDocument doc1 = JsonDocument.Parse(firstOut.ToString()))
             {
-                Assert.True(doc1.RootElement.GetProperty("Passed").GetBoolean());
-                Assert.Equal(1, doc1.RootElement.GetProperty("ProofsProved").GetInt32());
-                Assert.Equal(0, doc1.RootElement.GetProperty("ProofsCached").GetInt32());
+                Assert.Equal("verifiedmark-report/0.1", doc1.RootElement.GetProperty("schema_version").GetString());
+                Assert.True(doc1.RootElement.GetProperty("passed").GetBoolean());
+                Assert.Equal("ok", doc1.RootElement.GetProperty("stage").GetString());
+                JsonElement summary1 = doc1.RootElement.GetProperty("summary");
+                Assert.Equal(1, summary1.GetProperty("proofs_proved").GetInt32());
+                Assert.Equal(0, summary1.GetProperty("proofs_cached").GetInt32());
             }
 
             Assert.True(Directory.Exists(Path.Combine(tempDir, ".floorplan-cache")));
@@ -128,7 +131,7 @@ public sealed class ProofCacheAndFsmTests
             Assert.Equal(0, await Program.RunAsync(["verify", tempDir, "--no-cache", "--json"], noCacheOut, noCacheErr));
             using (JsonDocument docNoCache = JsonDocument.Parse(noCacheOut.ToString()))
             {
-                Assert.Equal(0, docNoCache.RootElement.GetProperty("ProofsCached").GetInt32());
+                Assert.Equal(0, docNoCache.RootElement.GetProperty("summary").GetProperty("proofs_cached").GetInt32());
             }
 
             // --cache-dir uses custom directory
@@ -142,7 +145,7 @@ public sealed class ProofCacheAndFsmTests
             Assert.Equal(0, await Program.RunAsync(["verify", tempDir, "--cache-dir", customCacheDir, "--json"], customOut2, customErr2));
             using (JsonDocument docCustom2 = JsonDocument.Parse(customOut2.ToString()))
             {
-                Assert.Equal(1, docCustom2.RootElement.GetProperty("ProofsCached").GetInt32());
+                Assert.Equal(1, docCustom2.RootElement.GetProperty("summary").GetProperty("proofs_cached").GetInt32());
             }
 
             // Missing --cache-dir argument returns usage exit code 2
@@ -397,11 +400,12 @@ public sealed class ProofCacheAndFsmTests
             using var cachedErr = new StringWriter();
             Assert.Equal(0, await Program.RunAsync(["verify", tempDir, "--json"], cachedOut, cachedErr));
             using JsonDocument doc = JsonDocument.Parse(cachedOut.ToString());
-            int proved = doc.RootElement.GetProperty("ProofsProved").GetInt32();
-            int cached = doc.RootElement.GetProperty("ProofsCached").GetInt32();
+            JsonElement summary = doc.RootElement.GetProperty("summary");
+            int proved = summary.GetProperty("proofs_proved").GetInt32();
+            int cached = summary.GetProperty("proofs_cached").GetInt32();
             Assert.True(proved >= 10);
             Assert.Equal(proved, cached);
-            Assert.Equal(2, doc.RootElement.GetProperty("StateMachinesVerified").GetInt32());
+            Assert.Equal(2, summary.GetProperty("state_machines_verified").GetInt32());
         }
         finally
         {

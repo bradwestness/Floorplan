@@ -18,9 +18,20 @@ internal static class ExampleTableRunner
         CSharpCompilation compilation,
         string typeFullName,
         SpecFunction specFunction,
-        IReadOnlyList<SpecConstant>? constants = null)
+        IReadOnlyList<SpecConstant>? constants = null,
+        bool suppressExecution = false)
     {
         if (specFunction.Examples is null || specFunction.Examples.Rows.Count == 0)
+        {
+            return [];
+        }
+
+        if (!specFunction.Examples.Headers.Any(static h => string.Equals(h, "returns", StringComparison.OrdinalIgnoreCase)))
+        {
+            return ["Example table is missing required 'returns' column."];
+        }
+
+        if (suppressExecution)
         {
             return [];
         }

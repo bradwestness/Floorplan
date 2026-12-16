@@ -67,7 +67,8 @@ Run the CLI directly from source:
 ```bash
 dotnet run --project src/Floorplan.Tool -- --help
 dotnet run --project src/Floorplan.Tool -- init /path/to/repo --sample
-dotnet run --project src/Floorplan.Tool -- verify /path/to/repo
+dotnet run --project src/Floorplan.Tool -- verify /path/to/repo --json
+dotnet run --project src/Floorplan.Tool -- mcp
 dotnet run --project src/Floorplan.Tool -- guide
 ```
 

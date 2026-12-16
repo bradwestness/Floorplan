@@ -23,8 +23,17 @@ internal static class SpecCoreVerifier
         ref int proved,
         ref int cached,
         ref int exampleRows,
-        ref int stateMachinesVerified)
+        ref int stateMachinesVerified,
+        IReadOnlySet<string>? functionFilter = null,
+        HashSet<string>? matchedFunctions = null,
+        bool skipExamplesAndFsm = false,
+        bool suppressInProcessExecution = false)
     {
+        if (functionFilter is { Count: > 0 } && !spec.Functions.Any(f => functionFilter.Contains(f.Name)))
+        {
+            return;
+        }
+
         Dictionary<string, ContractExpr>? constants = InvariantContractHelper.TryParseConstants(specFileName, spec, issues);
         if (constants is null)
         {
@@ -41,6 +50,12 @@ internal static class SpecCoreVerifier
 
         foreach (SpecFunction fn in spec.Functions)
         {
+            if (functionFilter is { Count: > 0 } && !functionFilter.Contains(fn.Name))
+            {
+                continue;
+            }
+
+            matchedFunctions?.Add(fn.Name);
             MethodDeclarationSyntax? methodSyntax = core.Syntax.Members
                 .OfType<MethodDeclarationSyntax>()
                 .FirstOrDefault(m => string.Equals(m.Identifier.Text, fn.Name, StringComparison.Ordinal));
@@ -70,10 +85,13 @@ internal static class SpecCoreVerifier
                 constants,
                 invariants);
 
-            RunExamplesAndFuzz(compilation, specFileName, spec, core, fn, issues, ref exampleRows);
+            if (!skipExamplesAndFsm)
+            {
+                RunExamplesAndFuzz(compilation, specFileName, spec, core, fn, issues, ref exampleRows, suppressInProcessExecution);
+            }
         }
 
-        if (spec.StateMachines.Count > 0)
+        if (!skipExamplesAndFsm && spec.StateMachines.Count > 0)
         {
             stateMachinesVerified += VerifyStateMachinesPerDiagram(
                 compilation,
@@ -95,20 +113,21 @@ internal static class SpecCoreVerifier
         CoreBinding core,
         SpecFunction fn,
         List<VerifyIssue> issues,
-        ref int exampleRows)
+        ref int exampleRows,
+        bool suppressInProcessExecution)
     {
         string typeFullName = core.Type.ToDisplayString();
 
         if (fn.Examples is not null && fn.Examples.Rows.Count > 0)
         {
             exampleRows += fn.Examples.Rows.Count;
-            foreach (string failure in ExampleTableRunner.RunExamples(compilation, typeFullName, fn, spec.Constants))
+            foreach (string failure in ExampleTableRunner.RunExamples(compilation, typeFullName, fn, spec.Constants, suppressInProcessExecution))
             {
                 issues.Add(new VerifyIssue("examples", specFileName, fn.Name, failure));
             }
         }
 
-        if (fn.FuzzProperties.Count > 0)
+        if (!suppressInProcessExecution && fn.FuzzProperties.Count > 0)
         {
             foreach (string failure in FuzzRunner.RunFuzzProperties(compilation, typeFullName, fn, spec.Constants))
             {

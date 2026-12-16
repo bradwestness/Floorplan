@@ -98,13 +98,16 @@ public sealed class VerificationTests
 
         Assert.Equal(0, toolExit);
         Assert.Empty(toolErr.ToString());
-        Assert.Contains("PASS  Verified 1 spec(s):", toolOut.ToString(), StringComparison.Ordinal);
+        Assert.Contains("PASS  Verified 2 spec(s):", toolOut.ToString(), StringComparison.Ordinal);
 
-        // Also verify JSON output mode
+        // Also verify canonical verifiedmark-report/0.1 JSON output mode
         using var jsonOut = new StringWriter();
         using var jsonErr = new StringWriter();
         Assert.Equal(0, await Program.RunAsync(["verify", floorplanSrc, "--json"], jsonOut, jsonErr));
-        Assert.Contains("\"Passed\": true", jsonOut.ToString(), StringComparison.Ordinal);
+        Assert.Contains("\"schema_version\": \"verifiedmark-report/0.1\"", jsonOut.ToString(), StringComparison.Ordinal);
+        Assert.Contains("\"profile\": \"verifiedmark-dotnet/0.1\"", jsonOut.ToString(), StringComparison.Ordinal);
+        Assert.Contains("\"passed\": true", jsonOut.ToString(), StringComparison.Ordinal);
+        Assert.Contains("\"stage\": \"ok\"", jsonOut.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
