@@ -11,6 +11,7 @@
 
     <Authors>Brad Westness</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://floorplan.westness.cc</PackageProjectUrl>
     <RepositoryType>git</RepositoryType>
     <RepositoryUrl>https://github.com/bradwestness/Floorplan</RepositoryUrl>
     <IncludeSymbols>true</IncludeSymbols>

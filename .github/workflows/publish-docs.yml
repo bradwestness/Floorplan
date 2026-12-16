@@ -1,0 +1,68 @@
+name: Publish Site & API Docs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'site/**'
+      - 'assets/**'
+      - '.github/workflows/publish-docs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+          cache: true
+          cache-dependency-path: Directory.Packages.props
+
+      - name: Install Ferrous.Tool
+        run: dotnet tool install --global Ferrous.Tool --version 3.4.0
+
+      - name: Assemble Site & Generate API Docs
+        run: |
+          mkdir -p ./site-dist/assets
+          cp -r ./site/* ./site-dist/
+          if [ -d ./assets ]; then
+            cp -r ./assets/* ./site-dist/assets/
+          fi
+          echo "floorplan.westness.cc" > ./site-dist/CNAME
+          dotnet fe doc ./src --output ./site-dist/api --title "Floorplan API Reference" --logo ./assets/icon.png
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ./site-dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

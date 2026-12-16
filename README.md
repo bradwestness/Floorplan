@@ -1,6 +1,14 @@
-[![Floorplan Logo](https://raw.githubusercontent.com/bradwestness/Floorplan/main/assets/icon.png)](https://github.com/bradwestness/Floorplan)
+[![Floorplan Logo](https://raw.githubusercontent.com/bradwestness/Floorplan/main/assets/icon.png)](https://floorplan.westness.cc/)
 
 # Floorplan
+
+[![CI](https://github.com/bradwestness/Floorplan/actions/workflows/ci.yml/badge.svg)](https://github.com/bradwestness/Floorplan/actions/workflows/ci.yml)
+[![Website & API Docs](https://github.com/bradwestness/Floorplan/actions/workflows/publish-docs.yml/badge.svg)](https://floorplan.westness.cc/)
+[![NuGet](https://img.shields.io/nuget/v/Floorplan.svg)](https://www.nuget.org/packages/Floorplan/)
+[![.NET 10 / 11](https://img.shields.io/badge/.NET-10.0%20%7C%2011.0-512BD4)](https://dotnet.microsoft.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/bradwestness/Floorplan/blob/main/LICENSE)
+
+[Website](https://floorplan.westness.cc) · [API Docs](https://floorplan.westness.cc/api/) · [Wiki](https://github.com/bradwestness/Floorplan/wiki) · [Roadmap](https://github.com/bradwestness/Floorplan/blob/main/ROADMAP.md) · [Changelog](https://github.com/bradwestness/Floorplan/blob/main/CHANGELOG.md)
 
 **Floorplan** (`dotnet fp`) brings an agent-first, Executable Markdown (`*.cs.md`) specification and formal verification workflow to everyday **.NET / C#** applications.
 

@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark light" />
+  <title>Floorplan — Spec-Driven Formal Verification for .NET</title>
+  <meta name="description" content="Agent-first Executable Markdown (*.cs.md) specifications, Roslyn 3-tier boundary analyzers, and Z3 formal verification for everyday .NET &amp; C# apps." />
+  <meta name="author" content="Brad Westness" />
+  <link rel="canonical" href="https://floorplan.westness.cc/" />
+  <meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Floorplan" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:title" content="Floorplan — Spec-Driven Formal Verification for .NET" />
+  <meta property="og:description" content="Review the floorplan, not the wiring. Executable Markdown (*.cs.md) specs, Roslyn boundary confinement, and Z3 formal proofs for C# on .NET 10 &amp; .NET 11." />
+  <meta property="og:url" content="https://floorplan.westness.cc/" />
+  <meta property="og:image" content="https://floorplan.westness.cc/og-image.png" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Floorplan — Agent-first Executable Markdown (*.cs.md) specs, Roslyn boundary analyzers, and Z3 formal verification for .NET." />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Floorplan — Spec-Driven Formal Verification for .NET" />
+  <meta name="twitter:description" content="Review the floorplan, not the wiring. Executable Markdown (*.cs.md) specs, Roslyn boundary confinement, and Z3 formal proofs for C# on .NET 10 &amp; .NET 11." />
+  <meta name="twitter:image" content="https://floorplan.westness.cc/og-image.png" />
+  <meta name="twitter:image:alt" content="Floorplan — Agent-first Executable Markdown (*.cs.md) specs, Roslyn boundary analyzers, and Z3 formal verification for .NET." />
+
+  <link rel="icon" href="assets/icon.png" type="image/png" />
+  <link rel="apple-touch-icon" href="assets/logo.png" />
+  <link rel="stylesheet" href="styles.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareSourceCode",
+    "name": "Floorplan",
+    "url": "https://floorplan.westness.cc/",
+    "image": "https://floorplan.westness.cc/og-image.png",
+    "codeRepository": "https://github.com/bradwestness/Floorplan",
+    "programmingLanguage": "C#",
+    "runtimePlatform": ".NET 10, .NET 11",
+    "license": "https://opensource.org/licenses/MIT",
+    "description": "Agent-first Executable Markdown (*.cs.md) specifications, Roslyn 3-tier boundary analyzers, and Z3 formal verification for .NET.",
+    "author": {
+      "@type": "Person",
+      "name": "Brad Westness",
+      "url": "https://brad.westness.cc/about/"
+    }
+  }
+  </script>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("theme");
+        if (saved === "light" || saved === "dark") {
+          document.documentElement.setAttribute("data-theme", saved);
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="./">
+        <img src="assets/icon.png" alt="Floorplan" width="28" height="28" />
+        <span>Floorplan</span>
+      </a>
+      <nav class="nav">
+        <a href="api/">API Docs</a>
+        <a href="https://github.com/bradwestness/Floorplan/wiki">Wiki</a>
+        <a href="https://github.com/bradwestness/Floorplan/blob/main/ROADMAP.md">Roadmap</a>
+        <a href="https://www.nuget.org/packages/Floorplan/">NuGet</a>
+        <a href="https://github.com/bradwestness/Floorplan">GitHub</a>
+        <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+          <svg class="icon-sun" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+          <svg class="icon-moon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-inner">
+        <img class="hero-logo" src="assets/logo.png" alt="Floorplan Logo" width="112" height="112" />
+        <h1>Spec-driven formal verification for .NET</h1>
+        <p class="epigraph">&ldquo;Review the floorplan, not the wiring.&rdquo;</p>
+        <p class="subtitle">
+          Humans author concise Executable Markdown (<code>*.cs.md</code>) specs declaring capabilities,
+          contracts, and examples. AI coding agents implement <code>*.g.cs</code> cores&mdash;and
+          <strong>Roslyn + Z3</strong> verify every rule mechanically without leaving the .NET ecosystem.
+        </p>
+
+        <div class="install-box">
+          <code>dotnet tool install -g Floorplan.Tool</code>
+        </div>
+
+        <div class="cta-row">
+          <a class="btn btn-primary" href="api/">
+            <span>Browse API Reference</span>
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </a>
+          <a class="btn btn-secondary" href="https://github.com/bradwestness/Floorplan/wiki/Spec-Format">Spec Format</a>
+          <a class="btn btn-secondary" href="https://github.com/bradwestness/Floorplan">View on GitHub</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <h2>Three-Tier Verification Architecture</h2>
+        <p class="section-lead">
+          Keep everyday NuGet SDKs (EF Core, Stripe, Azure, ASP.NET Core) in tiny human-reviewed adapters while
+          agents safely build business logic inside mechanically verified <code>*.g.cs</code> boundaries.
+        </p>
+
+        <div class="grid">
+          <article class="card">
+            <div class="card-head">
+              <svg class="card-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+              <h3>Z3-Proved <code>[FloorplanCore]</code></h3>
+            </div>
+            <p>
+              Lowers pure C# methods via Roslyn <code>IOperation</code> to SMT-LIB2 and proves contracts in
+              <strong>Z3</strong>&mdash;covering <code>int</code>, <code>long</code>, exact <code>decimal</code>
+              (<code>Real</code> theory), <code>string</code>, <code>enum</code>, <code>readonly record struct</code>,
+              <code>switch</code> expressions, and cross-core helper calls.
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <svg class="card-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
+              <h3>Roslyn Boundary Analyzers</h3>
+            </div>
+            <p>
+              <code>FP0001</code>&ndash;<code>FP0004</code> run on both hand-authored and <code>*.g.cs</code> files:
+              forbidding ambient clock/IO escapes (<code>DateTime.UtcNow</code>, <code>File</code>, <code>HttpClient</code>),
+              non-provable datatypes in cores, and raw SDK injection into <code>[FloorplanShell]</code>.
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <svg class="card-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+              <h3>Path-Sensitive Checked Overflow</h3>
+            </div>
+            <p>
+              Add <code>- Overflow: checked</code> (or pass <code>--overflow</code>) to prove signed
+              <code>int</code>/<code>long</code> arithmetic never overflows, divisors are never zero, and
+              <code>MinValue / -1</code> is impossible&mdash;tracking <code>if</code>, short-circuit <code>&amp;&amp;</code>/<code>||</code>, and <code>switch</code> guards.
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <svg class="card-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg>
+              <h3>Clean PR Diffs (<code>*.g.cs</code>)</h3>
+            </div>
+            <p>
+              <code>dotnet fp init</code> configures <code>*.g.cs linguist-generated=true</code>, installs a
+              version-locked <code>.agents/skills/floorplan/SKILL.md</code>, and adds a compact <code>AGENTS.md</code>
+              block so coding agents onboard automatically.
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <svg class="card-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h18v18H3z"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/></svg>
+              <h3>Executable Markdown Tables</h3>
+            </div>
+            <p>
+              Inline Markdown tables execute directly inside a collectible in-memory <code>AssemblyLoadContext</code>
+              during <code>dotnet fp verify</code>&mdash;supporting primitives, <code>decimal</code>, <code>enum</code>,
+              and positional/named <code>readonly record struct</code> literals.
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <svg class="card-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              <h3>Self-Verified on .NET 10 &amp; 11</h3>
+            </div>
+            <p>
+              Floorplan dogfoods its own analyzers and Z3 verifier across <code>src/Floorplan</code> and
+              <code>src/Floorplan.Tool</code> on every CI run (<strong>65 Z3 proofs, 84 example rows</strong>)
+              with zero runtime NuGet dependencies in <code>Floorplan</code>.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt">
+      <div class="container">
+        <h2>Human Spec &rarr; Verified C# Core</h2>
+        <p class="section-lead">
+          Humans review the <code>*.cs.md</code> spec; agents maintain the collapsed <code>*.g.cs</code> implementation.
+          <code>dotnet fp verify</code> proves every contract in Z3 and executes every table row.
+        </p>
+
+        <div class="split-grid">
+          <div class="code-panel">
+            <div class="code-label">
+              <span>CheckoutRules.cs.md</span>
+              <span class="badge-pill">Human Reviewed</span>
+            </div>
+            <pre class="code-block"><code><span class="tok-kw"># Commerce/CheckoutRules</span>
+
+<span class="tok-ty">## Permissions</span>
+- Only: <span class="tok-str">`pure`</span>
+
+<span class="tok-ty">## Behavior</span>
+
+<span class="tok-fn">### `CanRefund(actor: Actor, order: OrderSnapshot, amount: decimal) -&gt; bool`</span>
+
+- Given <span class="tok-str">`order.Subtotal &gt;= order.Refunded`</span>
+- When <span class="tok-str">`actor.TenantId != order.TenantId`</span>, returns <span class="tok-str">`result == false`</span>
+- When <span class="tok-str">`amount &lt;= 0.0`</span>, returns <span class="tok-str">`result == false`</span>
+- When <span class="tok-str">`amount &gt; 500.00 and not actor.IsAdmin`</span>, returns <span class="tok-str">`result == false`</span>
+- When <span class="tok-str">`amount &gt; order.Subtotal - order.Refunded`</span>, returns <span class="tok-str">`result == false`</span>
+
+| actor | order | amount | returns |
+| --- | --- | --- | --- |
+| Actor(1, false) | OrderSnapshot(1, 200.00, 50.00) | 100.00 | true |
+| Actor(2, true)  | OrderSnapshot(1, 200.00, 50.00) | 100.00 | false |</code></pre>
+          </div>
+
+          <div class="code-panel">
+            <div class="code-label">
+              <span>CheckoutRules.g.cs</span>
+              <span class="badge-pill">Z3 Proved &middot; linguist-generated</span>
+            </div>
+            <pre class="code-block"><code><span class="tok-cm">// &lt;auto-generated/&gt;</span>
+<span class="tok-kw">using</span> Floorplan;
+
+<span class="tok-kw">namespace</span> Commerce;
+
+[<span class="tok-ty">FloorplanCore</span>(<span class="tok-str">"CheckoutRules.cs.md"</span>)]
+<span class="tok-kw">public static class</span> <span class="tok-ty">CheckoutRules</span>
+{
+    <span class="tok-kw">public static bool</span> <span class="tok-fn">CanRefund</span>(
+        <span class="tok-ty">Actor</span> actor, <span class="tok-ty">OrderSnapshot</span> order, <span class="tok-kw">decimal</span> amount)
+    {
+        <span class="tok-kw">if</span> (actor.TenantId != order.TenantId) <span class="tok-kw">return false</span>;
+        <span class="tok-kw">if</span> (amount &lt;= <span class="tok-num">0m</span>) <span class="tok-kw">return false</span>;
+        <span class="tok-kw">if</span> (amount &gt; <span class="tok-num">500m</span> &amp;&amp; !actor.IsAdmin) <span class="tok-kw">return false</span>;
+        <span class="tok-kw">return</span> amount &lt;= order.Subtotal - order.Refunded;
+    }
+}</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <h2>Get Started with <code>dotnet fp</code> in 10 Seconds</h2>
+        <p class="section-lead">
+          Bootstrap any greenfield or existing .NET repo with <code>dotnet fp init</code>, then verify specs with
+          Roslyn + Z3 locally or in CI.
+        </p>
+        <pre class="code-block"><code><span class="tok-cm"># Install the Floorplan CLI tool (requires z3 on PATH for formal proofs)</span>
+dotnet tool install -g Floorplan.Tool
+
+<span class="tok-cm"># Bootstrap .gitattributes, AGENTS.md pointer, Floorplan agent skill, and a starter slice</span>
+dotnet fp init --sample
+
+<span class="tok-cm"># Run Roslyn boundary analyzers (FP0002–FP0004), Z3 formal proofs, and Markdown examples</span>
+dotnet fp verify ./src --overflow
+
+<span class="tok-cm"># Emit structured JSON diagnostics &amp; Z3 counterexamples for AI coding agents</span>
+dotnet fp verify ./src --json
+
+<span class="tok-cm"># Print the version-locked spec &amp; workflow reference directly from the CLI</span>
+dotnet fp guide</code></pre>
+
+        <aside class="callout-note">
+          <p>
+            <strong>Part of the .NET formal &amp; reliability suite:</strong> Floorplan pairs naturally with
+            <a href="https://ferrous.westness.cc/"><strong>Ferrous</strong></a> (<code>dotnet fe</code>, Rust-inspired
+            safety analyzers &amp; unions) and <a href="https://faultline.westness.cc/"><strong>Faultline</strong></a>
+            (<code>dotnet fl</code>, deterministic simulation testing), inspired by
+            <a href="https://terrane.westness.cc/"><strong>Terrane</strong></a>.
+          </p>
+          <p class="callout-links">
+            <a class="inline-link" href="https://github.com/bradwestness/Floorplan/blob/main/ROADMAP.md">
+              <span>View Roadmap</span>
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </a>
+          </p>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>MIT Licensed &middot; Built for .NET 10 &amp; .NET 11 &middot; by <a href="https://brad.westness.cc">Brad Westness</a></span>
+      <span>
+        <a href="api/">API Docs</a> &middot;
+        <a href="https://github.com/bradwestness/Floorplan/wiki">Wiki</a> &middot;
+        <a href="https://github.com/bradwestness/Floorplan/blob/main/CHANGELOG.md">Changelog</a> &middot;
+        <a href="https://github.com/bradwestness/Floorplan">GitHub</a>
+      </span>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var THEME_KEY = "theme";
+      var root = document.documentElement;
+      var btn = document.getElementById("theme-toggle");
+      var mq = window.matchMedia("(prefers-color-scheme: light)");
+      var getSystem = function () { return mq.matches ? "light" : "dark"; };
+      var getEffective = function () { return root.getAttribute("data-theme") || getSystem(); };
+      var save = function (v) {
+        try {
+          if (v) localStorage.setItem(THEME_KEY, v);
+          else localStorage.removeItem(THEME_KEY);
+        } catch (e) {}
+      };
+      if (btn) {
+        btn.addEventListener("click", function () {
+          var target = getEffective() === "dark" ? "light" : "dark";
+          if (target === getSystem()) {
+            root.removeAttribute("data-theme");
+            save(null);
+          } else {
+            root.setAttribute("data-theme", target);
+            save(target);
+          }
+        });
+      }
+      if (mq.addEventListener) {
+        mq.addEventListener("change", function () {
+          if (!root.getAttribute("data-theme")) return;
+          if (root.getAttribute("data-theme") === getSystem()) {
+            root.removeAttribute("data-theme");
+            save(null);
+          }
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
