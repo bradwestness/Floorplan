@@ -32,8 +32,6 @@ jobs:
         with:
           dotnet-version: |
             10.0.x
-          cache: true
-          cache-dependency-path: Directory.Packages.props
 
       - name: Install Ferrous.Tool
         run: dotnet tool install --global Ferrous.Tool --version 3.4.0
