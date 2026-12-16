@@ -12,9 +12,9 @@ Guidance for AI agents and contributors working in this repository.
 
 ## Repository Layout
 
-- `src/Floorplan/` — Core library (`Floorplan` NuGet package, `net10.0;net11.0`). Zero third-party runtime dependencies (BCL only). Contains `*.cs.md` parser (`Spec/`), AST models, and `[FloorplanCore]` / `[FloorplanShell]` attributes.
-- `src/Floorplan.Analyzers/` — `netstandard2.0` Roslyn analyzers (`FP0001`–`FP0002`) and incremental source generator (`FloorplanSpecGenerator`) packaged as a `DevelopmentDependency` (`Floorplan.Analyzers` NuGet package). Includes `buildTransitive/Floorplan.Analyzers.props` to auto-register `**/*.cs.md` as `AdditionalFiles`.
-- `src/Floorplan.Tool/` — Global/local .NET CLI tool (`Floorplan.Tool`, command `dotnet-fp` / `dotnet fp`) providing `parse`, `check`, and upcoming Z3/MCP verification commands.
+- `src/Floorplan/` — Core library (`Floorplan` NuGet package, `net10.0;net11.0`). Zero third-party runtime dependencies (BCL only). Contains `*.cs.md` parser (`Spec/`), contract AST / SMT-LIB2 encoder / Z3 solver (`Verification/`), `[FloorplanCore]` / `[FloorplanCapability]` / `[FloorplanShell]` attributes, and self-verified modules (`Verification/BudgetRules.cs.md` → `BudgetRules.g.cs`). Self-hosts `Floorplan.Analyzers` at compile time.
+- `src/Floorplan.Analyzers/` — `netstandard2.0` Roslyn analyzers (`FP0001`–`FP0004`) and incremental source generator (`FloorplanSpecGenerator`) packaged as a `DevelopmentDependency` (`Floorplan.Analyzers` NuGet package). Includes `buildTransitive/Floorplan.Analyzers.props` to auto-register `**/*.cs.md` as `AdditionalFiles`.
+- `src/Floorplan.Tool/` — Global/local .NET CLI tool (`Floorplan.Tool`, command `dotnet-fp` / `dotnet fp`) providing `init`, `guide`, `verify` (Roslyn boundary checks + Z3 proofs + Markdown example execution), `parse`, and `check`.
 - `src/Directory.Build.props` — Enables `GenerateDocumentationFile=true`, `Ferrous.Analyzers`, `Faultline.Analyzers`, and `src/CodeMetricsConfig.txt` across all production packages in `src/`.
 - `tests/Floorplan.Tests/` — xUnit test suite (`net10.0;net11.0`) covering `SpecParser`, Roslyn analyzers/generators, and `dotnet fp` CLI behavior.
 - `docs/` — **User-facing documentation** synced to the GitHub Wiki via `.github/workflows/publish-wiki.yml`.

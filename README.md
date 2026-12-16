@@ -32,19 +32,20 @@ Determines whether an order refund is permitted.
 
 | Package | Role |
 | :--- | :--- |
-| **`Floorplan`** | Core `*.cs.md` parser, AST models, and `[FloorplanCore]` / `[FloorplanShell]` attributes (`net10.0;net11.0`, zero runtime NuGet dependencies) |
-| **`Floorplan.Analyzers`** | Roslyn capability-confinement analyzers (`FP0001`/`FP0002`, active on `*.g.cs`) and `*.cs.md` → `*.g.cs` incremental source generator (`netstandard2.0`) |
-| **`Floorplan.Tool`** | `dotnet fp` local/global CLI tool for parsing, validating, and verifying `*.cs.md` specifications (`net10.0`) |
+| **`Floorplan`** | Core `*.cs.md` parser, contract AST + SMT-LIB2 encoder, Z3 subprocess solver + proof cache, `[FloorplanCore]` / `[FloorplanCapability]` / `[FloorplanShell]` attributes, and self-verified `BudgetRules.g.cs` (`net10.0;net11.0`, zero runtime NuGet dependencies) |
+| **`Floorplan.Analyzers`** | Roslyn 3-tier boundary & capability analyzers (`FP0001`–`FP0004`, active on `*.g.cs`) and `*.cs.md` → `*.g.cs` incremental source generator (`netstandard2.0`) |
+| **`Floorplan.Tool`** | `dotnet fp` CLI tool (`init`, `guide`, `verify`, `parse`, `check`) running Roslyn boundary checks, Z3 formal proofs, and Markdown example tables (`net10.0`) |
 
 ## Quick Start
 
-Requires the **.NET 10+ SDK** (and `z3` on `PATH` for upcoming SMT proof gates).
+Requires the **.NET 10+ SDK** and [`z3`](https://github.com/Z3Prover/z3) on `PATH`.
 
 ```bash
 ./scripts/check-file-sizes.sh
 dotnet restore
 dotnet format --verify-no-changes --no-restore
 dotnet build --configuration Release --no-restore
+dotnet run --project src/Floorplan.Tool --configuration Release --no-build -- verify src/Floorplan
 dotnet test --configuration Release --no-build
 ```
 
@@ -53,8 +54,8 @@ Run the CLI directly from source:
 ```bash
 dotnet run --project src/Floorplan.Tool -- --help
 dotnet run --project src/Floorplan.Tool -- init /path/to/repo --sample
+dotnet run --project src/Floorplan.Tool -- verify /path/to/repo
 dotnet run --project src/Floorplan.Tool -- guide
-dotnet run --project src/Floorplan.Tool -- check .
 ```
 
 ## Documentation

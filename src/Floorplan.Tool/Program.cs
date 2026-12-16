@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Floorplan.Spec;
+using Floorplan.Tool.Verification;
 
 namespace Floorplan.Tool;
 
@@ -18,29 +19,30 @@ public static class Program
     /// </summary>
     /// <param name="args">Command-line arguments.</param>
     /// <returns>Zero on success; non-zero on usage or verification errors.</returns>
-    public static int Main(string[] args) => Run(args, Console.Out, Console.Error);
+    public static Task<int> Main(string[] args) => RunAsync(args, Console.Out, Console.Error);
 
-    internal static int Run(string[] args, TextWriter stdout, TextWriter stderr)
+    internal static Task<int> RunAsync(string[] args, TextWriter stdout, TextWriter stderr)
     {
         if (args.Length == 0 || args[0] is "-h" or "--help" or "help")
         {
             PrintUsage(stdout);
-            return 0;
+            return Task.FromResult(0);
         }
 
         if (args[0] is "-v" or "--version" or "version")
         {
             stdout.WriteLine("floorplan 0.1.0");
-            return 0;
+            return Task.FromResult(0);
         }
 
         return args[0] switch
         {
-            "init" => InitCommand.Run(args[1..], stdout, stderr),
-            "guide" => RunGuide(args[1..], stdout, stderr),
-            "parse" => RunParse(args[1..], stdout, stderr),
-            "check" => RunCheck(args[1..], stdout, stderr),
-            _ => PrintUnknownCommand(args[0], stderr),
+            "init" => Task.FromResult(InitCommand.Run(args[1..], stdout, stderr)),
+            "guide" => Task.FromResult(RunGuide(args[1..], stdout, stderr)),
+            "verify" => VerifyCommand.RunAsync(args[1..], stdout, stderr),
+            "parse" => Task.FromResult(RunParse(args[1..], stdout, stderr)),
+            "check" => Task.FromResult(RunCheck(args[1..], stdout, stderr)),
+            _ => Task.FromResult(PrintUnknownCommand(args[0], stderr)),
         };
     }
 
@@ -144,6 +146,7 @@ public static class Program
         stdout.WriteLine("Usage:");
         stdout.WriteLine("  dotnet fp init [dir] [--sync] [--sample]   Bootstrap .gitattributes, AGENTS.md, and Floorplan agent skill");
         stdout.WriteLine("  dotnet fp guide [all|spec|core|workflow]   Print version-locked spec format & agent workflow guide");
+        stdout.WriteLine("  dotnet fp verify [dir] [--json]            Run Roslyn boundary checks, Z3 proofs, and spec examples");
         stdout.WriteLine("  dotnet fp parse <spec.cs.md>               Parse a spec and print its JSON AST");
         stdout.WriteLine("  dotnet fp check [path]                     Validate all *.cs.md specs under a file or directory");
         stdout.WriteLine("  dotnet fp --version                        Print CLI version");

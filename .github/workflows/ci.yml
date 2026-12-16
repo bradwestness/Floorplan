@@ -29,6 +29,9 @@ jobs:
           cache: true
           cache-dependency-path: Directory.Packages.props
 
+      - name: Install Z3
+        run: sudo apt-get update && sudo apt-get install -y z3
+
       - name: Check Source File Sizes
         run: ./scripts/check-file-sizes.sh
 
@@ -40,6 +43,9 @@ jobs:
 
       - name: Build
         run: dotnet build --configuration Release --no-restore
+
+      - name: Self-Verify Floorplan Specs (Roslyn + Z3 + Examples)
+        run: dotnet run --project src/Floorplan.Tool/Floorplan.Tool.csproj --configuration Release --no-build -- verify src/Floorplan
 
       - name: Test (net10.0 & net11.0) & Enforce Coverage Floor
         shell: bash

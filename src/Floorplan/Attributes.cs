@@ -23,6 +23,28 @@ public sealed class FloorplanCoreAttribute : Attribute
 }
 
 /// <summary>
+/// Marks a capability interface governed by a <c>*.cs.md</c> contract that bridges
+/// Floorplan shells to external .NET SDKs (such as EF Core, HTTP APIs, or storage).
+/// </summary>
+[AttributeUsage(AttributeTargets.Interface, Inherited = false)]
+public sealed class FloorplanCapabilityAttribute : Attribute
+{
+    /// <summary>
+    /// Initializes a new instance of the <see cref="FloorplanCapabilityAttribute"/> class.
+    /// </summary>
+    /// <param name="specPath">Optional relative path to the governing <c>*.cs.md</c> specification.</param>
+    public FloorplanCapabilityAttribute(string? specPath = null)
+    {
+        SpecPath = specPath;
+    }
+
+    /// <summary>
+    /// Gets the optional relative path to the governing <c>*.cs.md</c> specification.
+    /// </summary>
+    public string? SpecPath { get; }
+}
+
+/// <summary>
 /// Marks a capability-confined orchestration shell whose injected dependencies and side effects
 /// are governed by a <c>*.cs.md</c> Floorplan specification.
 /// </summary>

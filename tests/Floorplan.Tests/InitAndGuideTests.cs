@@ -6,7 +6,7 @@ namespace Floorplan.Tests;
 public sealed class InitAndGuideTests
 {
     [Fact]
-    public void Init_FreshDirectoryWithSample_CreatesExpectedFilesAndValidSampleSpec()
+    public async Task Init_FreshDirectoryWithSample_CreatesExpectedFilesAndValidSampleSpec()
     {
         string tempDir = CreateTempDir();
         try
@@ -14,7 +14,7 @@ public sealed class InitAndGuideTests
             using var stdout = new StringWriter();
             using var stderr = new StringWriter();
 
-            int exitCode = Program.Run(["init", tempDir, "--sample"], stdout, stderr);
+            int exitCode = await Program.RunAsync(["init", tempDir, "--sample"], stdout, stderr);
 
             Assert.Equal(0, exitCode);
             Assert.Empty(stderr.ToString());
@@ -45,7 +45,7 @@ public sealed class InitAndGuideTests
             // Second run without edits is completely idempotent
             using var secondOut = new StringWriter();
             using var secondErr = new StringWriter();
-            Assert.Equal(0, Program.Run(["init", tempDir, "--sample"], secondOut, secondErr));
+            Assert.Equal(0, await Program.RunAsync(["init", tempDir, "--sample"], secondOut, secondErr));
             Assert.Contains("UNCHANGED", secondOut.ToString(), StringComparison.Ordinal);
             Assert.DoesNotContain("CREATED", secondOut.ToString(), StringComparison.Ordinal);
         }
@@ -56,7 +56,7 @@ public sealed class InitAndGuideTests
     }
 
     [Fact]
-    public void Init_ExistingRepo_PreservesUserContentAndSupportsSyncRefresh()
+    public async Task Init_ExistingRepo_PreservesUserContentAndSupportsSyncRefresh()
     {
         string tempDir = CreateTempDir();
         try
@@ -68,7 +68,7 @@ public sealed class InitAndGuideTests
 
             using var firstOut = new StringWriter();
             using var firstErr = new StringWriter();
-            Assert.Equal(0, Program.Run(["init", tempDir], firstOut, firstErr));
+            Assert.Equal(0, await Program.RunAsync(["init", tempDir], firstOut, firstErr));
 
             string updatedGitAttributes = File.ReadAllText(gitAttributesPath);
             Assert.Contains("*.sh text eol=lf", updatedGitAttributes, StringComparison.Ordinal);
@@ -88,14 +88,14 @@ public sealed class InitAndGuideTests
             // Without --sync, reports EXISTS without overwriting
             using var dryOut = new StringWriter();
             using var dryErr = new StringWriter();
-            Assert.Equal(0, Program.Run(["init", tempDir], dryOut, dryErr));
+            Assert.Equal(0, await Program.RunAsync(["init", tempDir], dryOut, dryErr));
             Assert.Contains("EXISTS", dryOut.ToString(), StringComparison.Ordinal);
             Assert.Equal("stale skill", File.ReadAllText(skillPath));
 
             // With --sync, refreshes skill & fenced block while preserving header/footer
             using var syncOut = new StringWriter();
             using var syncErr = new StringWriter();
-            Assert.Equal(0, Program.Run(["init", tempDir, "--sync"], syncOut, syncErr));
+            Assert.Equal(0, await Program.RunAsync(["init", tempDir, "--sync"], syncOut, syncErr));
             Assert.Contains("UPDATED", syncOut.ToString(), StringComparison.Ordinal);
             Assert.Contains("name: floorplan", File.ReadAllText(skillPath), StringComparison.Ordinal);
 
@@ -111,13 +111,13 @@ public sealed class InitAndGuideTests
     }
 
     [Fact]
-    public void Init_InvalidArguments_ReturnsUsageExitCode()
+    public async Task Init_InvalidArguments_ReturnsUsageExitCode()
     {
         using var stdout = new StringWriter();
         using var stderr = new StringWriter();
 
-        Assert.Equal(2, Program.Run(["init", "--bogus"], stdout, stderr));
-        Assert.Equal(2, Program.Run(["init", "dir1", "dir2"], stdout, stderr));
+        Assert.Equal(2, await Program.RunAsync(["init", "--bogus"], stdout, stderr));
+        Assert.Equal(2, await Program.RunAsync(["init", "dir1", "dir2"], stdout, stderr));
         Assert.Contains("Usage: dotnet fp init", stderr.ToString(), StringComparison.Ordinal);
     }
 
@@ -126,12 +126,12 @@ public sealed class InitAndGuideTests
     [InlineData("spec", "## Permissions")]
     [InlineData("core", "FP0002")]
     [InlineData("workflow", "dotnet fp init --sync")]
-    public void Guide_KnownTopics_PrintsReference(string topic, string expectedSnippet)
+    public async Task Guide_KnownTopics_PrintsReference(string topic, string expectedSnippet)
     {
         using var stdout = new StringWriter();
         using var stderr = new StringWriter();
 
-        int exitCode = Program.Run(["guide", topic], stdout, stderr);
+        int exitCode = await Program.RunAsync(["guide", topic], stdout, stderr);
 
         Assert.Equal(0, exitCode);
         Assert.Contains(expectedSnippet, stdout.ToString(), StringComparison.Ordinal);
@@ -139,19 +139,19 @@ public sealed class InitAndGuideTests
     }
 
     [Fact]
-    public void Guide_DefaultAndInvalidArgs_ReturnExpectedExitCodes()
+    public async Task Guide_DefaultAndInvalidArgs_ReturnExpectedExitCodes()
     {
         using var defaultOut = new StringWriter();
         using var defaultErr = new StringWriter();
-        Assert.Equal(0, Program.Run(["guide"], defaultOut, defaultErr));
+        Assert.Equal(0, await Program.RunAsync(["guide"], defaultOut, defaultErr));
         Assert.Contains("Floorplan Spec Format", defaultOut.ToString(), StringComparison.Ordinal);
 
         using var badOut = new StringWriter();
         using var badErr = new StringWriter();
-        Assert.Equal(2, Program.Run(["guide", "unknown"], badOut, badErr));
+        Assert.Equal(2, await Program.RunAsync(["guide", "unknown"], badOut, badErr));
         Assert.Contains("Available topics", badErr.ToString(), StringComparison.Ordinal);
 
-        Assert.Equal(2, Program.Run(["guide", "spec", "extra"], badOut, badErr));
+        Assert.Equal(2, await Program.RunAsync(["guide", "spec", "extra"], badOut, badErr));
     }
 
     private static string CreateTempDir()

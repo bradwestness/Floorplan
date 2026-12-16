@@ -1,0 +1,111 @@
+using Floorplan.Spec;
+using Floorplan.Verification;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+
+namespace Floorplan.Tool.Verification;
+
+/// <summary>
+/// Coordinates workspace loading, boundary analysis, Z3 contract proving, and concrete example execution.
+/// </summary>
+internal static class CoreProofRunner
+{
+    public static async Task<VerifyReport> VerifyDirectoryAsync(string targetPath, Z3Solver solver)
+    {
+        string fullRoot = Path.GetFullPath(targetPath);
+        if (!Directory.Exists(fullRoot))
+        {
+            return new VerifyReport(
+                false,
+                0,
+                0,
+                0,
+                [new VerifyIssue("discover", targetPath, targetPath, $"Directory not found: {fullRoot}")]);
+        }
+
+        List<string> specFiles = SpecDiscovery.DiscoverFiles(fullRoot, "*.cs.md");
+        if (specFiles.Count == 0)
+        {
+            return new VerifyReport(
+                false,
+                0,
+                0,
+                0,
+                [new VerifyIssue("discover", targetPath, targetPath, $"No *.cs.md specifications found under '{fullRoot}'.")]);
+        }
+
+        var issues = new List<VerifyIssue>();
+        Dictionary<string, FloorplanSpec> parsedSpecs = SpecDiscovery.ParseAllSpecs(specFiles, issues);
+        List<string> sourceFiles = SpecDiscovery.DiscoverFiles(fullRoot, "*.cs");
+        CSharpCompilation compilation = WorkspaceLoader.BuildCompilation(sourceFiles);
+
+        await BoundaryCheckRunner.RunAsync(compilation, issues).ConfigureAwait(false);
+
+        int proved = 0;
+        int exampleRows = 0;
+        Dictionary<string, CoreBinding> coreMap = WorkspaceLoader.DiscoverFloorplanCores(compilation);
+
+        foreach ((string specPath, FloorplanSpec spec) in parsedSpecs)
+        {
+            string specFileName = Path.GetFileName(specPath);
+            if (!coreMap.TryGetValue(specFileName, out CoreBinding? core))
+            {
+                issues.Add(new VerifyIssue(
+                    "binding",
+                    specFileName,
+                    spec.Name,
+                    $"No [FloorplanCore(\"{specFileName}\")] implementation found for specification '{specFileName}'."));
+                continue;
+            }
+
+            VerifySpecAgainstCore(compilation, specFileName, spec, core, solver, issues, ref proved, ref exampleRows);
+        }
+
+        return new VerifyReport(issues.Count == 0, parsedSpecs.Count, proved, exampleRows, issues);
+    }
+
+    private static void VerifySpecAgainstCore(
+        CSharpCompilation compilation,
+        string specFileName,
+        FloorplanSpec spec,
+        CoreBinding core,
+        Z3Solver solver,
+        List<VerifyIssue> issues,
+        ref int proved,
+        ref int exampleRows)
+    {
+        foreach (SpecFunction fn in spec.Functions)
+        {
+            MethodDeclarationSyntax? methodSyntax = core.Syntax.Members
+                .OfType<MethodDeclarationSyntax>()
+                .FirstOrDefault(m => string.Equals(m.Identifier.Text, fn.Name, StringComparison.Ordinal));
+
+            if (methodSyntax is null || core.Model.GetDeclaredSymbol(methodSyntax) is not IMethodSymbol methodSymbol)
+            {
+                issues.Add(new VerifyIssue("signature", specFileName, fn.Name, $"Method '{fn.Name}' declared in '{specFileName}' was not found on '{core.Type.Name}'."));
+                continue;
+            }
+
+            if (!ContractProver.CheckSignatureParity(specFileName, fn, methodSymbol, issues))
+            {
+                continue;
+            }
+
+            proved += ContractProver.ProveContracts(specFileName, fn, methodSymbol, core.Model, methodSyntax, solver, issues);
+
+            if (fn.Examples is not null && fn.Examples.Rows.Count > 0)
+            {
+                exampleRows += fn.Examples.Rows.Count;
+                IReadOnlyList<string> exampleFailures = ExampleTableRunner.RunExamples(
+                    compilation,
+                    core.Type.ToDisplayString(),
+                    fn);
+                foreach (string failure in exampleFailures)
+                {
+                    issues.Add(new VerifyIssue("examples", specFileName, fn.Name, failure));
+                }
+            }
+        }
+    }
+}

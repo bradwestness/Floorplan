@@ -61,21 +61,24 @@ internal static class FloorplanGuide
         # Verified Cores, Shells & `*.g.cs` Conventions
 
         - Put generated and agent-authored Floorplan implementations in **`*.g.cs`** files so `.gitattributes` (`*.g.cs linguist-generated=true`) collapses them in human PR diffs.
-        - Mark pure business-rule classes/structs with `[FloorplanCore("RelativeSpec.cs.md")]`.
-        - Mark capability-confined orchestration handlers with `[FloorplanShell("RelativeSpec.cs.md")]`.
+        - Mark pure business-rule classes/structs with `[FloorplanCore("RelativeSpec.cs.md")]` (Z3-provable value types & other `[FloorplanCore]` types only).
+        - Mark SDK adapter interfaces with `[FloorplanCapability("RelativeSpec.cs.md")]` (implemented by thin human-reviewed `.cs` adapters in `Infrastructure/`).
+        - Mark capability-confined orchestration handlers with `[FloorplanShell("RelativeSpec.cs.md")]` (may inject only `[FloorplanCore]`, `[FloorplanCapability]`, `[FloorplanShell]`, or `TimeProvider`).
         - Floorplan Roslyn analyzers run with `GeneratedCodeAnalysisFlags.Analyze | ReportDiagnostics`, so `*.g.cs` files are always enforced at compile time.
         - Diagnostics:
           - `FP0001`: Invalid or empty `*.cs.md` specification.
-          - `FP0002`: Ambient capability escape (`DateTime.Now`/`UtcNow`, `Console`, `File`, `Directory`, `Environment`, `HttpClient`, `Guid.NewGuid`, `Random.Shared`) inside `[FloorplanCore]`. Fix by passing inputs as parameters or moving side effects into `[FloorplanShell]` with injected capabilities (e.g. `TimeProvider`).
+          - `FP0002`: Ambient capability escape (`DateTime.Now`/`UtcNow`, `Console`, `File`, `Directory`, `Environment`, `HttpClient`, `Guid.NewGuid`, `Random.Shared`) inside `[FloorplanCore]`.
+          - `FP0003`: Non-Z3-provable datatype inside `[FloorplanCore]` (use primitives, enums, `readonly record struct`, `ReadOnlySpan<T>`, or other `[FloorplanCore]` types).
+          - `FP0004`: Non-Floorplan dependency injected into `[FloorplanCore]` or `[FloorplanShell]` (wrap SDKs like EF `DbContext` or `HttpClient` behind a `[FloorplanCapability]` interface).
         """;
 
     public const string WorkflowSection = """
         # Agent Workflow (`dotnet fp`)
 
         1. Confirm or update the governing `*.cs.md` specification first.
-        2. Run `dotnet fp check .` (or `dotnet fp parse <file.cs.md>`) to verify spec syntax.
-        3. Implement or update the corresponding `*.g.cs` file (`[FloorplanCore]` / `[FloorplanShell]`).
-        4. Run `dotnet build` and `dotnet test` to verify capability confinement (`FP0001`–`FP0002`) and tests.
+        2. Implement or update the corresponding `*.g.cs` file (`[FloorplanCore]` / `[FloorplanShell]`).
+        3. Run `dotnet fp verify [dir]` (or `--json`) to run Roslyn boundary analyzers (`FP0002`–`FP0004`), Z3 formal proofs, and inline Markdown example tables.
+        4. Run `dotnet build` and `dotnet test` to verify full compilation and tests.
         5. Run `dotnet fp init --sync` after upgrading `Floorplan.Tool` to refresh `.agents/skills/floorplan/SKILL.md` and the `AGENTS.md` pointer block.
         """;
 
