@@ -12,6 +12,7 @@ Welcome to **Floorplan** (`dotnet fp`)—an agent-first Executable Markdown (`*.
 
 Run `dotnet fp init` (optionally with `--sample`) in any .NET repository to configure:
 - `.gitattributes` with `*.g.cs linguist-generated=true`
+- `.vscode/settings.json` file nesting (`*.cs.md` → `${capture}.g.cs, ${capture}.*.g.cs`) alongside automatic MSBuild `<DependentUpon>` nesting in Visual Studio, Rider, and VS Code C# Dev Kit via `Floorplan.Analyzers`
 - `.agents/skills/floorplan/SKILL.md` with the version-locked `*.cs.md` grammar and workflow
 - A compact fenced Floorplan section in `AGENTS.md` (refreshable via `dotnet fp init --sync`)
 

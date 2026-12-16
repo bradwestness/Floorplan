@@ -2,10 +2,12 @@ namespace Floorplan.Tool;
 
 /// <summary>
 /// Bootstraps or refreshes Floorplan conventions in a target repository
-/// (<c>.gitattributes</c>, <c>.agents/skills/floorplan/SKILL.md</c>, <c>AGENTS.md</c>, and optional starter slice).
+/// (<c>.gitattributes</c>, <c>.vscode/settings.json</c> file nesting, <c>.agents/skills/floorplan/SKILL.md</c>,
+/// <c>AGENTS.md</c>, and optional starter slice).
 /// </summary>
 internal static class InitCommand
 {
+
     public static int Run(string[] args, TextWriter stdout, TextWriter stderr)
     {
         if (!TryParseArgs(args, out string targetDir, out bool sync, out bool includeSample, out string? error))
@@ -19,6 +21,7 @@ internal static class InitCommand
         Directory.CreateDirectory(fullDir);
 
         WriteStatus(stdout, "gitattributes", EnsureGitAttributes(fullDir));
+        WriteStatus(stdout, "ide-nesting", EnsureVsCodeNesting(fullDir, sync));
         WriteStatus(stdout, "skill", EnsureSkillFile(fullDir, sync));
         WriteStatus(stdout, "agents", EnsureAgentsFile(fullDir, sync));
 
@@ -123,6 +126,35 @@ internal static class InitCommand
         }
 
         return false;
+    }
+
+    private static (string Action, string RelativePath) EnsureVsCodeNesting(string rootDir, bool sync)
+    {
+        const string relativePath = ".vscode/settings.json";
+        string fullPath = Path.Combine(rootDir, ".vscode", "settings.json");
+
+        if (!File.Exists(fullPath))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(fullPath) ?? rootDir);
+            File.WriteAllText(fullPath, VsCodeSettingsMerger.BuildFreshSettingsJson());
+            return ("CREATED", relativePath);
+        }
+
+        VsCodeSettingsMerger.MergeResult result = VsCodeSettingsMerger.Merge(File.ReadAllText(fullPath), sync);
+        switch (result.Outcome)
+        {
+            case VsCodeSettingsMerger.MergeOutcome.Updated:
+                File.WriteAllText(fullPath, result.UpdatedContent);
+                return ("UPDATED", relativePath);
+            case VsCodeSettingsMerger.MergeOutcome.Unchanged:
+                return ("UNCHANGED", relativePath);
+            case VsCodeSettingsMerger.MergeOutcome.Exists:
+                return ("EXISTS", $"{relativePath} (pass --sync to refresh *.cs.md nesting)");
+            case VsCodeSettingsMerger.MergeOutcome.SkippedUnexpectedPatternsType:
+                return ("SKIPPED", $"{relativePath} (unexpected '{VsCodeSettingsMerger.NestingPatternsKey}' value)");
+            default:
+                return ("SKIPPED", $"{relativePath} (could not parse existing JSON)");
+        }
     }
 
     private static (string Action, string RelativePath) EnsureSkillFile(string rootDir, bool sync)

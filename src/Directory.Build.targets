@@ -1,0 +1,4 @@
+<Project>
+  <!-- Self-host Floorplan's *.g.cs -> *.cs.md IDE file nesting across src/ projects -->
+  <Import Project="$(MSBuildThisFileDirectory)Floorplan.Analyzers\buildTransitive\Floorplan.Analyzers.targets" />
+</Project>
