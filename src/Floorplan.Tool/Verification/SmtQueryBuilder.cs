@@ -8,7 +8,7 @@ namespace Floorplan.Tool.Verification;
 
 /// <summary>
 /// Builds complete SMT-LIB2 verification queries, scalarized parameter/result declarations,
-/// enum resolvers, and real-identifier sets for <see cref="ContractProver"/>.
+/// enum resolvers, bit-vector identifier sets, and real-identifier sets for <see cref="ContractProver"/>.
 /// </summary>
 internal static class SmtQueryBuilder
 {
@@ -30,7 +30,7 @@ internal static class SmtQueryBuilder
             DeclareValueSymbol(sb, specFn.Parameters[i].Name, method.Parameters[i].Type, specFn.Parameters[i].TypeName, overflowMode, boundAssumptions);
         }
 
-        DeclareAndBindResult(sb, method.ReturnType, specFn.ReturnType, loweredBody);
+        DeclareAndBindResult(sb, method.ReturnType, specFn.ReturnType, loweredBody, overflowMode);
 
         foreach (string bound in boundAssumptions)
         {
@@ -60,6 +60,23 @@ internal static class SmtQueryBuilder
         return reals;
     }
 
+    public static HashSet<string> CollectBitVecIdentifiers(IMethodSymbol method, OverflowMode overflowMode)
+    {
+        var bitVecs = new HashSet<string>(StringComparer.Ordinal);
+        if (BitVecSmt.GetBitWidth(overflowMode) == 0)
+        {
+            return bitVecs;
+        }
+
+        AddBitVecIdentifiersForType("result", method.ReturnType, overflowMode, bitVecs);
+        foreach (IParameterSymbol param in method.Parameters)
+        {
+            AddBitVecIdentifiersForType(param.Name, param.Type, overflowMode, bitVecs);
+        }
+
+        return bitVecs;
+    }
+
     public static Func<string, long?> BuildEnumResolver(IMethodSymbol method)
     {
         var enumValues = new Dictionary<string, long>(StringComparer.Ordinal);
@@ -85,7 +102,7 @@ internal static class SmtQueryBuilder
             foreach (StructMemberInfo member in StructSmtHelper.GetScalarMembers(type))
             {
                 string memberName = $"{name}.{member.Name}";
-                string memberSort = StructSmtHelper.ResolveScalarSort(member.Type, member.Type.Name);
+                string memberSort = StructSmtHelper.ResolveScalarSort(member.Type, member.Type.Name, overflowMode);
                 sb.Append("(declare-const ").Append(memberName).Append(' ').Append(memberSort).AppendLine(")");
                 if (overflowMode == OverflowMode.Checked
                     && OverflowObligations.BuildParameterBoundAssumption(memberName, member.Type) is string memberBound)
@@ -97,7 +114,7 @@ internal static class SmtQueryBuilder
             return;
         }
 
-        string sort = StructSmtHelper.ResolveScalarSort(type, specTypeName);
+        string sort = StructSmtHelper.ResolveScalarSort(type, specTypeName, overflowMode);
         sb.Append("(declare-const ").Append(name).Append(' ').Append(sort).AppendLine(")");
         if (overflowMode == OverflowMode.Checked
             && OverflowObligations.BuildParameterBoundAssumption(name, type) is string bound)
@@ -110,14 +127,15 @@ internal static class SmtQueryBuilder
         StringBuilder sb,
         ITypeSymbol returnType,
         string specReturnType,
-        LoweredValue loweredBody)
+        LoweredValue loweredBody,
+        OverflowMode overflowMode)
     {
         if (StructSmtHelper.IsProvableReadOnlyStruct(returnType))
         {
             foreach (StructMemberInfo member in StructSmtHelper.GetScalarMembers(returnType))
             {
                 string resultMember = $"result.{member.Name}";
-                string memberSort = StructSmtHelper.ResolveScalarSort(member.Type, member.Type.Name);
+                string memberSort = StructSmtHelper.ResolveScalarSort(member.Type, member.Type.Name, overflowMode);
                 sb.Append("(declare-const ").Append(resultMember).Append(' ').Append(memberSort).AppendLine(")");
                 if (!loweredBody.Fields.TryGetValue(member.Name, out string? fieldSmt))
                 {
@@ -130,7 +148,7 @@ internal static class SmtQueryBuilder
             return;
         }
 
-        string retSort = StructSmtHelper.ResolveScalarSort(returnType, specReturnType);
+        string retSort = StructSmtHelper.ResolveScalarSort(returnType, specReturnType, overflowMode);
         sb.Append("(declare-const result ").Append(retSort).AppendLine(")");
         sb.Append("(assert (= result ").Append(loweredBody.RequireScalar()).AppendLine("))");
     }
@@ -150,6 +168,30 @@ internal static class SmtQueryBuilder
                 if (OverflowObligations.IsDecimalType(member.Type))
                 {
                     reals.Add($"{name}.{member.Name}");
+                }
+            }
+        }
+    }
+
+    private static void AddBitVecIdentifiersForType(
+        string name,
+        ITypeSymbol type,
+        OverflowMode overflowMode,
+        HashSet<string> bitVecs)
+    {
+        if (StructSmtHelper.IsBitVecScalarType(type, overflowMode))
+        {
+            bitVecs.Add(name);
+            return;
+        }
+
+        if (StructSmtHelper.IsProvableReadOnlyStruct(type))
+        {
+            foreach (StructMemberInfo member in StructSmtHelper.GetScalarMembers(type))
+            {
+                if (StructSmtHelper.IsBitVecScalarType(member.Type, overflowMode))
+                {
+                    bitVecs.Add($"{name}.{member.Name}");
                 }
             }
         }

@@ -189,24 +189,25 @@ internal static class CSharpBodyLowerer
         LoweringContext context,
         string pathCondition)
     {
-        if (StructSmtHelper.TryLowerCompositeExpression(expr, op => LowerExpression(op, env, context, pathCondition)) is LoweredValue composite)
+        if (StructSmtHelper.TryLowerCompositeExpression(expr, op => LowerExpression(op, env, context, pathCondition), context.OverflowMode) is LoweredValue composite)
         {
             return composite;
         }
 
         return expr switch
         {
-            IConversionOperation conv => ScalarOpLowerer.LowerConversion(conv, op => LowerExpression(op, env, context, pathCondition)),
+            IConversionOperation conv => ScalarOpLowerer.LowerConversion(conv, op => LowerExpression(op, env, context, pathCondition), context.OverflowMode),
             IParenthesizedOperation paren => LowerExpression(paren.Operand, env, context, pathCondition),
-            ILiteralOperation lit => LoweredValue.FromScalar(ScalarOpLowerer.LowerLiteralValue(lit.ConstantValue.Value)),
-            IFieldReferenceOperation fieldRef => ScalarOpLowerer.LowerFieldReference(fieldRef, op => LowerExpression(op, env, context, pathCondition)),
+            ILiteralOperation lit => LoweredValue.FromScalar(ScalarOpLowerer.LowerLiteralValue(lit.ConstantValue.Value, lit.Type, context.OverflowMode)),
+            IFieldReferenceOperation fieldRef => ScalarOpLowerer.LowerFieldReference(fieldRef, op => LowerExpression(op, env, context, pathCondition), context.OverflowMode),
             IParameterReferenceOperation paramRef => env[paramRef.Parameter.Name],
             ILocalReferenceOperation localRef => env[localRef.Local.Name],
             IUnaryOperation unary => ScalarOpLowerer.LowerUnary(unary, op => LowerExpression(op, env, context, pathCondition), context, pathCondition),
             IBinaryOperation binary => ScalarOpLowerer.LowerBinary(binary, (op, p) => LowerExpression(op, env, context, p), context, pathCondition),
             IPropertyReferenceOperation propRef => PatternAndCallLowerer.LowerPropertyReference(
                 propRef,
-                op => LowerExpression(op, env, context, pathCondition)),
+                op => LowerExpression(op, env, context, pathCondition),
+                context.OverflowMode),
             IInvocationOperation invocation => PatternAndCallLowerer.LowerInvocation(
                 invocation,
                 op => LowerExpression(op, env, context, pathCondition),
@@ -220,7 +221,8 @@ internal static class CSharpBodyLowerer
             IIsPatternOperation isPattern => LoweredValue.FromScalar(PatternLowerer.LowerPattern(
                 isPattern.Pattern,
                 LowerExpression(isPattern.Value, env, context, pathCondition),
-                op => LowerExpression(op, env, context, pathCondition).RequireScalar())),
+                op => LowerExpression(op, env, context, pathCondition).RequireScalar(),
+                context.OverflowMode)),
             IConditionalOperation { WhenFalse: { } falseBranch } ternary =>
                 ScalarOpLowerer.LowerTernary(ternary, falseBranch, (op, p) => LowerExpression(op, env, context, p), pathCondition),
             _ => throw new NotSupportedException($"Expression kind '{expr.Kind}' is not yet supported by the Floorplan Z3 lowerer."),

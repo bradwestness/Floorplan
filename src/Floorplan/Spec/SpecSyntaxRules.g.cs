@@ -39,6 +39,8 @@ public static class SpecSyntaxRules
         return value switch
         {
             "checked" => OverflowMode.Checked,
+            "bv32" => OverflowMode.BitVec32,
+            "bv64" => OverflowMode.BitVec64,
             _ => OverflowMode.Unbounded,
         };
     }

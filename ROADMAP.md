@@ -3,7 +3,6 @@
 Forward-looking priorities for **Floorplan** in **Now / Next / Later** order. Shipped items move to [CHANGELOG.md](CHANGELOG.md).
 
 ## Now
-- Bit-vector (`bv32`/`bv64`) exact two's-complement wrapping mode alongside `checked` and `unbounded` integer modes.
 - Floorplan-all-the-way-down sample application under `samples/` (end-to-end `[FloorplanCore]` / `[FloorplanCapability]` / `[FloorplanShell]` showcase with Mermaid FSMs, Z3 proofs, source-generated `Given` guards, and generated xUnit example tests).
 
 ## Next

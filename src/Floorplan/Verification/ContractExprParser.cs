@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 
 namespace Floorplan.Verification;
 
@@ -82,11 +81,36 @@ public enum ContractTokenKind
 
     /// <summary>End of input.</summary>
     End,
+
+    /// <summary>Hexadecimal integer literal (<c>0x...</c>).</summary>
+    HexNumber,
+
+    /// <summary>Bitwise AND (<c>&amp;</c>).</summary>
+    BitAnd,
+
+    /// <summary>Bitwise OR (<c>|</c>).</summary>
+    BitOr,
+
+    /// <summary>Bitwise XOR (<c>^</c>).</summary>
+    BitXor,
+
+    /// <summary>Bitwise complement (<c>~</c>).</summary>
+    BitNot,
+
+    /// <summary>Left shift (<c>&lt;&lt;</c>).</summary>
+    ShiftLeft,
+
+    /// <summary>Arithmetic right shift (<c>&gt;&gt;</c>).</summary>
+    ShiftRight,
+
+    /// <summary>Unsigned logical right shift (<c>&gt;&gt;&gt;</c>).</summary>
+    UnsignedShiftRight,
 }
 
 /// <summary>
-/// Parses <c>*.cs.md</c> contract expressions (supporting arithmetic, comparisons, chained comparisons,
-/// boolean operators, <c>implies</c>, string literals, built-in calls, parentheses, and identifiers).
+/// Parses <c>*.cs.md</c> contract expressions (supporting arithmetic, bitwise/shift ops,
+/// comparisons, chained comparisons, boolean operators, <c>implies</c>, hex/decimal/string literals,
+/// built-in calls, parentheses, and identifiers).
 /// </summary>
 public static class ContractExprParser
 {
@@ -100,162 +124,18 @@ public static class ContractExprParser
     public static ContractExpr Parse(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        List<Token> tokens = Tokenize(text);
+        List<ContractToken> tokens = ContractExprTokenizer.Tokenize(text);
         var parser = new Parser(tokens);
         ContractExpr expr = parser.ParseImplies();
         parser.ExpectEnd();
         return expr;
     }
 
-    private readonly record struct Token(ContractTokenKind Kind, string Text);
-
-    private static List<Token> Tokenize(string text)
-    {
-        var tokens = new List<Token>();
-        int i = 0;
-
-        while (i < text.Length)
-        {
-            if (char.IsWhiteSpace(text[i]))
-            {
-                i++;
-                continue;
-            }
-
-            if (text[i] == '"')
-            {
-                tokens.Add(ReadStringLiteral(text, ref i));
-                continue;
-            }
-
-            if (char.IsDigit(text[i]))
-            {
-                tokens.Add(ReadNumber(text, ref i));
-                continue;
-            }
-
-            if (char.IsLetter(text[i]) || text[i] == '_')
-            {
-                tokens.Add(ReadIdentifierOrKeyword(text, ref i));
-                continue;
-            }
-
-            tokens.Add(ReadOperator(text, ref i));
-        }
-
-        tokens.Add(new Token(ContractTokenKind.End, string.Empty));
-        return tokens;
-    }
-
-    private static Token ReadStringLiteral(string text, ref int index)
-    {
-        index++;
-        var sb = new StringBuilder();
-        while (index < text.Length && text[index] != '"')
-        {
-            if (text[index] == '\\' && index + 1 < text.Length)
-            {
-                index++;
-                sb.Append(text[index] switch
-                {
-                    'n' => '\n',
-                    'r' => '\r',
-                    't' => '\t',
-                    '"' => '"',
-                    '\\' => '\\',
-                    _ => text[index],
-                });
-                index++;
-                continue;
-            }
-
-            sb.Append(text[index++]);
-        }
-
-        if (index >= text.Length)
-        {
-            throw new FormatException("Unterminated string literal in contract expression.");
-        }
-
-        index++;
-        return new Token(ContractTokenKind.StringLiteral, sb.ToString());
-    }
-
-    private static Token ReadNumber(string text, ref int index)
-    {
-        int start = index;
-        bool hasDot = false;
-        while (index < text.Length && (char.IsDigit(text[index]) || text[index] == '_' || (text[index] == '.' && !hasDot && index + 1 < text.Length && char.IsDigit(text[index + 1]))))
-        {
-            if (text[index] == '.')
-            {
-                hasDot = true;
-            }
-
-            index++;
-        }
-
-        string cleaned = text[start..index].Replace("_", string.Empty, StringComparison.Ordinal);
-        return new Token(hasDot ? ContractTokenKind.DecimalNumber : ContractTokenKind.Number, cleaned);
-    }
-
-    private static Token ReadIdentifierOrKeyword(string text, ref int index)
-    {
-        int start = index;
-        while (index < text.Length && (char.IsLetterOrDigit(text[index]) || text[index] is '_' or '.'))
-        {
-            index++;
-        }
-
-        string word = text[start..index];
-        return new Token(Spec.SpecSyntaxRules.ClassifyKeyword(word), word);
-    }
-
-    private static Token ReadOperator(string text, ref int index)
-    {
-        string two = index + 1 < text.Length ? text.Substring(index, 2) : string.Empty;
-        ContractTokenKind? twoCharKind = two switch
-        {
-            "==" => ContractTokenKind.Eq,
-            "!=" => ContractTokenKind.Neq,
-            "<=" => ContractTokenKind.Le,
-            ">=" => ContractTokenKind.Ge,
-            "&&" => ContractTokenKind.And,
-            "||" => ContractTokenKind.Or,
-            "=>" => ContractTokenKind.Implies,
-            _ => null,
-        };
-
-        if (twoCharKind is ContractTokenKind matchedTwo)
-        {
-            index += 2;
-            return new Token(matchedTwo, two);
-        }
-
-        char ch = text[index++];
-        ContractTokenKind singleKind = ch switch
-        {
-            '+' => ContractTokenKind.Plus,
-            '-' => ContractTokenKind.Minus,
-            '*' => ContractTokenKind.Star,
-            '/' => ContractTokenKind.Slash,
-            '%' => ContractTokenKind.Percent,
-            '(' => ContractTokenKind.LParen,
-            ')' => ContractTokenKind.RParen,
-            ',' => ContractTokenKind.Comma,
-            '<' => ContractTokenKind.Lt,
-            '>' => ContractTokenKind.Gt,
-            '!' => ContractTokenKind.Not,
-            _ => throw new FormatException($"Unexpected character '{ch}' in contract expression."),
-        };
-        return new Token(singleKind, ch.ToString());
-    }
-
-    private sealed class Parser(List<Token> tokens)
+    private sealed class Parser(List<ContractToken> tokens)
     {
         private int _pos;
 
-        private Token Current => tokens[_pos];
+        private ContractToken Current => tokens[_pos];
 
         public void ExpectEnd()
         {
@@ -315,21 +195,21 @@ public static class ContractExprParser
 
         private ContractExpr ParseComparison()
         {
-            ContractExpr left = ParseAdditive();
+            ContractExpr left = ParseBitOr();
             if (!TryMapComparison(Current.Kind, out ContractBinaryOp firstOp))
             {
                 return left;
             }
 
             _pos++;
-            ContractExpr right = ParseAdditive();
+            ContractExpr right = ParseBitOr();
             ContractExpr combined = new BinaryContractExpr(firstOp, left, right);
             ContractExpr prevRight = right;
 
             while (TryMapComparison(Current.Kind, out ContractBinaryOp nextOp))
             {
                 _pos++;
-                ContractExpr nextRight = ParseAdditive();
+                ContractExpr nextRight = ParseBitOr();
                 combined = new BinaryContractExpr(
                     ContractBinaryOp.And,
                     combined,
@@ -338,6 +218,57 @@ public static class ContractExprParser
             }
 
             return combined;
+        }
+
+        private ContractExpr ParseBitOr()
+        {
+            ContractExpr left = ParseBitXor();
+            while (Match(ContractTokenKind.BitOr))
+            {
+                left = new BinaryContractExpr(ContractBinaryOp.BitOr, left, ParseBitXor());
+            }
+
+            return left;
+        }
+
+        private ContractExpr ParseBitXor()
+        {
+            ContractExpr left = ParseBitAnd();
+            while (Match(ContractTokenKind.BitXor))
+            {
+                left = new BinaryContractExpr(ContractBinaryOp.BitXor, left, ParseBitAnd());
+            }
+
+            return left;
+        }
+
+        private ContractExpr ParseBitAnd()
+        {
+            ContractExpr left = ParseShift();
+            while (Match(ContractTokenKind.BitAnd))
+            {
+                left = new BinaryContractExpr(ContractBinaryOp.BitAnd, left, ParseShift());
+            }
+
+            return left;
+        }
+
+        private ContractExpr ParseShift()
+        {
+            ContractExpr left = ParseAdditive();
+            while (Current.Kind is ContractTokenKind.ShiftLeft or ContractTokenKind.ShiftRight or ContractTokenKind.UnsignedShiftRight)
+            {
+                ContractBinaryOp op = Current.Kind switch
+                {
+                    ContractTokenKind.ShiftLeft => ContractBinaryOp.ShiftLeft,
+                    ContractTokenKind.ShiftRight => ContractBinaryOp.ShiftRight,
+                    _ => ContractBinaryOp.UnsignedShiftRight,
+                };
+                _pos++;
+                left = new BinaryContractExpr(op, left, ParseAdditive());
+            }
+
+            return left;
         }
 
         private ContractExpr ParseAdditive()
@@ -377,6 +308,13 @@ public static class ContractExprParser
         {
             if (Match(ContractTokenKind.Minus))
             {
+                if (Current.Kind == ContractTokenKind.Number
+                    && string.Equals(Current.Text.TrimStart('0'), "9223372036854775808", StringComparison.Ordinal))
+                {
+                    _pos++;
+                    return new IntLiteralExpr(long.MinValue);
+                }
+
                 return new UnaryContractExpr(ContractUnaryOp.Negate, ParseUnary());
             }
 
@@ -385,20 +323,45 @@ public static class ContractExprParser
                 return new UnaryContractExpr(ContractUnaryOp.Not, ParseUnary());
             }
 
+            if (Match(ContractTokenKind.BitNot))
+            {
+                return new UnaryContractExpr(ContractUnaryOp.BitNot, ParseUnary());
+            }
+
             return ParsePrimary();
         }
 
         private ContractExpr ParsePrimary()
         {
-            Token tok = Current;
+            ContractToken tok = Current;
             if (Match(ContractTokenKind.Number))
             {
-                return new IntLiteralExpr(long.Parse(tok.Text, CultureInfo.InvariantCulture));
+                if (!long.TryParse(tok.Text, NumberStyles.None, CultureInfo.InvariantCulture, out long intVal))
+                {
+                    throw new FormatException($"Integer literal '{tok.Text}' is out of range in contract expression.");
+                }
+
+                return new IntLiteralExpr(intVal);
+            }
+
+            if (Match(ContractTokenKind.HexNumber))
+            {
+                if (!ulong.TryParse(tok.Text, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out ulong unsignedVal))
+                {
+                    throw new FormatException($"Hexadecimal literal '0x{tok.Text}' is out of range in contract expression.");
+                }
+
+                return new HexLiteralExpr(unsignedVal);
             }
 
             if (Match(ContractTokenKind.DecimalNumber))
             {
-                return new DecimalLiteralExpr(decimal.Parse(tok.Text, CultureInfo.InvariantCulture));
+                if (!decimal.TryParse(tok.Text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out decimal decVal))
+                {
+                    throw new FormatException($"Decimal literal '{tok.Text}' is out of range in contract expression.");
+                }
+
+                return new DecimalLiteralExpr(decVal);
             }
 
             if (Match(ContractTokenKind.StringLiteral))

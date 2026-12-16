@@ -69,7 +69,9 @@ internal static class CoreProofRunner
                 continue;
             }
 
-            OverflowMode effectiveOverflow = forceOverflowCheck ? OverflowMode.Checked : spec.Overflow;
+            OverflowMode effectiveOverflow = forceOverflowCheck && spec.Overflow == OverflowMode.Unbounded
+                ? OverflowMode.Checked
+                : spec.Overflow;
             VerifySpecAgainstCore(
                 compilation,
                 specFileName,

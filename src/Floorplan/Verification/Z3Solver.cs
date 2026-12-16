@@ -291,10 +291,9 @@ public sealed class Z3Solver
 
     private static string? ExtractModelValue(string[] lines, int lineIndex, string defineLine)
     {
-        if (defineLine.EndsWith(')') && defineLine.Count(static c => c == '(') == defineLine.Count(static c => c == ')'))
+        if (TryExtractSingleLineBody(defineLine, out string singleBody))
         {
-            int lastSpace = defineLine.LastIndexOf(' ');
-            return lastSpace > 0 ? defineLine[(lastSpace + 1)..^1].Trim() : null;
+            return NormalizeSmtValue(singleBody);
         }
 
         if (lineIndex + 1 < lines.Length)
@@ -305,17 +304,138 @@ public sealed class Z3Solver
                 next = next[..^1].Trim();
             }
 
-            return NormalizeNegativeSmt(next);
+            return NormalizeSmtValue(next);
         }
 
         return null;
     }
 
-    private static string NormalizeNegativeSmt(string raw)
+    private static bool TryExtractSingleLineBody(string defineLine, out string body)
+    {
+        body = string.Empty;
+        int paramsIdx = defineLine.IndexOf("()", StringComparison.Ordinal);
+        if (paramsIdx < 0)
+        {
+            return false;
+        }
+
+        int pos = SkipWhitespace(defineLine, paramsIdx + 2);
+        pos = SkipSExpr(defineLine, pos);
+        pos = SkipWhitespace(defineLine, pos);
+
+        if (pos >= defineLine.Length || !defineLine.EndsWith(')'))
+        {
+            return false;
+        }
+
+        int bodyEnd = SkipSExpr(defineLine, pos);
+        int trailing = SkipWhitespace(defineLine, bodyEnd);
+        if (trailing != defineLine.Length - 1 || defineLine[trailing] != ')')
+        {
+            return false;
+        }
+
+        body = defineLine[pos..bodyEnd].Trim();
+        return body.Length > 0;
+    }
+
+    private static int SkipWhitespace(string text, int index)
+    {
+        while (index < text.Length && char.IsWhiteSpace(text[index]))
+        {
+            index++;
+        }
+
+        return index;
+    }
+
+    private static int SkipSExpr(string text, int index)
+    {
+        if (index >= text.Length)
+        {
+            return index;
+        }
+
+        if (text[index] == '"')
+        {
+            index++;
+            while (index < text.Length)
+            {
+                if (text[index] == '"')
+                {
+                    if (index + 1 < text.Length && text[index + 1] == '"')
+                    {
+                        index += 2;
+                        continue;
+                    }
+
+                    return index + 1;
+                }
+
+                index++;
+            }
+
+            return index;
+        }
+
+        if (text[index] == '(')
+        {
+            int depth = 1;
+            index++;
+            bool inString = false;
+            while (index < text.Length && depth > 0)
+            {
+                char ch = text[index];
+                if (inString)
+                {
+                    if (ch == '"')
+                    {
+                        if (index + 1 < text.Length && text[index + 1] == '"')
+                        {
+                            index += 2;
+                            continue;
+                        }
+
+                        inString = false;
+                    }
+                }
+                else if (ch == '"')
+                {
+                    inString = true;
+                }
+                else if (ch == '(')
+                {
+                    depth++;
+                }
+                else if (ch == ')')
+                {
+                    depth--;
+                }
+
+                index++;
+            }
+
+            return index;
+        }
+
+        while (index < text.Length && !char.IsWhiteSpace(text[index]) && text[index] is not ('(' or ')'))
+        {
+            index++;
+        }
+
+        return index;
+    }
+
+    private static string NormalizeSmtValue(string raw)
     {
         if (Z3OutputRules.IsNegativeSmtTerm(raw))
         {
             return "-" + raw[3..^1].Trim();
+        }
+
+        if (BitVecSmt.TryDecodeModelValue(raw, out string decoded))
+        {
+            return decoded;
         }
 
         return raw;

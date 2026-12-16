@@ -53,7 +53,7 @@ internal static class FloorplanGuide
         Key rules:
         - Top-level `# <Namespace/Name>` heading is required.
         - `## Permissions` declares allowed capabilities (`- Only: \`pure\``, or comma-separated capabilities).
-        - Optional `## Limits` declares verification bounds (`- Overflow: checked | unbounded`).
+        - Optional `## Limits` declares verification bounds (`- Overflow: checked | unbounded | bv32 | bv64`).
         - Optional `## States` declares Mermaid `stateDiagram-v2` finite state machines (with optional `- Verify: \`MethodName\`` binding), exhaustively checked for determinism, reachability, dead-ends/traps, enum completeness, and C# transition equivalence via Z3.
         - `## Behavior` lists public operations as `### \`Name(param: type) -> returnType\`` (supporting `int`, `long`, `decimal`, `bool`, `string`, `enum`, and `readonly record struct`).
         - Contracts use `- Given \`...\``, `- Returns \`...\``, and `- When \`cond\`, returns \`post\`` (or `, then \`post\``), with dotted struct fields (`order.Subtotal`, `result.Total`) and string helpers (`len`, `starts_with`, `ends_with`, `contains`).
