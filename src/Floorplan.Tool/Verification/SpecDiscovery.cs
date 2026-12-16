@@ -36,8 +36,6 @@ internal static class SpecDiscovery
 
     private static bool IsBuildArtifactPath(string path)
     {
-        string normalized = path.Replace('\\', '/');
-        return normalized.Contains("/bin/", StringComparison.OrdinalIgnoreCase)
-            || normalized.Contains("/obj/", StringComparison.OrdinalIgnoreCase);
+        return SpecSyntaxRules.IsBuildArtifactPath(path.Replace('\\', '/').ToLowerInvariant());
     }
 }

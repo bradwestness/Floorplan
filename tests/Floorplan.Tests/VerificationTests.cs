@@ -77,10 +77,11 @@ public sealed class VerificationTests
     }
 
     [Fact]
-    public async Task VerifyCommand_SelfVerifiesFloorplanBudgetRulesInRepo()
+    public async Task VerifyCommand_SelfVerifiesAllFloorplanAndToolSpecsInRepo()
     {
         string repoRoot = FindRepoRoot();
         string floorplanSrc = Path.Combine(repoRoot, "src", "Floorplan");
+        string toolSrc = Path.Combine(repoRoot, "src", "Floorplan.Tool");
 
         using var stdout = new StringWriter();
         using var stderr = new StringWriter();
@@ -89,9 +90,15 @@ public sealed class VerificationTests
 
         Assert.Equal(0, exitCode);
         Assert.Empty(stderr.ToString());
-        Assert.Contains("PASS", stdout.ToString(), StringComparison.Ordinal);
-        Assert.Contains("8 Z3 proof(s) proved", stdout.ToString(), StringComparison.Ordinal);
-        Assert.Contains("12 example row(s) passed", stdout.ToString(), StringComparison.Ordinal);
+        Assert.Contains("PASS  Verified 4 spec(s):", stdout.ToString(), StringComparison.Ordinal);
+
+        using var toolOut = new StringWriter();
+        using var toolErr = new StringWriter();
+        int toolExit = await Program.RunAsync(["verify", toolSrc], toolOut, toolErr);
+
+        Assert.Equal(0, toolExit);
+        Assert.Empty(toolErr.ToString());
+        Assert.Contains("PASS  Verified 1 spec(s):", toolOut.ToString(), StringComparison.Ordinal);
 
         // Also verify JSON output mode
         using var jsonOut = new StringWriter();

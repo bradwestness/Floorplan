@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 
 namespace Floorplan.Verification;
 
@@ -20,7 +21,7 @@ public static class SmtEncoder
         """;
 
     /// <summary>
-    /// Maps a Floorplan spec or C# type name to its SMT-LIB2 sort (<c>Int</c> or <c>Bool</c>).
+    /// Maps a Floorplan spec or C# type name to its SMT-LIB2 sort (<c>Int</c>, <c>Bool</c>, or <c>String</c>).
     /// </summary>
     /// <param name="typeName">Logical or C# type name.</param>
     /// <returns>The SMT-LIB2 sort string.</returns>
@@ -28,30 +29,33 @@ public static class SmtEncoder
     public static string MapSort(string typeName)
     {
         ArgumentNullException.ThrowIfNull(typeName);
-        return typeName.Trim() switch
+        string sort = SmtSortRules.MapTypeNameToSort(typeName.Trim());
+        if (sort.Length == 0)
         {
-            "bool" or "Boolean" or "System.Boolean" => "Bool",
-            "int" or "long" or "short" or "sbyte" or "byte" or "uint" or "ulong" or "ushort"
-                or "Int32" or "Int64" or "System.Int32" or "System.Int64" => "Int",
-            _ => throw new NotSupportedException($"Type '{typeName}' is not yet supported by the Floorplan SMT encoder."),
-        };
+            throw new NotSupportedException($"Type '{typeName}' is not yet supported by the Floorplan SMT encoder.");
+        }
+
+        return sort;
     }
 
     /// <summary>
     /// Encodes a <see cref="ContractExpr"/> as an SMT-LIB2 s-expression.
     /// </summary>
     /// <param name="expr">Contract expression AST.</param>
+    /// <param name="enumResolver">Optional resolver mapping <c>EnumType.Member</c> names to integer values.</param>
     /// <returns>Valid SMT-LIB2 expression text.</returns>
-    public static string Encode(ContractExpr expr)
+    public static string Encode(ContractExpr expr, Func<string, long?>? enumResolver = null)
     {
         ArgumentNullException.ThrowIfNull(expr);
         return expr switch
         {
             IntLiteralExpr intLit => FormatInt(intLit.Value),
             BoolLiteralExpr boolLit => boolLit.Value ? "true" : "false",
-            IdentifierExpr id => id.Name,
-            UnaryContractExpr unary => EncodeUnary(unary),
-            BinaryContractExpr binary => EncodeBinary(binary),
+            StringLiteralExpr strLit => FormatString(strLit.Value),
+            IdentifierExpr id => EncodeIdentifier(id.Name, enumResolver),
+            CallContractExpr call => EncodeCall(call, enumResolver),
+            UnaryContractExpr unary => EncodeUnary(unary, enumResolver),
+            BinaryContractExpr binary => EncodeBinary(binary, enumResolver),
             _ => throw new NotSupportedException($"Unsupported contract expression node '{expr.GetType().Name}'."),
         };
     }
@@ -74,39 +78,76 @@ public static class SmtEncoder
         return value.ToString(CultureInfo.InvariantCulture);
     }
 
-    private static string EncodeUnary(UnaryContractExpr unary)
+    /// <summary>
+    /// Formats a C# string as a valid SMT-LIB2 string literal (escaping quotes as <c>""</c>).
+    /// </summary>
+    /// <param name="value">String literal value.</param>
+    /// <returns>SMT-LIB2 quoted string literal.</returns>
+    public static string FormatString(string value)
     {
-        string inner = Encode(unary.Operand);
-        return unary.Operator switch
+        ArgumentNullException.ThrowIfNull(value);
+        var sb = new StringBuilder(value.Length + 2);
+        sb.Append('"');
+        foreach (char ch in value)
         {
-            ContractUnaryOp.Negate => $"(- {inner})",
-            ContractUnaryOp.Not => $"(not {inner})",
-            _ => throw new NotSupportedException($"Unsupported unary operator '{unary.Operator}'."),
+            if (ch == '"')
+            {
+                sb.Append("\"\"");
+            }
+            else if (ch is < ' ' or > '~')
+            {
+                sb.Append("\\u{").Append(((int)ch).ToString("x", CultureInfo.InvariantCulture)).Append('}');
+            }
+            else
+            {
+                sb.Append(ch);
+            }
+        }
+
+        sb.Append('"');
+        return sb.ToString();
+    }
+
+    private static string EncodeIdentifier(string name, Func<string, long?>? enumResolver)
+    {
+        if (enumResolver is not null && enumResolver(name) is long enumValue)
+        {
+            return FormatInt(enumValue);
+        }
+
+        return name;
+    }
+
+    private static string EncodeCall(CallContractExpr call, Func<string, long?>? enumResolver)
+    {
+        return (call.Name, call.Arguments.Count) switch
+        {
+            ("len", 1) => $"(str.len {Encode(call.Arguments[0], enumResolver)})",
+            ("starts_with", 2) => $"(str.prefixof {Encode(call.Arguments[1], enumResolver)} {Encode(call.Arguments[0], enumResolver)})",
+            ("ends_with", 2) => $"(str.suffixof {Encode(call.Arguments[1], enumResolver)} {Encode(call.Arguments[0], enumResolver)})",
+            ("contains", 2) => $"(str.contains {Encode(call.Arguments[0], enumResolver)} {Encode(call.Arguments[1], enumResolver)})",
+            _ => throw new NotSupportedException($"Unsupported contract function '{call.Name}/{call.Arguments.Count}'."),
         };
     }
 
-    private static string EncodeBinary(BinaryContractExpr binary)
+    private static string EncodeUnary(UnaryContractExpr unary, Func<string, long?>? enumResolver)
     {
-        string left = Encode(binary.Left);
-        string right = Encode(binary.Right);
+        string inner = Encode(unary.Operand, enumResolver);
+        string opName = SmtSortRules.UnaryOperatorSymbol(unary.Operator);
+        return $"({opName} {inner})";
+    }
 
-        return binary.Operator switch
+    private static string EncodeBinary(BinaryContractExpr binary, Func<string, long?>? enumResolver)
+    {
+        string left = Encode(binary.Left, enumResolver);
+        string right = Encode(binary.Right, enumResolver);
+
+        if (binary.Operator == ContractBinaryOp.NotEqual)
         {
-            ContractBinaryOp.Add => $"(+ {left} {right})",
-            ContractBinaryOp.Subtract => $"(- {left} {right})",
-            ContractBinaryOp.Multiply => $"(* {left} {right})",
-            ContractBinaryOp.Divide => $"(fp_div {left} {right})",
-            ContractBinaryOp.Modulo => $"(fp_rem {left} {right})",
-            ContractBinaryOp.Equal => $"(= {left} {right})",
-            ContractBinaryOp.NotEqual => $"(not (= {left} {right}))",
-            ContractBinaryOp.LessThan => $"(< {left} {right})",
-            ContractBinaryOp.LessOrEqual => $"(<= {left} {right})",
-            ContractBinaryOp.GreaterThan => $"(> {left} {right})",
-            ContractBinaryOp.GreaterOrEqual => $"(>= {left} {right})",
-            ContractBinaryOp.And => $"(and {left} {right})",
-            ContractBinaryOp.Or => $"(or {left} {right})",
-            ContractBinaryOp.Implies => $"(=> {left} {right})",
-            _ => throw new NotSupportedException($"Unsupported binary operator '{binary.Operator}'."),
-        };
+            return $"(not (= {left} {right}))";
+        }
+
+        string opName = SmtSortRules.BinaryOperatorSymbol(binary.Operator);
+        return $"({opName} {left} {right})";
     }
 }

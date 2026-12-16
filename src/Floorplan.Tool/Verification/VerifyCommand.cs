@@ -55,7 +55,7 @@ internal static class VerifyCommand
             WriteHumanSummary(report, stdout, stderr);
         }
 
-        return report.Passed ? 0 : 1;
+        return CliRoutingRules.ComputeExitCode(usageError: false, failureCount: report.Issues.Count);
     }
 
     private static bool TryParseArgs(string[] args, out string targetPath, out bool jsonOutput, out string? error)

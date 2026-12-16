@@ -1,6 +1,24 @@
 namespace Floorplan.Spec;
 
 /// <summary>
+/// Top-level Markdown section classification inside a <c>*.cs.md</c> specification.
+/// </summary>
+public enum SpecSectionKind
+{
+    /// <summary>Document title and narrative header.</summary>
+    Header,
+
+    /// <summary><c>## Permissions</c> capability section.</summary>
+    Permissions,
+
+    /// <summary><c>## Behavior</c> public API and contract section.</summary>
+    Behavior,
+
+    /// <summary>Unrecognized or narrative section.</summary>
+    Other,
+}
+
+/// <summary>
 /// Parsed representation of an Executable Markdown (<c>*.cs.md</c>) Floorplan specification.
 /// </summary>
 /// <param name="Name">Logical module or feature name declared in the top-level heading.</param>

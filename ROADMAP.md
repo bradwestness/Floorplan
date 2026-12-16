@@ -3,7 +3,7 @@
 Forward-looking priorities for **Floorplan** in **Now / Next / Later** order. Shipped items move to [CHANGELOG.md](CHANGELOG.md).
 
 ## Now
-- Expand `CSharpBodyLowerer` & `SmtEncoder` to cover `decimal` (fixed-point scaled arithmetic), `enum`, `readonly record struct` field access, `switch` expressions, `checked` overflow (`bv32`/`bv64`), and cross-`[FloorplanCore]` modular contract composition.
+- Expand `CSharpBodyLowerer` & `SmtEncoder` to cover `decimal` (fixed-point scaled arithmetic), `readonly record struct` field access, `checked` overflow (`bv32`/`bv64`), and cross-`[FloorplanCore]` modular contract composition.
 - Persist Z3 proof cache on disk (`.floorplan-cache/`) and support Mermaid `stateDiagram-v2` exhaustive FSM verification in `dotnet fp verify`.
 - Source-generated boundary precondition guards (`*.g.cs`) from `Given` clauses and xUnit test generation from `*.cs.md` tables.
 

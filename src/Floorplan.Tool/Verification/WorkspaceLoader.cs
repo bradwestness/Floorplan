@@ -1,3 +1,4 @@
+using System.Reflection;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -5,17 +6,10 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace Floorplan.Tool.Verification;
 
 /// <summary>
-/// A discovered <c>[FloorplanCore]</c> class bound to its governing <c>*.cs.md</c> file name.
-/// </summary>
-internal sealed record CoreBinding(INamedTypeSymbol Type, SemanticModel Model, ClassDeclarationSyntax Syntax);
-
-/// <summary>
-/// Builds an in-memory Roslyn compilation for C# files and discovers <c>[FloorplanCore]</c> bindings.
+/// Builds an in-memory Roslyn compilation for C# files discovered under a target directory.
 /// </summary>
 internal static class WorkspaceLoader
 {
-    private const string CoreAttributeName = "Floorplan.FloorplanCoreAttribute";
-
     private const string ImplicitGlobalUsings = """
         global using System;
         global using System.Collections.Generic;
@@ -36,8 +30,9 @@ internal static class WorkspaceLoader
             trees.Add(CSharpSyntaxTree.ParseText(File.ReadAllText(file), path: file));
         }
 
-        bool definesCoreAttribute = DefinesCoreAttribute(trees);
-        List<MetadataReference> references = BuildMetadataReferences(definesCoreAttribute);
+        bool definesCoreAttribute = DefinesClass(trees, "FloorplanCoreAttribute");
+        bool definesToolProgram = DefinesClass(trees, "CliRoutingRules");
+        List<MetadataReference> references = BuildMetadataReferences(definesCoreAttribute, definesToolProgram);
 
         return CSharpCompilation.Create(
             assemblyName: "FloorplanVerifiedCore",
@@ -46,37 +41,13 @@ internal static class WorkspaceLoader
             options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
     }
 
-    public static Dictionary<string, CoreBinding> DiscoverFloorplanCores(CSharpCompilation compilation)
-    {
-        var map = new Dictionary<string, CoreBinding>(StringComparer.OrdinalIgnoreCase);
-        foreach (SyntaxTree tree in compilation.SyntaxTrees)
-        {
-            SemanticModel model = compilation.GetSemanticModel(tree);
-            foreach (ClassDeclarationSyntax classDecl in tree.GetRoot().DescendantNodes().OfType<ClassDeclarationSyntax>())
-            {
-                if (model.GetDeclaredSymbol(classDecl) is not INamedTypeSymbol symbol)
-                {
-                    continue;
-                }
-
-                string? specPath = GetCoreSpecPath(symbol);
-                if (specPath is not null)
-                {
-                    map[Path.GetFileName(specPath)] = new CoreBinding(symbol, model, classDecl);
-                }
-            }
-        }
-
-        return map;
-    }
-
-    private static bool DefinesCoreAttribute(List<SyntaxTree> trees)
+    private static bool DefinesClass(List<SyntaxTree> trees, string className)
     {
         foreach (SyntaxTree tree in trees)
         {
             foreach (ClassDeclarationSyntax cls in tree.GetRoot().DescendantNodes().OfType<ClassDeclarationSyntax>())
             {
-                if (string.Equals(cls.Identifier.Text, "FloorplanCoreAttribute", StringComparison.Ordinal))
+                if (string.Equals(cls.Identifier.Text, className, StringComparison.Ordinal))
                 {
                     return true;
                 }
@@ -86,58 +57,51 @@ internal static class WorkspaceLoader
         return false;
     }
 
-    private static List<MetadataReference> BuildMetadataReferences(bool definesCoreAttribute)
+    private static List<MetadataReference> BuildMetadataReferences(bool definesCoreAttribute, bool definesToolProgram)
     {
-        var references = new List<MetadataReference>
-        {
-            MetadataReference.CreateFromFile(typeof(object).Assembly.Location),
-            MetadataReference.CreateFromFile(typeof(Console).Assembly.Location),
-            MetadataReference.CreateFromFile(typeof(Enumerable).Assembly.Location),
-        };
+        var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var references = new List<MetadataReference>();
 
-        if (!definesCoreAttribute)
+        if (AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") is string tpa)
         {
-            references.Add(MetadataReference.CreateFromFile(typeof(FloorplanCoreAttribute).Assembly.Location));
+            foreach (string path in tpa.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+            {
+                TryAddReference(path, definesCoreAttribute, definesToolProgram, seenPaths, references);
+            }
         }
 
-        string runtimeDir = Path.GetDirectoryName(typeof(object).Assembly.Location) ?? string.Empty;
-        string[] extraBcl =
-        [
-            "System.Runtime.dll",
-            "System.Collections.dll",
-            "System.Collections.Concurrent.dll",
-            "System.Diagnostics.Process.dll",
-            "System.ComponentModel.Primitives.dll",
-            "System.Security.Cryptography.dll",
-            "System.Text.RegularExpressions.dll",
-            "System.Linq.dll",
-        ];
-
-        foreach (string dll in extraBcl)
+        foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
         {
-            string path = Path.Combine(runtimeDir, dll);
-            if (File.Exists(path))
+            if (!assembly.IsDynamic && !string.IsNullOrEmpty(assembly.Location))
             {
-                references.Add(MetadataReference.CreateFromFile(path));
+                TryAddReference(assembly.Location, definesCoreAttribute, definesToolProgram, seenPaths, references);
             }
         }
 
         return references;
     }
 
-    private static string? GetCoreSpecPath(INamedTypeSymbol symbol)
+    private static void TryAddReference(
+        string path,
+        bool definesCoreAttribute,
+        bool definesToolProgram,
+        HashSet<string> seenPaths,
+        List<MetadataReference> references)
     {
-        foreach (AttributeData attr in symbol.GetAttributes())
+        string fileName = Path.GetFileNameWithoutExtension(path);
+        if (definesCoreAttribute && string.Equals(fileName, "Floorplan", StringComparison.OrdinalIgnoreCase))
         {
-            if (string.Equals(attr.AttributeClass?.ToDisplayString(), CoreAttributeName, StringComparison.Ordinal)
-                && attr.ConstructorArguments.Length > 0
-                && attr.ConstructorArguments[0].Value is string specPath
-                && !string.IsNullOrWhiteSpace(specPath))
-            {
-                return specPath;
-            }
+            return;
         }
 
-        return null;
+        if (definesToolProgram && string.Equals(fileName, "Floorplan.Tool", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        if (File.Exists(path) && seenPaths.Add(path))
+        {
+            references.Add(MetadataReference.CreateFromFile(path));
+        }
     }
 }

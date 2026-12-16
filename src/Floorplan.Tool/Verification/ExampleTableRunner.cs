@@ -159,6 +159,13 @@ internal static class ExampleTableRunner
             return decimal.Parse(numeric, CultureInfo.InvariantCulture);
         }
 
+        if (targetType.IsEnum)
+        {
+            int dot = trimmed.LastIndexOf('.');
+            string memberName = dot >= 0 ? trimmed[(dot + 1)..] : trimmed;
+            return Enum.Parse(targetType, memberName, ignoreCase: false);
+        }
+
         if (targetType == typeof(string))
         {
             return trimmed.Length >= 2 && trimmed[0] == '"' && trimmed[^1] == '"'

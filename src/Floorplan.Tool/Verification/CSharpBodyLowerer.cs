@@ -7,6 +7,7 @@ namespace Floorplan.Tool.Verification;
 
 /// <summary>
 /// Lowers a pure <c>[FloorplanCore]</c> C# method's Roslyn <see cref="IOperation"/> body
+/// (arithmetic, boolean ops, string ops, enum/char literals, <c>if</c>/<c>else</c>, and <c>switch</c> expressions)
 /// into an exact SMT-LIB2 term over its parameter names.
 /// </summary>
 internal static class CSharpBodyLowerer
@@ -66,7 +67,7 @@ internal static class CSharpBodyLowerer
                 return LowerConditionalStatement(conditional, statements, index + 1, env);
 
             case IBlockOperation nestedBlock:
-                return LowerNestedBlock(nestedBlock, statements, index + 1, env);
+                return LowerSequenceWithContinuation(nestedBlock.Operations, statements, index + 1, env);
 
             default:
                 throw new NotSupportedException($"Statement kind '{current.Kind}' is not yet supported by the Floorplan Z3 lowerer.");
@@ -99,15 +100,6 @@ internal static class CSharpBodyLowerer
             : ImmutableArray.Create(branch);
 
         return LowerSequenceWithContinuation(branchOps, continuation, nextIndex, env);
-    }
-
-    private static string LowerNestedBlock(
-        IBlockOperation nestedBlock,
-        ImmutableArray<IOperation> continuation,
-        int nextIndex,
-        ImmutableDictionary<string, string> env)
-    {
-        return LowerSequenceWithContinuation(nestedBlock.Operations, continuation, nextIndex, env);
     }
 
     private static string LowerSequenceWithContinuation(
@@ -167,22 +159,29 @@ internal static class CSharpBodyLowerer
         {
             IConversionOperation conv => LowerExpression(conv.Operand, env),
             IParenthesizedOperation paren => LowerExpression(paren.Operand, env),
-            ILiteralOperation lit => LowerLiteral(lit),
+            ILiteralOperation lit => LowerLiteralValue(lit.ConstantValue.Value),
+            IFieldReferenceOperation fieldRef when fieldRef.ConstantValue.HasValue => LowerLiteralValue(fieldRef.ConstantValue.Value),
             IParameterReferenceOperation paramRef => env[paramRef.Parameter.Name],
             ILocalReferenceOperation localRef => env[localRef.Local.Name],
             IUnaryOperation unary => LowerUnary(unary, env),
             IBinaryOperation binary => LowerBinary(binary, env),
+            IPropertyReferenceOperation propRef => PatternAndCallLowerer.LowerPropertyReference(propRef, op => LowerExpression(op, env)),
+            IInvocationOperation invocation => PatternAndCallLowerer.LowerInvocation(invocation, op => LowerExpression(op, env)),
+            ISwitchExpressionOperation switchExpr => PatternAndCallLowerer.LowerSwitchExpression(switchExpr, op => LowerExpression(op, env)),
+            IIsPatternOperation isPattern => PatternAndCallLowerer.LowerPattern(isPattern.Pattern, LowerExpression(isPattern.Value, env), op => LowerExpression(op, env)),
             IConditionalOperation ternary when ternary.WhenFalse is not null =>
                 $"(ite {LowerExpression(ternary.Condition, env)} {LowerExpression(ternary.WhenTrue, env)} {LowerExpression(ternary.WhenFalse, env)})",
             _ => throw new NotSupportedException($"Expression kind '{expr.Kind}' is not yet supported by the Floorplan Z3 lowerer."),
         };
     }
 
-    private static string LowerLiteral(ILiteralOperation lit)
+    private static string LowerLiteralValue(object? value)
     {
-        return lit.ConstantValue.Value switch
+        return value switch
         {
             bool b => b ? "true" : "false",
+            char c => SmtEncoder.FormatInt(c),
+            string s => SmtEncoder.FormatString(s),
             sbyte v => SmtEncoder.FormatInt(v),
             byte v => SmtEncoder.FormatInt(v),
             short v => SmtEncoder.FormatInt(v),
@@ -190,7 +189,7 @@ internal static class CSharpBodyLowerer
             int v => SmtEncoder.FormatInt(v),
             uint v => SmtEncoder.FormatInt(v),
             long v => SmtEncoder.FormatInt(v),
-            _ => throw new NotSupportedException($"Literal value '{lit.ConstantValue.Value}' is not yet supported in SMT."),
+            _ => throw new NotSupportedException($"Literal value '{value}' is not yet supported in SMT."),
         };
     }
 

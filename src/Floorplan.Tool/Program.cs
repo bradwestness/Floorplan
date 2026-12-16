@@ -23,25 +23,19 @@ public static class Program
 
     internal static Task<int> RunAsync(string[] args, TextWriter stdout, TextWriter stderr)
     {
-        if (args.Length == 0 || args[0] is "-h" or "--help" or "help")
-        {
-            PrintUsage(stdout);
-            return Task.FromResult(0);
-        }
+        CliCommand command = args.Length == 0
+            ? CliCommand.Help
+            : CliRoutingRules.ClassifyCommand(args[0]);
 
-        if (args[0] is "-v" or "--version" or "version")
+        return command switch
         {
-            stdout.WriteLine("floorplan 0.1.0");
-            return Task.FromResult(0);
-        }
-
-        return args[0] switch
-        {
-            "init" => Task.FromResult(InitCommand.Run(args[1..], stdout, stderr)),
-            "guide" => Task.FromResult(RunGuide(args[1..], stdout, stderr)),
-            "verify" => VerifyCommand.RunAsync(args[1..], stdout, stderr),
-            "parse" => Task.FromResult(RunParse(args[1..], stdout, stderr)),
-            "check" => Task.FromResult(RunCheck(args[1..], stdout, stderr)),
+            CliCommand.Help => Task.FromResult(PrintUsage(stdout)),
+            CliCommand.Version => Task.FromResult(PrintVersion(stdout)),
+            CliCommand.Init => Task.FromResult(InitCommand.Run(args[1..], stdout, stderr)),
+            CliCommand.Guide => Task.FromResult(RunGuide(args[1..], stdout, stderr)),
+            CliCommand.Verify => VerifyCommand.RunAsync(args[1..], stdout, stderr),
+            CliCommand.Parse => Task.FromResult(RunParse(args[1..], stdout, stderr)),
+            CliCommand.Check => Task.FromResult(RunCheck(args[1..], stdout, stderr)),
             _ => Task.FromResult(PrintUnknownCommand(args[0], stderr)),
         };
     }
@@ -118,7 +112,7 @@ public static class Program
             }
         }
 
-        return failures == 0 ? 0 : 1;
+        return CliRoutingRules.ComputeExitCode(usageError: false, failureCount: failures);
     }
 
     private static List<string> DiscoverSpecFiles(string target)
@@ -139,7 +133,13 @@ public static class Program
             .ToList();
     }
 
-    private static void PrintUsage(TextWriter stdout)
+    private static int PrintVersion(TextWriter stdout)
+    {
+        stdout.WriteLine("floorplan 0.1.0");
+        return 0;
+    }
+
+    private static int PrintUsage(TextWriter stdout)
     {
         stdout.WriteLine("Floorplan (dotnet fp) — Agent-first Executable Markdown (*.cs.md) verifier for .NET");
         stdout.WriteLine();
@@ -151,11 +151,12 @@ public static class Program
         stdout.WriteLine("  dotnet fp check [path]                     Validate all *.cs.md specs under a file or directory");
         stdout.WriteLine("  dotnet fp --version                        Print CLI version");
         stdout.WriteLine("  dotnet fp --help                           Show this help");
+        return 0;
     }
 
     private static int PrintUnknownCommand(string command, TextWriter stderr)
     {
         stderr.WriteLine($"Unknown command '{command}'. Run 'dotnet fp --help' for usage.");
-        return 2;
+        return CliRoutingRules.ComputeExitCode(usageError: true, failureCount: 0);
     }
 }

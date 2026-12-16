@@ -75,7 +75,9 @@ jobs:
         run: dotnet build --configuration Release --no-restore -p:Version=${{ steps.version.outputs.value }}
 
       - name: Self-Verify Floorplan Specs (Roslyn + Z3 + Examples)
-        run: dotnet run --project src/Floorplan.Tool/Floorplan.Tool.csproj --configuration Release --no-build -- verify src/Floorplan
+        run: |
+          dotnet run --project src/Floorplan.Tool/Floorplan.Tool.csproj --configuration Release --no-build -- verify src/Floorplan
+          dotnet run --project src/Floorplan.Tool/Floorplan.Tool.csproj --configuration Release --no-build -- verify src/Floorplan.Tool
 
       - name: Test
         run: dotnet test --configuration Release --no-build --verbosity normal

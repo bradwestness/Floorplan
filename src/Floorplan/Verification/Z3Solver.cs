@@ -87,19 +87,14 @@ public sealed class Z3Solver
         ArgumentNullException.ThrowIfNull(stdout);
         string[] lines = stdout.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
         string first = lines.FirstOrDefault(static l => !string.IsNullOrWhiteSpace(l))?.Trim() ?? string.Empty;
+        Z3Status status = Z3OutputRules.ClassifyStatusLine(first);
 
-        if (string.Equals(first, "unsat", StringComparison.Ordinal))
+        if (status == Z3Status.Counterexample)
         {
-            return new Z3Verdict(Z3Status.Proved, new Dictionary<string, string>(StringComparer.Ordinal), stdout.Trim());
+            return new Z3Verdict(status, ParseModelAssignments(lines), stdout.Trim());
         }
 
-        if (string.Equals(first, "sat", StringComparison.Ordinal))
-        {
-            Dictionary<string, string> assignments = ParseModelAssignments(lines);
-            return new Z3Verdict(Z3Status.Counterexample, assignments, stdout.Trim());
-        }
-
-        return new Z3Verdict(Z3Status.Unknown, new Dictionary<string, string>(StringComparer.Ordinal), stdout.Trim());
+        return new Z3Verdict(status, new Dictionary<string, string>(StringComparer.Ordinal), stdout.Trim());
     }
 
     private Z3Verdict ExecuteZ3(string smtScript)
@@ -170,7 +165,7 @@ public sealed class Z3Solver
             }
 
             string name = afterDef[..space];
-            if (name.StartsWith("fp_", StringComparison.Ordinal))
+            if (Z3OutputRules.IsInternalHelperName(name))
             {
                 continue;
             }
@@ -215,7 +210,7 @@ public sealed class Z3Solver
 
     private static string NormalizeNegativeSmt(string raw)
     {
-        if (raw.StartsWith("(- ", StringComparison.Ordinal) && raw.EndsWith(')'))
+        if (Z3OutputRules.IsNegativeSmtTerm(raw))
         {
             return "-" + raw[3..^1].Trim();
         }

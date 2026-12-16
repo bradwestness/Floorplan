@@ -44,7 +44,7 @@ internal static class CoreProofRunner
 
         int proved = 0;
         int exampleRows = 0;
-        Dictionary<string, CoreBinding> coreMap = WorkspaceLoader.DiscoverFloorplanCores(compilation);
+        Dictionary<string, CoreBinding> coreMap = CoreDiscovery.DiscoverFloorplanCores(compilation);
 
         foreach ((string specPath, FloorplanSpec spec) in parsedSpecs)
         {

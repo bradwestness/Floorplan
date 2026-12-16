@@ -131,26 +131,23 @@ internal static class InitCommand
         string fullPath = Path.Combine(rootDir, ".agents", "skills", "floorplan", "SKILL.md");
         string desired = FloorplanGuide.BuildSkillMarkdown();
 
-        if (!File.Exists(fullPath))
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(fullPath) ?? rootDir);
-            File.WriteAllText(fullPath, desired);
-            return ("CREATED", relativePath);
-        }
+        bool exists = File.Exists(fullPath);
+        bool matches = exists && string.Equals(File.ReadAllText(fullPath), desired, StringComparison.Ordinal);
+        ManagedFileAction action = CliRoutingRules.DecideManagedFileAction(exists, matches, sync);
 
-        string existing = File.ReadAllText(fullPath);
-        if (string.Equals(existing, desired, StringComparison.Ordinal))
+        if (action == ManagedFileAction.Unchanged)
         {
             return ("UNCHANGED", relativePath);
         }
 
-        if (!sync)
+        if (action == ManagedFileAction.KeepExisting)
         {
             return ("EXISTS", $"{relativePath} (pass --sync to refresh)");
         }
 
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath) ?? rootDir);
         File.WriteAllText(fullPath, desired);
-        return ("UPDATED", relativePath);
+        return (action == ManagedFileAction.Create ? "CREATED" : "UPDATED", relativePath);
     }
 
     private static (string Action, string RelativePath) EnsureAgentsFile(string rootDir, bool sync)
@@ -174,13 +171,15 @@ internal static class InitCommand
         if (startIndex >= 0 && endIndex > startIndex)
         {
             int endAfterMarker = endIndex + FloorplanGuide.AgentsMarkerEnd.Length;
-            string currentBlock = existing[startIndex..endAfterMarker];
-            if (string.Equals(currentBlock, snippet, StringComparison.Ordinal))
+            bool matches = string.Equals(existing[startIndex..endAfterMarker], snippet, StringComparison.Ordinal);
+            ManagedFileAction action = CliRoutingRules.DecideManagedFileAction(fileExists: true, matches, sync);
+
+            if (action == ManagedFileAction.Unchanged)
             {
                 return ("UNCHANGED", relativePath);
             }
 
-            if (!sync)
+            if (action == ManagedFileAction.KeepExisting)
             {
                 return ("EXISTS", $"{relativePath} (pass --sync to refresh Floorplan section)");
             }

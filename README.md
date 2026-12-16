@@ -46,6 +46,7 @@ dotnet restore
 dotnet format --verify-no-changes --no-restore
 dotnet build --configuration Release --no-restore
 dotnet run --project src/Floorplan.Tool --configuration Release --no-build -- verify src/Floorplan
+dotnet run --project src/Floorplan.Tool --configuration Release --no-build -- verify src/Floorplan.Tool
 dotnet test --configuration Release --no-build
 ```
 

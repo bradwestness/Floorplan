@@ -77,10 +77,11 @@ internal static class ContractProver
 
         List<string> preconditions = [];
         List<string> postconditions = [];
+        Func<string, long?> enumResolver = BuildEnumResolver(method);
 
         foreach (SpecContract contract in specFn.Contracts)
         {
-            if (!TryEncodeContract(specFileName, specFn.Name, contract, preconditions, postconditions, issues))
+            if (!TryEncodeContract(specFileName, specFn.Name, contract, enumResolver, preconditions, postconditions, issues))
             {
                 return 0;
             }
@@ -89,7 +90,7 @@ internal static class ContractProver
         int proved = 0;
         foreach (string postcondition in postconditions)
         {
-            string query = BuildSmtQuery(specFn, smtBody, preconditions, postcondition);
+            string query = BuildSmtQuery(specFn, method, smtBody, preconditions, postcondition);
             Z3Verdict verdict = solver.Check(query);
 
             if (verdict.Status == Z3Status.Proved)
@@ -118,6 +119,7 @@ internal static class ContractProver
         string specFileName,
         string fnName,
         SpecContract contract,
+        Func<string, long?> enumResolver,
         List<string> preconditions,
         List<string> postconditions,
         List<VerifyIssue> issues)
@@ -126,18 +128,18 @@ internal static class ContractProver
         {
             if (contract.Kind == SpecContractKind.Given)
             {
-                preconditions.Add(SmtEncoder.Encode(ContractExprParser.Parse(contract.Expression)));
+                preconditions.Add(SmtEncoder.Encode(ContractExprParser.Parse(contract.Expression), enumResolver));
                 return true;
             }
 
             if (contract.Kind == SpecContractKind.Returns)
             {
-                postconditions.Add(SmtEncoder.Encode(ContractExprParser.Parse(contract.Expression)));
+                postconditions.Add(SmtEncoder.Encode(ContractExprParser.Parse(contract.Expression), enumResolver));
                 return true;
             }
 
-            string condSmt = SmtEncoder.Encode(ContractExprParser.Parse(contract.Condition ?? "true"));
-            string postSmt = SmtEncoder.Encode(ContractExprParser.Parse(contract.Expression));
+            string condSmt = SmtEncoder.Encode(ContractExprParser.Parse(contract.Condition ?? "true"), enumResolver);
+            string postSmt = SmtEncoder.Encode(ContractExprParser.Parse(contract.Expression), enumResolver);
             postconditions.Add($"(=> {condSmt} {postSmt})");
             return true;
         }
@@ -150,6 +152,7 @@ internal static class ContractProver
 
     private static string BuildSmtQuery(
         SpecFunction specFn,
+        IMethodSymbol method,
         string smtBody,
         List<string> preconditions,
         string postcondition)
@@ -158,12 +161,14 @@ internal static class ContractProver
         sb.AppendLine("(set-logic ALL)");
         sb.AppendLine(SmtEncoder.CSharpArithmeticPrelude);
 
-        foreach (SpecParameter param in specFn.Parameters)
+        for (int i = 0; i < specFn.Parameters.Count; i++)
         {
-            sb.Append("(declare-const ").Append(param.Name).Append(' ').Append(SmtEncoder.MapSort(param.TypeName)).AppendLine(")");
+            SpecParameter param = specFn.Parameters[i];
+            string sort = ResolveSort(method.Parameters[i].Type, param.TypeName);
+            sb.Append("(declare-const ").Append(param.Name).Append(' ').Append(sort).AppendLine(")");
         }
 
-        string retSort = SmtEncoder.MapSort(specFn.ReturnType);
+        string retSort = ResolveSort(method.ReturnType, specFn.ReturnType);
         sb.Append("(declare-const result ").Append(retSort).AppendLine(")");
         sb.Append("(assert (= result ").Append(smtBody).AppendLine("))");
 
@@ -176,5 +181,44 @@ internal static class ContractProver
         sb.AppendLine("(check-sat)");
         sb.AppendLine("(get-model)");
         return sb.ToString();
+    }
+
+    private static string ResolveSort(ITypeSymbol symbol, string specTypeName)
+    {
+        if (symbol.TypeKind == TypeKind.Enum)
+        {
+            return "Int";
+        }
+
+        return SmtEncoder.MapSort(specTypeName);
+    }
+
+    private static Func<string, long?> BuildEnumResolver(IMethodSymbol method)
+    {
+        var enumValues = new Dictionary<string, long>(StringComparer.Ordinal);
+        CollectEnumMembers(method.ReturnType, enumValues);
+        foreach (IParameterSymbol param in method.Parameters)
+        {
+            CollectEnumMembers(param.Type, enumValues);
+        }
+
+        return name => enumValues.TryGetValue(name, out long val) ? val : null;
+    }
+
+    private static void CollectEnumMembers(ITypeSymbol type, Dictionary<string, long> values)
+    {
+        if (type.TypeKind != TypeKind.Enum || type is not INamedTypeSymbol enumType)
+        {
+            return;
+        }
+
+        foreach (ISymbol member in enumType.GetMembers())
+        {
+            if (member is IFieldSymbol { HasConstantValue: true } field && field.ConstantValue is not null)
+            {
+                long numeric = Convert.ToInt64(field.ConstantValue, System.Globalization.CultureInfo.InvariantCulture);
+                values[$"{enumType.Name}.{field.Name}"] = numeric;
+            }
+        }
     }
 }

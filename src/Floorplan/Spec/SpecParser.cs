@@ -5,14 +5,6 @@ namespace Floorplan.Spec;
 /// </summary>
 public static class SpecParser
 {
-    private enum Section
-    {
-        Header,
-        Permissions,
-        Behavior,
-        Other,
-    }
-
     /// <summary>
     /// Parses the provided <c>*.cs.md</c> Markdown text.
     /// </summary>
@@ -52,18 +44,18 @@ public static class SpecParser
         {
             state.FlushFunction();
             state.Name = trimmed[2..].Trim();
-            state.Section = Section.Header;
+            state.Section = SpecSectionKind.Header;
             return;
         }
 
         if (trimmed.StartsWith("## ", StringComparison.Ordinal))
         {
             state.FlushFunction();
-            state.Section = ParseSectionHeading(trimmed[3..].Trim());
+            state.Section = SpecSyntaxRules.ClassifySectionHeading(trimmed[3..].Trim());
             return;
         }
 
-        if (state.Section == Section.Header)
+        if (state.Section == SpecSectionKind.Header)
         {
             if (trimmed.Length > 0)
             {
@@ -73,24 +65,17 @@ public static class SpecParser
             return;
         }
 
-        if (state.Section == Section.Permissions)
+        if (state.Section == SpecSectionKind.Permissions)
         {
             ParsePermissionLine(state, trimmed);
             return;
         }
 
-        if (state.Section == Section.Behavior)
+        if (state.Section == SpecSectionKind.Behavior)
         {
             ParseBehaviorLine(state, trimmed, lineNumber);
         }
     }
-
-    private static Section ParseSectionHeading(string heading) => heading switch
-    {
-        "Permissions" => Section.Permissions,
-        "Behavior" => Section.Behavior,
-        _ => Section.Other,
-    };
 
     private static void ParsePermissionLine(ParseState state, string trimmed)
     {
@@ -159,19 +144,14 @@ public static class SpecParser
 
     private static bool IsValidIdentifier(string value)
     {
-        if (value.Length == 0)
-        {
-            return false;
-        }
-
-        if (!char.IsLetter(value[0]) && value[0] != '_')
+        if (value.Length == 0 || !SpecSyntaxRules.IsAsciiIdentStart(value[0]))
         {
             return false;
         }
 
         for (int i = 1; i < value.Length; i++)
         {
-            if (!char.IsLetterOrDigit(value[i]) && value[i] != '_')
+            if (!SpecSyntaxRules.IsAsciiIdentPart(value[i]))
             {
                 return false;
             }
@@ -191,7 +171,7 @@ public static class SpecParser
         foreach (string segment in rawParams.Split(',', StringSplitOptions.TrimEntries))
         {
             int colon = segment.IndexOf(':', StringComparison.Ordinal);
-            if (colon <= 0 || colon == segment.Length - 1)
+            if (!SpecSyntaxRules.IsValidParamColonIndex(colon, segment.Length))
             {
                 throw new SpecParseException($"Invalid parameter declaration '{segment}'. Expected 'name: type'.", lineNumber);
             }
@@ -289,7 +269,7 @@ public static class SpecParser
     private static bool TryUnwrapBackticks(string value, out string inner)
     {
         inner = string.Empty;
-        if (value.Length < 3 || value[0] != '`' || value[^1] != '`')
+        if (value.Length == 0 || !SpecSyntaxRules.IsValidBacktickBounds(value.Length, value[0], value[^1]))
         {
             return false;
         }
@@ -343,7 +323,7 @@ public static class SpecParser
     {
         public string Name { get; set; } = string.Empty;
 
-        public Section Section { get; set; } = Section.Header;
+        public SpecSectionKind Section { get; set; } = SpecSectionKind.Header;
 
         public List<string> SummaryLines { get; } = [];
 
