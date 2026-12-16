@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Floorplan/Floorplan.csproj" />
+    <Project Path="src/Floorplan.Analyzers/Floorplan.Analyzers.csproj" />
+    <Project Path="src/Floorplan.Tool/Floorplan.Tool.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Floorplan.Tests/Floorplan.Tests.csproj" />
+  </Folder>
+</Solution>

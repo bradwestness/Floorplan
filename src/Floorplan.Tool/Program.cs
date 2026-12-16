@@ -1,0 +1,135 @@
+using System.Text.Json;
+using Floorplan.Spec;
+
+namespace Floorplan.Tool;
+
+/// <summary>
+/// Entry point for the <c>dotnet fp</c> Floorplan verification CLI.
+/// </summary>
+public static class Program
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+    };
+
+    /// <summary>
+    /// Runs the CLI against the provided command-line arguments.
+    /// </summary>
+    /// <param name="args">Command-line arguments.</param>
+    /// <returns>Zero on success; non-zero on usage or verification errors.</returns>
+    public static int Main(string[] args) => Run(args, Console.Out, Console.Error);
+
+    internal static int Run(string[] args, TextWriter stdout, TextWriter stderr)
+    {
+        if (args.Length == 0 || args[0] is "-h" or "--help" or "help")
+        {
+            PrintUsage(stdout);
+            return 0;
+        }
+
+        if (args[0] is "-v" or "--version" or "version")
+        {
+            stdout.WriteLine("floorplan 0.1.0");
+            return 0;
+        }
+
+        return args[0] switch
+        {
+            "parse" => RunParse(args[1..], stdout, stderr),
+            "check" => RunCheck(args[1..], stdout, stderr),
+            _ => PrintUnknownCommand(args[0], stderr),
+        };
+    }
+
+    private static int RunParse(string[] args, TextWriter stdout, TextWriter stderr)
+    {
+        if (args.Length != 1)
+        {
+            stderr.WriteLine("Usage: dotnet fp parse <spec.cs.md>");
+            return 2;
+        }
+
+        string path = args[0];
+        if (!File.Exists(path))
+        {
+            stderr.WriteLine($"Spec file not found: {path}");
+            return 1;
+        }
+
+        try
+        {
+            FloorplanSpec spec = SpecParser.Parse(File.ReadAllText(path));
+            stdout.WriteLine(JsonSerializer.Serialize(spec, JsonOptions));
+            return 0;
+        }
+        catch (SpecParseException ex)
+        {
+            stderr.WriteLine($"{path}: {ex.Message}");
+            return 1;
+        }
+    }
+
+    private static int RunCheck(string[] args, TextWriter stdout, TextWriter stderr)
+    {
+        string target = args.Length > 0 ? args[0] : ".";
+        List<string> files = DiscoverSpecFiles(target);
+        if (files.Count == 0)
+        {
+            stderr.WriteLine($"No *.cs.md specification files found under '{target}'.");
+            return 1;
+        }
+
+        int failures = 0;
+        foreach (string file in files)
+        {
+            try
+            {
+                FloorplanSpec spec = SpecParser.Parse(File.ReadAllText(file));
+                stdout.WriteLine($"OK   {file} ({spec.Name}: {spec.Functions.Count} behavior(s))");
+            }
+            catch (SpecParseException ex)
+            {
+                stderr.WriteLine($"FAIL {file}: {ex.Message}");
+                failures++;
+            }
+        }
+
+        return failures == 0 ? 0 : 1;
+    }
+
+    private static List<string> DiscoverSpecFiles(string target)
+    {
+        if (File.Exists(target))
+        {
+            return [target];
+        }
+
+        if (!Directory.Exists(target))
+        {
+            return [];
+        }
+
+        return Directory
+            .EnumerateFiles(target, "*.cs.md", SearchOption.AllDirectories)
+            .OrderBy(static p => p, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    private static void PrintUsage(TextWriter stdout)
+    {
+        stdout.WriteLine("Floorplan (dotnet fp) — Agent-first Executable Markdown (*.cs.md) verifier for .NET");
+        stdout.WriteLine();
+        stdout.WriteLine("Usage:");
+        stdout.WriteLine("  dotnet fp parse <spec.cs.md>   Parse a spec and print its JSON AST");
+        stdout.WriteLine("  dotnet fp check [path]         Validate all *.cs.md specs under a file or directory");
+        stdout.WriteLine("  dotnet fp --version            Print CLI version");
+        stdout.WriteLine("  dotnet fp --help               Show this help");
+    }
+
+    private static int PrintUnknownCommand(string command, TextWriter stderr)
+    {
+        stderr.WriteLine($"Unknown command '{command}'. Run 'dotnet fp --help' for usage.");
+        return 2;
+    }
+}
