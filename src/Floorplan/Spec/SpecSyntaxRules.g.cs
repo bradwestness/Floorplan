@@ -23,6 +23,7 @@ public static class SpecSyntaxRules
         {
             "Permissions" => SpecSectionKind.Permissions,
             "Limits" => SpecSectionKind.Limits,
+            "States" => SpecSectionKind.States,
             "Behavior" => SpecSectionKind.Behavior,
             _ => SpecSectionKind.Other,
         };
@@ -110,13 +111,14 @@ public static class SpecSyntaxRules
     }
 
     /// <summary>
-    /// Returns <see langword="true"/> when a forward-slash-normalized path lies under <c>/bin/</c> or <c>/obj/</c>.
+    /// Returns <see langword="true"/> when a forward-slash-normalized path lies under <c>/bin/</c>, <c>/obj/</c>, or <c>/.floorplan-cache/</c>.
     /// </summary>
     /// <param name="normalizedPath">Path normalized to forward slashes.</param>
-    /// <returns><see langword="true"/> for build output paths; otherwise <see langword="false"/>.</returns>
+    /// <returns><see langword="true"/> for build/cache paths; otherwise <see langword="false"/>.</returns>
     public static bool IsBuildArtifactPath(string normalizedPath)
     {
         return normalizedPath.Contains("/bin/", StringComparison.Ordinal)
-            || normalizedPath.Contains("/obj/", StringComparison.Ordinal);
+            || normalizedPath.Contains("/obj/", StringComparison.Ordinal)
+            || normalizedPath.Contains("/.floorplan-cache/", StringComparison.Ordinal);
     }
 }

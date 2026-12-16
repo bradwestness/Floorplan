@@ -14,6 +14,9 @@ public enum SpecSectionKind
     /// <summary><c>## Limits</c> verification and budget section.</summary>
     Limits,
 
+    /// <summary><c>## States</c> Mermaid <c>stateDiagram-v2</c> finite state machine section.</summary>
+    States,
+
     /// <summary><c>## Behavior</c> public API and contract section.</summary>
     Behavior,
 
@@ -41,12 +44,20 @@ public enum OverflowMode
 /// <param name="Permissions">Declared capability allowlist from <c>## Permissions</c>.</param>
 /// <param name="Functions">Publicly specified operations under <c>## Behavior</c>.</param>
 /// <param name="Overflow">Declared arithmetic overflow verification mode from <c>## Limits</c>.</param>
+/// <param name="StateMachines">Optional Mermaid <c>stateDiagram-v2</c> finite state machines declared in the spec.</param>
 public sealed record FloorplanSpec(
     string Name,
     string Summary,
     IReadOnlyList<string> Permissions,
     IReadOnlyList<SpecFunction> Functions,
-    OverflowMode Overflow = OverflowMode.Unbounded);
+    OverflowMode Overflow = OverflowMode.Unbounded,
+    IReadOnlyList<SpecStateMachine>? StateMachines = null)
+{
+    /// <summary>
+    /// Gets the finite state machines declared in the specification (empty when none are present).
+    /// </summary>
+    public IReadOnlyList<SpecStateMachine> StateMachines { get; init; } = StateMachines ?? [];
+}
 
 /// <summary>
 /// A single function or operation declared under <c>## Behavior</c>.

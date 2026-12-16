@@ -1,7 +1,4 @@
-using System.Collections.Concurrent;
 using System.Diagnostics;
-using System.Security.Cryptography;
-using System.Text;
 
 namespace Floorplan.Verification;
 
@@ -34,24 +31,32 @@ public sealed record Z3Verdict(
     bool FromCache = false);
 
 /// <summary>
-/// Invokes the local <c>z3</c> SMT solver over stdin/stdout with SHA-256 content-addressed caching.
+/// Invokes the local <c>z3</c> SMT solver over stdin/stdout with SHA-256 content-addressed
+/// in-memory and optional on-disk (<c>.floorplan-cache/</c>) proof caching.
 /// </summary>
 public sealed class Z3Solver
 {
     private readonly string _z3Executable;
     private readonly int _timeoutSeconds;
-    private readonly ConcurrentDictionary<string, Z3Verdict> _cache = new(StringComparer.Ordinal);
+    private readonly ProofCache _cache;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Z3Solver"/> class.
     /// </summary>
     /// <param name="z3Executable">Executable name or path for Z3 (defaults to <c>z3</c> on <c>PATH</c>).</param>
     /// <param name="timeoutSeconds">Per-query solver timeout in seconds.</param>
-    public Z3Solver(string z3Executable = "z3", int timeoutSeconds = 10)
+    /// <param name="cacheDirectory">Optional directory for persistent disk proof caching (e.g. <c>.floorplan-cache</c>).</param>
+    public Z3Solver(string z3Executable = "z3", int timeoutSeconds = 10, string? cacheDirectory = null)
     {
         _z3Executable = z3Executable;
         _timeoutSeconds = BudgetRules.ClampTimeoutSeconds(timeoutSeconds, 1, 120);
+        _cache = new ProofCache(cacheDirectory);
     }
+
+    /// <summary>
+    /// Gets the resolved on-disk proof cache directory, or <see langword="null"/> when disk caching is disabled.
+    /// </summary>
+    public string? CacheDirectory => _cache.CacheDirectory;
 
     /// <summary>
     /// Executes an SMT-LIB2 query checking whether a negated verification condition is unsatisfiable.
@@ -62,16 +67,16 @@ public sealed class Z3Solver
     {
         ArgumentNullException.ThrowIfNull(smtScript);
 
-        string cacheKey = ComputeHash(smtScript);
-        if (_cache.TryGetValue(cacheKey, out Z3Verdict? cached))
+        string cacheKey = ProofCache.ComputeKey(smtScript);
+        if (_cache.TryGet(cacheKey, out Z3Verdict? cached))
         {
-            return cached with { FromCache = true };
+            return cached;
         }
 
         Z3Verdict verdict = ExecuteZ3(smtScript);
         if (verdict.Status == Z3Status.Proved)
         {
-            _cache[cacheKey] = verdict;
+            _cache.StoreProved(cacheKey, verdict);
         }
 
         return verdict;
@@ -120,16 +125,23 @@ public sealed class Z3Solver
                 return new Z3Verdict(Z3Status.Unknown, new Dictionary<string, string>(StringComparer.Ordinal), "Failed to launch z3 process.");
             }
 
-            process.StandardInput.Write(smtScript);
-            process.StandardInput.Close();
-
-            string stdout = process.StandardOutput.ReadToEnd();
-            string stderr = process.StandardError.ReadToEnd();
+            StreamWriter standardInput = process.StandardInput;
+            Task<string> stdoutTask = process.StandardOutput.ReadToEndAsync();
+            Task<string> stderrTask = process.StandardError.ReadToEndAsync();
+            Task<bool> stdinTask = Task.Run(() => TryWriteScriptAndCloseStdin(standardInput, smtScript));
 
             if (!process.WaitForExit((_timeoutSeconds + 5) * 1000))
             {
-                process.Kill(entireProcessTree: true);
+                _ = TryTerminateProcess(process);
+                _ = TryDrainTasks(stdinTask, stdoutTask, stderrTask);
                 return new Z3Verdict(Z3Status.Unknown, new Dictionary<string, string>(StringComparer.Ordinal), "z3 timed out.");
+            }
+
+            if (!TryCollectOutput(stdinTask, stdoutTask, stderrTask, out string stdout, out string stderr))
+            {
+                _ = TryTerminateProcess(process);
+                _ = TryDrainTasks(stdinTask, stdoutTask, stderrTask);
+                return new Z3Verdict(Z3Status.Unknown, new Dictionary<string, string>(StringComparer.Ordinal), "z3 timed out draining output streams.");
             }
 
             Z3Verdict parsed = ParseOutput(stdout);
@@ -143,6 +155,97 @@ public sealed class Z3Solver
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
         {
             return new Z3Verdict(Z3Status.Unknown, new Dictionary<string, string>(StringComparer.Ordinal), $"Unable to execute '{_z3Executable}': {ex.Message}");
+        }
+    }
+
+    private static bool TryWriteScriptAndCloseStdin(StreamWriter standardInput, string smtScript)
+    {
+        bool wroteAll = false;
+        bool closed = false;
+        try
+        {
+            standardInput.Write(smtScript);
+            wroteAll = true;
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+        {
+            return false;
+        }
+        finally
+        {
+            closed = TryCloseStdin(standardInput);
+        }
+
+        return wroteAll && closed;
+    }
+
+    private static bool TryCloseStdin(StreamWriter standardInput)
+    {
+        try
+        {
+            standardInput.Close();
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+        {
+            return false;
+        }
+    }
+
+    private static bool TryCollectOutput(
+        Task stdinTask,
+        Task<string> stdoutTask,
+        Task<string> stderrTask,
+        out string stdout,
+        out string stderr)
+    {
+        try
+        {
+            if (!Task.WaitAll([stdinTask, stdoutTask, stderrTask], millisecondsTimeout: 5000))
+            {
+                stdout = string.Empty;
+                stderr = string.Empty;
+                return false;
+            }
+
+            stdout = stdoutTask.GetAwaiter().GetResult();
+            stderr = stderrTask.GetAwaiter().GetResult();
+            return true;
+        }
+        catch (AggregateException)
+        {
+            stdout = string.Empty;
+            stderr = string.Empty;
+            return false;
+        }
+    }
+
+    private static bool TryTerminateProcess(Process process)
+    {
+        try
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+            }
+
+            return process.WaitForExit(1000);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            return false;
+        }
+    }
+
+    private static bool TryDrainTasks(Task stdinTask, Task<string> stdoutTask, Task<string> stderrTask)
+    {
+        try
+        {
+            return Task.WaitAll([stdinTask, stdoutTask, stderrTask], millisecondsTimeout: 1000);
+        }
+        catch (AggregateException)
+        {
+            return false;
         }
     }
 
@@ -216,11 +319,5 @@ public sealed class Z3Solver
         }
 
         return raw;
-    }
-
-    private static string ComputeHash(string input)
-    {
-        byte[] bytes = SHA256.HashData(Encoding.UTF8.GetBytes(input));
-        return Convert.ToHexString(bytes);
     }
 }

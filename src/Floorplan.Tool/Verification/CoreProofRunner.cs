@@ -46,7 +46,9 @@ internal static class CoreProofRunner
         await BoundaryCheckRunner.RunAsync(compilation, issues).ConfigureAwait(false);
 
         int proved = 0;
+        int cached = 0;
         int exampleRows = 0;
+        int stateMachinesVerified = 0;
         Dictionary<string, CoreBinding> coreMap = CoreDiscovery.DiscoverFloorplanCores(compilation);
 
         foreach ((string specPath, FloorplanSpec spec) in parsedSpecs)
@@ -54,6 +56,11 @@ internal static class CoreProofRunner
             string specFileName = Path.GetFileName(specPath);
             if (!coreMap.TryGetValue(specFileName, out CoreBinding? core))
             {
+                foreach (SpecStateMachine fsm in spec.StateMachines)
+                {
+                    FsmGraphChecker.CheckStructure(specFileName, fsm, issues);
+                }
+
                 issues.Add(new VerifyIssue(
                     "binding",
                     specFileName,
@@ -63,10 +70,28 @@ internal static class CoreProofRunner
             }
 
             OverflowMode effectiveOverflow = forceOverflowCheck ? OverflowMode.Checked : spec.Overflow;
-            VerifySpecAgainstCore(compilation, specFileName, spec, core, effectiveOverflow, solver, issues, ref proved, ref exampleRows);
+            VerifySpecAgainstCore(
+                compilation,
+                specFileName,
+                spec,
+                core,
+                effectiveOverflow,
+                solver,
+                issues,
+                ref proved,
+                ref cached,
+                ref exampleRows,
+                ref stateMachinesVerified);
         }
 
-        return new VerifyReport(issues.Count == 0, parsedSpecs.Count, proved, exampleRows, issues);
+        return new VerifyReport(
+            issues.Count == 0,
+            parsedSpecs.Count,
+            proved,
+            exampleRows,
+            issues,
+            cached,
+            stateMachinesVerified);
     }
 
     private static void VerifySpecAgainstCore(
@@ -78,7 +103,9 @@ internal static class CoreProofRunner
         Z3Solver solver,
         List<VerifyIssue> issues,
         ref int proved,
-        ref int exampleRows)
+        ref int cached,
+        ref int exampleRows,
+        ref int stateMachinesVerified)
     {
         foreach (SpecFunction fn in spec.Functions)
         {
@@ -106,7 +133,8 @@ internal static class CoreProofRunner
                 methodSyntax,
                 overflowMode,
                 solver,
-                issues);
+                issues,
+                ref cached);
 
             if (fn.Examples is not null && fn.Examples.Rows.Count > 0)
             {
@@ -120,6 +148,20 @@ internal static class CoreProofRunner
                     issues.Add(new VerifyIssue("examples", specFileName, fn.Name, failure));
                 }
             }
+        }
+
+        if (spec.StateMachines.Count > 0)
+        {
+            stateMachinesVerified += FsmVerifier.VerifyStateMachines(
+                compilation,
+                specFileName,
+                spec,
+                core,
+                overflowMode,
+                solver,
+                issues,
+                ref proved,
+                ref cached);
         }
     }
 }

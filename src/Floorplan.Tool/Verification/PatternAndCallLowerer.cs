@@ -5,8 +5,8 @@ using Microsoft.CodeAnalysis.Operations;
 namespace Floorplan.Tool.Verification;
 
 /// <summary>
-/// Lowers Roslyn <c>switch</c> expressions, C# patterns, struct property reads,
-/// pure <c>string</c> member operations, and cross-<c>[FloorplanCore]</c> calls to SMT-LIB2.
+/// Lowers struct property reads, pure <c>string</c> member operations,
+/// and cross-<c>[FloorplanCore]</c> calls to SMT-LIB2.
 /// </summary>
 internal static class PatternAndCallLowerer
 {
@@ -53,65 +53,6 @@ internal static class PatternAndCallLowerer
         }
 
         throw new NotSupportedException($"Method call '{target.ContainingType?.Name}.{target.Name}' is not yet supported in SMT.");
-    }
-
-    public static LoweredValue LowerSwitchExpression(
-        ISwitchExpressionOperation switchExpr,
-        Func<IOperation, string, LoweredValue> lowerExprWithPath,
-        string pathCondition)
-    {
-        string scrutinee = lowerExprWithPath(switchExpr.Value, pathCondition).RequireScalar();
-        ImmutableArray<ISwitchExpressionArmOperation> arms = switchExpr.Arms;
-
-        if (arms.Length == 0)
-        {
-            throw new NotSupportedException("Switch expression must contain at least one arm.");
-        }
-
-        var loweredArms = new List<(string Condition, LoweredValue Value)>(arms.Length);
-        string remainingPath = pathCondition;
-
-        foreach (ISwitchExpressionArmOperation arm in arms)
-        {
-            string cond = LowerPattern(arm.Pattern, scrutinee, op => lowerExprWithPath(op, remainingPath).RequireScalar());
-            if (arm.Guard is not null)
-            {
-                string guardSmt = lowerExprWithPath(arm.Guard, ScalarOpLowerer.ConjoinPath(remainingPath, cond)).RequireScalar();
-                cond = $"(and {cond} {guardSmt})";
-            }
-
-            string armPath = ScalarOpLowerer.ConjoinPath(remainingPath, cond);
-            LoweredValue armVal = lowerExprWithPath(arm.Value, armPath);
-            loweredArms.Add((cond, armVal));
-            remainingPath = ScalarOpLowerer.ConjoinPath(remainingPath, $"(not {cond})");
-        }
-
-        LoweredValue current = loweredArms[^1].Value;
-        for (int i = loweredArms.Count - 2; i >= 0; i--)
-        {
-            current = StructSmtHelper.MergeConditional(loweredArms[i].Condition, loweredArms[i].Value, current);
-        }
-
-        return current;
-    }
-
-    public static string LowerPattern(
-        IPatternOperation pattern,
-        string scrutinee,
-        Func<IOperation, string> lowerExpr)
-    {
-        return pattern switch
-        {
-            IDiscardPatternOperation => "true",
-            IConstantPatternOperation constPat => $"(= {scrutinee} {lowerExpr(constPat.Value)})",
-            IBinaryPatternOperation binPat when binPat.OperatorKind == BinaryOperatorKind.Or =>
-                $"(or {LowerPattern(binPat.LeftPattern, scrutinee, lowerExpr)} {LowerPattern(binPat.RightPattern, scrutinee, lowerExpr)})",
-            IBinaryPatternOperation binPat when binPat.OperatorKind == BinaryOperatorKind.And =>
-                $"(and {LowerPattern(binPat.LeftPattern, scrutinee, lowerExpr)} {LowerPattern(binPat.RightPattern, scrutinee, lowerExpr)})",
-            INegatedPatternOperation negPat => $"(not {LowerPattern(negPat.Pattern, scrutinee, lowerExpr)})",
-            IRelationalPatternOperation relPat => LowerRelationalPattern(relPat, scrutinee, lowerExpr),
-            _ => throw new NotSupportedException($"Pattern kind '{pattern.Kind}' is not supported in SMT."),
-        };
     }
 
     private static LoweredValue LowerStringInvocation(
@@ -204,21 +145,5 @@ internal static class PatternAndCallLowerer
         }
 
         return false;
-    }
-
-    private static string LowerRelationalPattern(
-        IRelationalPatternOperation relPat,
-        string scrutinee,
-        Func<IOperation, string> lowerExpr)
-    {
-        string value = lowerExpr(relPat.Value);
-        return relPat.OperatorKind switch
-        {
-            BinaryOperatorKind.LessThan => $"(< {scrutinee} {value})",
-            BinaryOperatorKind.LessThanOrEqual => $"(<= {scrutinee} {value})",
-            BinaryOperatorKind.GreaterThan => $"(> {scrutinee} {value})",
-            BinaryOperatorKind.GreaterThanOrEqual => $"(>= {scrutinee} {value})",
-            _ => throw new NotSupportedException($"Relational pattern operator '{relPat.OperatorKind}' is not supported in SMT."),
-        };
     }
 }

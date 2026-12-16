@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Persistent content-addressed SHA-256 on-disk Z3 proof cache (`.floorplan-cache/` with atomic writes, LF/CRLF normalization, corruption recovery, `--no-cache`, and `--cache-dir <dir>` in `dotnet fp verify`).
+- Exhaustive Mermaid `stateDiagram-v2` finite state machine parsing (`## States`, `SpecStateMachine`, `MermaidStateDiagramParser`), structural graph checks (determinism, reachability, dead-ends, livelock traps), C# tuple & property pattern `switch` lowering (`PatternLowerer`), and exhaustive Z3 FSM verification across `(TState, TState) -> bool`, `(TState, TEvent) -> bool`, `(TState, TEvent) -> TState`, and `(TState, TEvent) -> readonly record struct(bool, TState)` implementations with enum-decoded counterexamples.
 - `decimal` exact Z3 `Real` arithmetic, `readonly record struct` scalarization (input fields, constructed outputs, `default`, and Markdown table struct literals), path-sensitive `Overflow: checked` / `--overflow` proof obligations (signed `int`/`long` overflow, unary negation overflow, division by zero, `MinValue / -1`, short-circuit `&&`/`||`, and `switch` arm guards), and cross-`[FloorplanCore]` modular helper composition with cycle detection.
 - SMT-LIB2 `String` theory (`len`, `starts_with`, `ends_with`, `contains`), `enum` constant resolution, `char` literals, and C# `switch` expression / pattern lowering in `ContractExprParser`, `SmtEncoder`, `CSharpBodyLowerer`, `PatternAndCallLowerer`, and `ExampleTableRunner`.
 - Spec-driven self-verification across `src/Floorplan` and `src/Floorplan.Tool` (**5 specs, 61 Z3 proofs, 79 example rows**):

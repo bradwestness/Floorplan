@@ -93,6 +93,19 @@ internal static class StructSmtHelper
         return LoweredValue.FromScalar(DefaultScalarSmt(type));
     }
 
+    public static LoweredValue? TryLowerCompositeExpression(
+        IOperation expr,
+        Func<IOperation, LoweredValue> lowerExpr)
+    {
+        return expr switch
+        {
+            IDefaultValueOperation defOp when defOp.Type is not null => CreateDefaultValue(defOp.Type),
+            IObjectCreationOperation creation => LowerObjectCreation(creation, lowerExpr),
+            ITupleOperation tuple => LowerTuple(tuple, lowerExpr),
+            _ => null,
+        };
+    }
+
     public static LoweredValue LowerObjectCreation(
         IObjectCreationOperation creation,
         Func<IOperation, LoweredValue> lowerExpr)
@@ -137,6 +150,20 @@ internal static class StructSmtHelper
         }
 
         return LoweredValue.FromStruct(fields.ToImmutable());
+    }
+
+    public static LoweredValue LowerTuple(
+        ITupleOperation tuple,
+        Func<IOperation, LoweredValue> lowerExpr)
+    {
+        ImmutableDictionary<string, string>.Builder elements =
+            ImmutableDictionary.CreateBuilder<string, string>(StringComparer.Ordinal);
+        for (int i = 0; i < tuple.Elements.Length; i++)
+        {
+            elements[$"Item{i + 1}"] = lowerExpr(tuple.Elements[i]).RequireScalar();
+        }
+
+        return LoweredValue.FromStruct(elements.ToImmutable());
     }
 
     public static LoweredValue MergeConditional(string condition, LoweredValue whenTrue, LoweredValue whenFalse)

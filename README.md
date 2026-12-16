@@ -42,9 +42,9 @@ Determines whether an order refund is permitted.
 
 | Package | Role |
 | :--- | :--- |
-| **`Floorplan`** | Core `*.cs.md` parser, contract AST + SMT-LIB2 encoder, Z3 subprocess solver + proof cache, `[FloorplanCore]` / `[FloorplanCapability]` / `[FloorplanShell]` attributes, and self-verified `BudgetRules.g.cs` (`net10.0;net11.0`, zero runtime NuGet dependencies) |
+| **`Floorplan`** | Core `*.cs.md` parser (including Mermaid `stateDiagram-v2`), contract AST + SMT-LIB2 encoder, Z3 subprocess solver + persistent `.floorplan-cache/` SHA-256 proof cache, `[FloorplanCore]` / `[FloorplanCapability]` / `[FloorplanShell]` attributes, and self-verified rule cores (`net10.0;net11.0`, zero runtime NuGet dependencies) |
 | **`Floorplan.Analyzers`** | Roslyn 3-tier boundary & capability analyzers (`FP0001`–`FP0004`, active on `*.g.cs`) and `*.cs.md` → `*.g.cs` incremental source generator (`netstandard2.0`) |
-| **`Floorplan.Tool`** | `dotnet fp` CLI tool (`init`, `guide`, `verify`, `parse`, `check`) running Roslyn boundary checks, Z3 formal proofs, and Markdown example tables (`net10.0`) |
+| **`Floorplan.Tool`** | `dotnet fp` CLI tool (`init`, `guide`, `verify`, `parse`, `check`) running Roslyn boundary checks, disk-cached Z3 formal proofs, Mermaid `stateDiagram-v2` exhaustive FSM verification, and Markdown example tables (`net10.0`) |
 
 ## Quick Start
 

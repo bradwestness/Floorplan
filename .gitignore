@@ -485,3 +485,6 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Floorplan persistent Z3 proof cache
+.floorplan-cache/
