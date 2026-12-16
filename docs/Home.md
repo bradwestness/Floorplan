@@ -20,3 +20,4 @@ Run `dotnet fp guide [all|spec|core|workflow]` at any time to print the referenc
 ## Documentation
 
 - [Spec Format (`*.cs.md`)](Spec-Format)
+- [Floorplan VerifiedMark Profile (`floorplan-dotnet/0.1`)](VerifiedMark-Profile) — Normative .NET / Roslyn extension profile on top of [VerifiedMark Core `v0.1`](https://github.com/bradwestness/verifiedmark/blob/main/SPEC.md).
