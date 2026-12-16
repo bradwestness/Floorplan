@@ -19,12 +19,23 @@ public static class SpecSyntaxRules
     /// <returns>Classified <see cref="SpecSectionKind"/>.</returns>
     public static SpecSectionKind ClassifySectionHeading(string heading)
     {
+        if (heading.StartsWith("Sequence:", StringComparison.Ordinal))
+        {
+            return SpecSectionKind.Sequence;
+        }
+
         return heading switch
         {
             "Permissions" => SpecSectionKind.Permissions,
+            "Constants" => SpecSectionKind.Constants,
+            "Invariants" => SpecSectionKind.Invariants,
             "Limits" => SpecSectionKind.Limits,
-            "States" => SpecSectionKind.States,
+            "States" or "State Machine" => SpecSectionKind.States,
             "Behavior" => SpecSectionKind.Behavior,
+            "Interface" => SpecSectionKind.Interface,
+            "Tests" => SpecSectionKind.Tests,
+            "Expect Failure" => SpecSectionKind.ExpectFailure,
+            "Sequence" => SpecSectionKind.Sequence,
             _ => SpecSectionKind.Other,
         };
     }
@@ -122,5 +133,22 @@ public static class SpecSyntaxRules
         return normalizedPath.Contains("/bin/", StringComparison.Ordinal)
             || normalizedPath.Contains("/obj/", StringComparison.Ordinal)
             || normalizedPath.Contains("/.floorplan-cache/", StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Returns <see langword="true"/> when a <c>@file(...)</c> fixture path is non-empty, relative,
+    /// and contains no drive specifier or parent-directory traversal.
+    /// </summary>
+    /// <param name="path">Raw path extracted from <c>@file("...")</c>.</param>
+    /// <returns><see langword="true"/> if safe; otherwise <see langword="false"/>.</returns>
+    public static bool IsSafeRelativeFixturePath(string path)
+    {
+        return path.Length > 0
+            && !path.StartsWith(" ", StringComparison.Ordinal)
+            && !path.EndsWith(" ", StringComparison.Ordinal)
+            && !path.StartsWith("/", StringComparison.Ordinal)
+            && !path.StartsWith("\\", StringComparison.Ordinal)
+            && !path.Contains("..", StringComparison.Ordinal)
+            && !path.Contains(":", StringComparison.Ordinal);
     }
 }

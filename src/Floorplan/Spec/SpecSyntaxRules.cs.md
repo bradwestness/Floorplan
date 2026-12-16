@@ -9,20 +9,33 @@ Z3-proved classification and bounds predicates used by Floorplan's `*.cs.md` par
 
 ### `ClassifySectionHeading(heading: string) -> SpecSectionKind`
 
-Classifies a level-2 Markdown heading inside a `*.cs.md` document.
+Classifies a level-2 Markdown heading inside a VerifiedMark `*.cs.md` document.
 
 - When `heading == "Permissions"`, returns `result == SpecSectionKind.Permissions`
+- When `heading == "Constants"`, returns `result == SpecSectionKind.Constants`
+- When `heading == "Invariants"`, returns `result == SpecSectionKind.Invariants`
 - When `heading == "Limits"`, returns `result == SpecSectionKind.Limits`
-- When `heading == "States"`, returns `result == SpecSectionKind.States`
+- When `heading == "States" or heading == "State Machine"`, returns `result == SpecSectionKind.States`
 - When `heading == "Behavior"`, returns `result == SpecSectionKind.Behavior`
-- When `heading != "Permissions" and heading != "Limits" and heading != "States" and heading != "Behavior"`, returns `result == SpecSectionKind.Other`
+- When `heading == "Interface"`, returns `result == SpecSectionKind.Interface`
+- When `heading == "Tests"`, returns `result == SpecSectionKind.Tests`
+- When `heading == "Expect Failure"`, returns `result == SpecSectionKind.ExpectFailure`
+- When `heading == "Sequence" or starts_with(heading, "Sequence:")`, returns `result == SpecSectionKind.Sequence`
 
 | heading | returns |
 | --- | --- |
 | "Permissions" | Permissions |
+| "Constants" | Constants |
+| "Invariants" | Invariants |
 | "Limits" | Limits |
 | "States" | States |
+| "State Machine" | States |
 | "Behavior" | Behavior |
+| "Interface" | Interface |
+| "Tests" | Tests |
+| "Expect Failure" | ExpectFailure |
+| "Sequence" | Sequence |
+| "Sequence: happy-path" | Sequence |
 | "Notes" | Other |
 
 ### `ClassifyOverflowMode(value: string) -> OverflowMode`
@@ -126,3 +139,18 @@ Identifies forward-slash-normalized paths inside `/bin/`, `/obj/`, or `/.floorpl
 | "src/Floorplan/obj/Debug/Foo.cs" | true |
 | "src/Floorplan/.floorplan-cache/abc.proof" | true |
 | "src/Floorplan/Spec/SpecParser.cs" | false |
+
+### `IsSafeRelativeFixturePath(path: string) -> bool`
+
+Rejects empty, leading/trailing-space, absolute, drive-qualified, or parent-traversing `@file(...)` fixture paths.
+
+- Returns `result == (len(path) > 0 and not starts_with(path, " ") and not ends_with(path, " ") and not starts_with(path, "/") and not starts_with(path, "\\") and not contains(path, "..") and not contains(path, ":"))`
+
+| path | returns |
+| --- | --- |
+| "fixtures/escaped.html" | true |
+| "../secret.txt" | false |
+| "/etc/passwd" | false |
+| " /etc/passwd" | false |
+| "C:\\secret.txt" | false |
+| "" | false |

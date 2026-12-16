@@ -116,16 +116,13 @@ All generated and agent-authored Floorplan implementations use the `*.g.cs` (or 
 
 ## Z3 Verification, Caching & Provisioning (`dotnet fp`)
 
-- **Roslyn `IOperation` Lowering (`CSharpBodyLowerer`):** Lowers `[FloorplanCore]` methods—including C# tuple/property-pattern `switch` expressions, bitwise/shift operators, and modular cross-`[FloorplanCore]` helper calls with cycle detection—directly into SMT-LIB2 verification conditions for contracts, path-sensitive `Overflow: checked` (`--overflow`), exact two's-complement wrapping `Overflow: bv32` / `bv64` (preserving explicit `checked(...)` and div/rem trap checks), and exhaustive Mermaid `stateDiagram-v2` FSM equivalence with enum-decoded counterexamples.
-- **Collectible Example Execution (`ExampleTableRunner`):** Compiles verified implementations into an isolated collectible `AssemblyLoadContext` to execute every Markdown example table row deterministically.
+- **Roslyn `IOperation` Lowering (`CSharpBodyLowerer`):** Lowers `[FloorplanCore]` methods—including C# tuple/property-pattern `switch` expressions, bitwise/shift operators, and modular cross-`[FloorplanCore]` helper calls with cycle detection—directly into SMT-LIB2 verification conditions for contracts (with `## Constants` substitution and automatic `## Invariants` entry assumptions & exit proof obligations), path-sensitive `Overflow: checked` (`--overflow`), exact two's-complement wrapping `Overflow: bv32` / `bv64` (preserving explicit `checked(...)` and div/rem trap checks), and exhaustive Mermaid `stateDiagram-v2` FSM + `- Terminal check:` equivalence with enum-decoded counterexamples.
+- **Collectible Example & Fuzz Execution (`ExampleTableRunner`, `FuzzRunner`):** Compiles verified implementations into an isolated collectible `AssemblyLoadContext` to execute every Markdown example table row and every `#### Fuzz (N runs, ...)` property deterministically with endpoint coverage and concrete failing witnesses.
 - **Persistent Proof Cache (`.floorplan-cache/`):** Persists SHA-256 content-addressed Z3 `Proved` verdicts normalized across LF/CRLF line endings with atomic writes and corruption recovery. Use `--no-cache` to bypass disk caching or `--cache-dir <dir>` to customize the cache path, and add `.floorplan-cache/` to `.gitignore`.
 - **Zero-Config Z3 Provisioning (`dotnet fp setup`):** Resolves `FLOORPLAN_Z3` → `PATH` → `~/.floorplan/tools/z3/`, automatically provisioning a pinned, SHA-256-verified Z3 binary on first run across Linux, macOS, and Windows (x64 & ARM64). Disable downloads in strictly offline environments with `--no-download` or `FLOORPLAN_NO_DOWNLOAD=1`.
 
 ---
 
-## Conformance Roadmap Toward VerifiedMark Core Level 2
+## VerifiedMark Conformance Status
 
-Floorplan currently conforms to **`verifiedmark-core/0.1` Level 1 + Closed-World Mermaid FSM** and **`verifiedmark-dotnet/0.1`**. Upcoming milestones tracked in [`ROADMAP.md`](https://github.com/bradwestness/Floorplan/blob/main/ROADMAP.md):
-
-- Per-function `#### State Machine` heading alongside `## States` / `## State Machine`
-- `## Constants`, `## Invariants`, `#### Fuzz`, and shared `verifiedmark/conformance/` fixture CI checks
+Floorplan conforms to **`verifiedmark-core/0.1` Level 2** (`## Constants`, `## Invariants`, `## States` / `## State Machine` / `#### State Machine` with `- Terminal check:`, `#### Fuzz`, `#### Case:` with safe `@file(...)`, `#### Scenario:`, `## Sequence:`, `## Interface`, `## Tests`, `## Expect Failure`) and **`verifiedmark-dotnet/0.1`**, continuously verified in CI against all 12 official [`verifiedmark/conformance/`](https://github.com/bradwestness/verifiedmark/tree/main/conformance) fixtures. Remaining runtime enhancements (such as virtualized `#### Scenario:` / `#### Simulate` execution via Faultline) are tracked in [`ROADMAP.md`](https://github.com/bradwestness/Floorplan/blob/main/ROADMAP.md).

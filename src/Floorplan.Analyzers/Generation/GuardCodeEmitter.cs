@@ -142,7 +142,7 @@ internal static class GuardCodeEmitter
                     break;
                 }
 
-                var lowerer = new GuardExprLowerer(compilation, method);
+                var lowerer = new GuardExprLowerer(compilation, method, spec.Constants);
                 if (!lowerer.TryLowerBoolean(ast, out string condition, out string? lowerError))
                 {
                     ReportInvalidGiven(context, specFilePath, fn.Name, rawClause, lowerError ?? "Unable to lower Given clause.");

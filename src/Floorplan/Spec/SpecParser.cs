@@ -1,7 +1,8 @@
 namespace Floorplan.Spec;
 
 /// <summary>
-/// Parses Executable Markdown (<c>*.cs.md</c>) Floorplan specifications into a <see cref="FloorplanSpec"/> AST.
+/// Parses Executable Markdown (<c>*.cs.md</c>) Floorplan / VerifiedMark Core v0.1 specifications
+/// into a <see cref="FloorplanSpec"/> AST.
 /// </summary>
 public static class SpecParser
 {
@@ -11,17 +12,22 @@ public static class SpecParser
     /// <param name="markdown">Raw Markdown specification content.</param>
     /// <returns>The parsed <see cref="FloorplanSpec"/>.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="markdown"/> is <see langword="null"/>.</exception>
-    /// <exception cref="SpecParseException">Thrown when the document violates Floorplan spec syntax.</exception>
+    /// <exception cref="SpecParseException">Thrown when the document violates VerifiedMark / Floorplan spec syntax.</exception>
     public static FloorplanSpec Parse(string markdown)
     {
         ArgumentNullException.ThrowIfNull(markdown);
+
+        if (markdown.Length > 0 && markdown[0] == '\uFEFF')
+        {
+            markdown = markdown[1..];
+        }
 
         string[] lines = markdown.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
         var state = new SpecParseState();
 
         for (int i = 0; i < lines.Length; i++)
         {
-            ProcessLine(state, lines[i].Trim(), i + 1);
+            ProcessLine(state, lines[i], lines[i].Trim(), i + 1);
         }
 
         if (state.InCodeFence)
@@ -43,12 +49,17 @@ public static class SpecParser
             state.Permissions,
             state.Functions,
             state.Overflow,
-            state.StateMachines);
+            state.StateMachines,
+            state.Constants,
+            state.Invariants,
+            state.Sequences,
+            state.ExpectFailure?.Build(),
+            state.DeclaredDocumentKind ?? SpecDocumentKind.Behavior);
     }
 
-    private static void ProcessLine(SpecParseState state, string trimmed, int lineNumber)
+    private static void ProcessLine(SpecParseState state, string rawLine, string trimmed, int lineNumber)
     {
-        if (HandleCodeFenceLine(state, trimmed, lineNumber))
+        if (HandleCodeFenceLine(state, rawLine, trimmed, lineNumber))
         {
             return;
         }
@@ -66,14 +77,15 @@ public static class SpecParser
         {
             state.EnsureNoPendingStateTarget();
             state.FlushFunction();
-            state.Section = SpecSyntaxRules.ClassifySectionHeading(trimmed[3..].Trim());
+            string rawHeading = trimmed[3..].Trim();
+            state.RegisterSectionHeading(SpecSyntaxRules.ClassifySectionHeading(rawHeading), rawHeading, lineNumber);
             return;
         }
 
         DispatchSectionLine(state, trimmed, lineNumber);
     }
 
-    private static bool HandleCodeFenceLine(SpecParseState state, string trimmed, int lineNumber)
+    private static bool HandleCodeFenceLine(SpecParseState state, string rawLine, string trimmed, int lineNumber)
     {
         int backticks = CountLeadingBackticks(trimmed);
         if (state.InCodeFence)
@@ -84,9 +96,9 @@ public static class SpecParser
                 return true;
             }
 
-            if (state.IsMermaidFence)
+            if (state.CaptureFenceLines)
             {
-                state.FenceLines.Add((trimmed, lineNumber));
+                state.FenceLines.Add((state.PreserveRawFenceLines ? rawLine : trimmed, lineNumber));
             }
 
             return true;
@@ -98,7 +110,8 @@ public static class SpecParser
             if (!info.Contains('`', StringComparison.Ordinal))
             {
                 bool isMermaid = string.Equals(info, "mermaid", StringComparison.OrdinalIgnoreCase);
-                state.BeginCodeFence(isMermaid, lineNumber, backticks);
+                bool isCaseFence = state.CurrentFunction?.CurrentCase?.PendingFenceKey is not null;
+                state.BeginCodeFence(isMermaid, isMermaid || isCaseFence, isCaseFence, lineNumber, backticks);
                 return true;
             }
         }
@@ -108,15 +121,35 @@ public static class SpecParser
 
     private static void CloseCodeFence(SpecParseState state)
     {
-        if (state.IsMermaidFence && state.Section is SpecSectionKind.States or SpecSectionKind.Behavior)
+        if (state.CurrentFunction?.CurrentCase is { PendingFenceKey: string caseKey } currentCase)
+        {
+            currentCase.Bindings[caseKey] = string.Join("\n", state.FenceLines.Select(static l => l.Line));
+            currentCase.PendingFenceKey = null;
+            state.EndCodeFence();
+            return;
+        }
+
+        if (state.IsMermaidFence && state.Section == SpecSectionKind.Sequence)
+        {
+            SpecLevel2Parser.TryRecordSequenceDiagram(state);
+            state.EndCodeFence();
+            return;
+        }
+
+        if (state.IsMermaidFence
+            && state.Section is SpecSectionKind.States or SpecSectionKind.Behavior or SpecSectionKind.Interface or SpecSectionKind.Tests)
         {
             SpecStateMachine? fsm = MermaidStateDiagramParser.TryParseBlock(
                 state.FenceLines,
                 state.PendingStateTargetMethod);
             if (fsm is not null)
             {
-                state.StateMachines.Add(fsm);
+                state.StateMachines.Add(fsm with { TerminalCheckMethod = state.PendingTerminalCheckMethod });
                 state.ClearPendingStateTarget();
+                if (state.CurrentFunction is { SubSection: FunctionSubSection.StateMachine } fn)
+                {
+                    fn.SubSection = FunctionSubSection.None;
+                }
             }
             else if (state.PendingStateTargetMethod is not null)
             {
@@ -142,78 +175,41 @@ public static class SpecParser
 
     private static void DispatchSectionLine(SpecParseState state, string trimmed, int lineNumber)
     {
-        if (state.Section == SpecSectionKind.Header)
+        switch (state.Section)
         {
-            if (trimmed.Length > 0)
-            {
-                state.SummaryLines.Add(trimmed);
-            }
+            case SpecSectionKind.Header:
+                if (trimmed.Length > 0)
+                {
+                    state.SummaryLines.Add(trimmed);
+                }
 
-            return;
-        }
-
-        if (state.Section == SpecSectionKind.Permissions)
-        {
-            ParsePermissionLine(state, trimmed);
-            return;
-        }
-
-        if (state.Section == SpecSectionKind.Limits)
-        {
-            ParseLimitLine(state, trimmed);
-            return;
-        }
-
-        if (state.Section == SpecSectionKind.States)
-        {
-            ParseStatesDirectiveLine(state, trimmed, lineNumber);
-            return;
-        }
-
-        if (state.Section == SpecSectionKind.Behavior)
-        {
-            ParseBehaviorLine(state, trimmed, lineNumber);
-        }
-    }
-
-    private static void ParseStatesDirectiveLine(SpecParseState state, string trimmed, int lineNumber)
-    {
-        if (!TryStripBulletPrefix(trimmed, "Verify:", out string raw))
-        {
-            return;
-        }
-
-        string methodName = raw.Trim('`', ' ');
-        if (!IsValidIdentifier(methodName))
-        {
-            throw new SpecParseException($"Invalid FSM target method identifier '{methodName}'.", lineNumber);
-        }
-
-        state.SetPendingStateTarget(methodName, lineNumber);
-    }
-
-    private static void ParsePermissionLine(SpecParseState state, string trimmed)
-    {
-        if (!TryStripBulletPrefix(trimmed, "Only:", out string raw))
-        {
-            return;
-        }
-
-        foreach (string item in raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            string cleaned = item.Trim('`', ' ');
-            if (cleaned.Length > 0)
-            {
-                state.Permissions.Add(cleaned);
-            }
-        }
-    }
-
-    private static void ParseLimitLine(SpecParseState state, string trimmed)
-    {
-        if (TryStripBulletPrefix(trimmed, "Overflow:", out string raw))
-        {
-            state.Overflow = SpecSyntaxRules.ClassifyOverflowMode(raw.Trim('`', ' ').ToLowerInvariant());
+                break;
+            case SpecSectionKind.Permissions:
+                SpecLevel2Parser.ParsePermissionLine(state, trimmed);
+                break;
+            case SpecSectionKind.Constants:
+                SpecLevel2Parser.ParseConstantLine(state, trimmed, lineNumber);
+                break;
+            case SpecSectionKind.Invariants:
+                SpecLevel2Parser.ParseInvariantLine(state, trimmed, lineNumber);
+                break;
+            case SpecSectionKind.Limits:
+                SpecLevel2Parser.ParseLimitLine(state, trimmed);
+                break;
+            case SpecSectionKind.States:
+                SpecLevel2Parser.ParseStateMachineDirective(state, trimmed, lineNumber);
+                break;
+            case SpecSectionKind.ExpectFailure:
+                SpecLevel2Parser.ParseExpectFailureLine(state, trimmed, lineNumber);
+                break;
+            case SpecSectionKind.Behavior:
+            case SpecSectionKind.Interface:
+            case SpecSectionKind.Tests:
+                ParseBehaviorLine(state, trimmed, lineNumber);
+                break;
+            case SpecSectionKind.Sequence:
+            case SpecSectionKind.Other:
+                break;
         }
     }
 
@@ -221,6 +217,7 @@ public static class SpecParser
     {
         if (trimmed.StartsWith("### ", StringComparison.Ordinal))
         {
+            state.EnsureNoPendingStateTarget();
             state.FlushFunction();
             state.CurrentFunction = ParseFunctionHeading(trimmed[4..].Trim(), lineNumber);
             return;
@@ -228,6 +225,18 @@ public static class SpecParser
 
         if (state.CurrentFunction is null || trimmed.Length == 0)
         {
+            return;
+        }
+
+        if (trimmed.StartsWith("#### ", StringComparison.Ordinal))
+        {
+            SpecLevel2Parser.BeginFunctionSubSection(state, state.CurrentFunction, trimmed[5..].Trim(), lineNumber);
+            return;
+        }
+
+        if (state.CurrentFunction.SubSection != FunctionSubSection.None)
+        {
+            SpecLevel2Parser.ParseFunctionSubSectionLine(state, state.CurrentFunction, trimmed, lineNumber);
             return;
         }
 
@@ -299,7 +308,13 @@ public static class SpecParser
                 throw new SpecParseException($"Invalid parameter declaration '{segment}'. Expected 'name: type'.", lineNumber);
             }
 
-            list.Add(new SpecParameter(segment[..colon].Trim(), segment[(colon + 1)..].Trim()));
+            string paramName = segment[..colon].Trim();
+            if (string.Equals(paramName, "result", StringComparison.Ordinal))
+            {
+                throw new SpecParseException("Parameter cannot be named 'result' (reserved for postconditions).", lineNumber);
+            }
+
+            list.Add(new SpecParameter(paramName, segment[(colon + 1)..].Trim()));
         }
 
         return list;
@@ -322,10 +337,24 @@ public static class SpecParser
         if (TryStripBulletPrefix(trimmed, "Returns ", out string returnsBody) && TryUnwrapBackticks(returnsBody, out string returnsExpr))
         {
             builder.Contracts.Add(new SpecContract(SpecContractKind.Returns, returnsExpr));
+            return;
+        }
+
+        if (TryStripBulletPrefix(trimmed, "Then ", out string thenBody) && TryUnwrapBackticks(thenBody, out string thenExpr))
+        {
+            string normalized = thenExpr.StartsWith("==", StringComparison.Ordinal)
+                || thenExpr.StartsWith("!=", StringComparison.Ordinal)
+                || thenExpr.StartsWith("<=", StringComparison.Ordinal)
+                || thenExpr.StartsWith(">=", StringComparison.Ordinal)
+                || thenExpr.StartsWith('<')
+                || thenExpr.StartsWith('>')
+                ? $"result {thenExpr}"
+                : thenExpr;
+            builder.Contracts.Add(new SpecContract(SpecContractKind.Returns, normalized));
         }
     }
 
-    private static bool TryStripBulletPrefix(string line, string keyword, out string remainder)
+    internal static bool TryStripBulletPrefix(string line, string keyword, out string remainder)
     {
         remainder = string.Empty;
         if (!line.StartsWith("- ", StringComparison.Ordinal))
@@ -389,7 +418,7 @@ public static class SpecParser
         return true;
     }
 
-    private static bool TryUnwrapBackticks(string value, out string inner)
+    internal static bool TryUnwrapBackticks(string value, out string inner)
     {
         inner = string.Empty;
         if (value.Length == 0 || !SpecSyntaxRules.IsValidBacktickBounds(value.Length, value[0], value[^1]))
@@ -431,6 +460,11 @@ public static class SpecParser
             throw new SpecParseException(
                 $"Example table row has {cells.Length} cells but header has {builder.TableHeaders.Length}.",
                 lineNumber);
+        }
+
+        foreach (string cell in cells)
+        {
+            SpecLevel2Parser.ValidateAtFileValue(cell, lineNumber);
         }
 
         builder.TableRows.Add(cells);

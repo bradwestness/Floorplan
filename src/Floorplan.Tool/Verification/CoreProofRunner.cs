@@ -1,8 +1,6 @@
 using Floorplan.Spec;
 using Floorplan.Verification;
-using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Floorplan.Tool.Verification;
 
@@ -61,6 +59,17 @@ internal static class CoreProofRunner
                     FsmGraphChecker.CheckStructure(specFileName, fsm, issues);
                 }
 
+                if (spec.DocumentKind is SpecDocumentKind.Interface or SpecDocumentKind.Tests)
+                {
+                    Dictionary<string, ContractExpr>? parsedConsts = InvariantContractHelper.TryParseConstants(specFileName, spec, issues);
+                    if (parsedConsts is not null)
+                    {
+                        _ = InvariantContractHelper.ResolveAndValidateInvariants(compilation, null, specFileName, spec, parsedConsts, issues);
+                    }
+
+                    continue;
+                }
+
                 issues.Add(new VerifyIssue(
                     "binding",
                     specFileName,
@@ -72,7 +81,7 @@ internal static class CoreProofRunner
             OverflowMode effectiveOverflow = forceOverflowCheck && spec.Overflow == OverflowMode.Unbounded
                 ? OverflowMode.Checked
                 : spec.Overflow;
-            VerifySpecAgainstCore(
+            SpecCoreVerifier.VerifySpecAgainstCore(
                 compilation,
                 specFileName,
                 spec,
@@ -94,76 +103,5 @@ internal static class CoreProofRunner
             issues,
             cached,
             stateMachinesVerified);
-    }
-
-    private static void VerifySpecAgainstCore(
-        CSharpCompilation compilation,
-        string specFileName,
-        FloorplanSpec spec,
-        CoreBinding core,
-        OverflowMode overflowMode,
-        Z3Solver solver,
-        List<VerifyIssue> issues,
-        ref int proved,
-        ref int cached,
-        ref int exampleRows,
-        ref int stateMachinesVerified)
-    {
-        foreach (SpecFunction fn in spec.Functions)
-        {
-            MethodDeclarationSyntax? methodSyntax = core.Syntax.Members
-                .OfType<MethodDeclarationSyntax>()
-                .FirstOrDefault(m => string.Equals(m.Identifier.Text, fn.Name, StringComparison.Ordinal));
-
-            if (methodSyntax is null || core.Model.GetDeclaredSymbol(methodSyntax) is not IMethodSymbol methodSymbol)
-            {
-                issues.Add(new VerifyIssue("signature", specFileName, fn.Name, $"Method '{fn.Name}' declared in '{specFileName}' was not found on '{core.Type.Name}'."));
-                continue;
-            }
-
-            if (!ContractProver.CheckSignatureParity(specFileName, fn, methodSymbol, issues))
-            {
-                continue;
-            }
-
-            proved += ContractProver.ProveContracts(
-                compilation,
-                specFileName,
-                fn,
-                methodSymbol,
-                core.Model,
-                methodSyntax,
-                overflowMode,
-                solver,
-                issues,
-                ref cached);
-
-            if (fn.Examples is not null && fn.Examples.Rows.Count > 0)
-            {
-                exampleRows += fn.Examples.Rows.Count;
-                IReadOnlyList<string> exampleFailures = ExampleTableRunner.RunExamples(
-                    compilation,
-                    core.Type.ToDisplayString(),
-                    fn);
-                foreach (string failure in exampleFailures)
-                {
-                    issues.Add(new VerifyIssue("examples", specFileName, fn.Name, failure));
-                }
-            }
-        }
-
-        if (spec.StateMachines.Count > 0)
-        {
-            stateMachinesVerified += FsmVerifier.VerifyStateMachines(
-                compilation,
-                specFileName,
-                spec,
-                core,
-                overflowMode,
-                solver,
-                issues,
-                ref proved,
-                ref cached);
-        }
     }
 }

@@ -26,7 +26,7 @@ internal static class FloorplanGuide
     public const string SpecSection = """
         # Floorplan Spec Format (`*.cs.md`)
 
-        Floorplan `*.cs.md` specifications implement VerifiedMark Core v0.1 (Level 1 + Closed-World Mermaid FSM) and the canonical .NET / C# Profile (`verifiedmark-dotnet/0.1`):
+        Floorplan `*.cs.md` specifications implement VerifiedMark Core v0.1 (Level 2) and the canonical .NET / C# Profile (`verifiedmark-dotnet/0.1`):
 
         ```markdown
         # Orders/RefundRules
@@ -53,8 +53,11 @@ internal static class FloorplanGuide
         Key rules:
         - Top-level `# <Namespace/Name>` heading is required.
         - `## Permissions` declares allowed capabilities (`- Only: \`pure\``, or comma-separated capabilities).
+        - Optional `## Constants` declares module constants (`- \`MAX_COUNT = 1000\``) substituted into contracts, invariants, and fuzz properties.
+        - Optional `## Invariants` declares type-bound structural invariants (`- \`Counter\`: \`0 <= Value <= MAX_COUNT\``) automatically assumed on entry and proved on exit by Z3.
         - Optional `## Limits` declares verification bounds (`- Overflow: checked | unbounded | bv32 | bv64`).
-        - Optional `## States` declares Mermaid `stateDiagram-v2` finite state machines (with optional `- Verify: \`MethodName\`` binding), exhaustively checked for determinism, reachability, dead-ends/traps, enum completeness, and C# transition equivalence via Z3.
+        - Optional `## States`, `## State Machine`, or per-function `#### State Machine` declares Mermaid `stateDiagram-v2` finite state machines (with optional `- Verify: \`MethodName\`` and `- Terminal check: \`IsTerminal\``), exhaustively checked via Z3.
+        - Optional `#### Fuzz (N runs, \`x\`: int(lo..=hi))` declares deterministic property-based fuzz tests with endpoint coverage and concrete witness reporting.
         - `## Behavior` lists public operations as `### \`Name(param: type) -> returnType\`` (supporting `int`, `long`, `decimal`, `bool`, `string`, `enum`, and `readonly record struct`).
         - Contracts use `- Given \`...\``, `- Returns \`...\``, and `- When \`cond\`, returns \`post\`` (or `, then \`post\``), with dotted struct fields (`order.Subtotal`, `result.Total`) and string helpers (`len`, `starts_with`, `ends_with`, `contains`).
         - Inline Markdown tables directly under `### \`...\`` provide executable examples (including positional `Order(1, 10.00)` and named `Order { Id: 1, Total: 10.00 }` struct literals).

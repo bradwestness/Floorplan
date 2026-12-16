@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -27,14 +28,27 @@ internal sealed class GuardExprLowerer
 
     private readonly Compilation _compilation;
     private readonly Dictionary<string, IParameterSymbol> _parameters;
+    private readonly Dictionary<string, string> _constants;
 
-    public GuardExprLowerer(Compilation compilation, IMethodSymbol method)
+    public GuardExprLowerer(
+        Compilation compilation,
+        IMethodSymbol method,
+        ImmutableArray<KeyValuePair<string, string>> constants = default)
     {
         _compilation = compilation;
         _parameters = new Dictionary<string, IParameterSymbol>(StringComparer.Ordinal);
         foreach (IParameterSymbol param in method.Parameters)
         {
             _parameters[param.Name] = param;
+        }
+
+        _constants = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (!constants.IsDefault)
+        {
+            foreach (KeyValuePair<string, string> pair in constants)
+            {
+                _constants[pair.Key] = pair.Value;
+            }
         }
     }
 
@@ -207,6 +221,21 @@ internal sealed class GuardExprLowerer
             GuardTypeHelper.ValidateSupportedType(param.Type, name);
             string code = WrapReferenceNotNull(GuardTypeHelper.FormatIdentifier(param.Name), param.Type);
             return new LoweredExpr(code, GuardTypeHelper.ClassifyType(param.Type), param.Type);
+        }
+
+        if (_constants.TryGetValue(name, out string? rawConstant))
+        {
+            if (!GuardExprParser.TryParse(rawConstant, out GuardExpr? constAst, out string? parseErr) || constAst is null)
+            {
+                throw new InvalidOperationException($"Invalid constant '{name}' value '{rawConstant}': {parseErr}");
+            }
+
+            if (constAst is GuardIdentifierExpr)
+            {
+                throw new InvalidOperationException($"Constant '{name}' must be a literal value.");
+            }
+
+            return Lower(constAst, expectedEnumType);
         }
 
         int dot = name.IndexOf('.');

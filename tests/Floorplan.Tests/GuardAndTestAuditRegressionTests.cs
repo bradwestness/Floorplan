@@ -58,9 +58,9 @@ public sealed class GuardAndTestAuditRegressionTests
             [FloorplanCore("NullRules.cs.md")]
             public static class NullRules
             {
-                public static string? ApplyCoupon(bool hasCoupon, string? coupon, Customer customer, int[] items, int ex, int result)
+                public static string? ApplyCoupon(bool hasCoupon, string? coupon, Customer customer, int[] items, int ex, int amount)
                 {
-                    return hasCoupon ? coupon : customer.Name + items.Length + ex + result;
+                    return hasCoupon ? coupon : customer.Name + items.Length + ex + amount;
                 }
 
                 public static bool CheckLength(string s) => s.Length > 0;
@@ -72,11 +72,11 @@ public sealed class GuardAndTestAuditRegressionTests
 
             ## Behavior
 
-            ### `ApplyCoupon(hasCoupon: bool, coupon: string?, customer: Customer, items: int[], ex: int, result: int) -> string?`
+            ### `ApplyCoupon(hasCoupon: bool, coupon: string?, customer: Customer, items: int[], ex: int, amount: int) -> string?`
             - Given `hasCoupon implies len(coupon) > 0`
             - Given `not hasCoupon or starts_with(coupon, "SAVE")`
             - Given `len(customer.Name) > 0 and len(items) > 0`
-            - Given `not ex == -1 and result >= -2147483648 and +result >= -2147483648`
+            - Given `not ex == -1 and amount >= -2147483648 and +amount >= -2147483648`
             - Given `true or false`
 
             ### `CheckLength(s: string) -> bool`
