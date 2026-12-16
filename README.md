@@ -72,7 +72,7 @@ dotnet run --project src/Floorplan.Tool -- guide
 ## Documentation
 
 - [Wiki & Spec Reference](https://github.com/bradwestness/Floorplan/wiki)
-- [Floorplan VerifiedMark Profile (`floorplan-dotnet/0.1`)](https://github.com/bradwestness/Floorplan/wiki/VerifiedMark-Profile) — extending the open [VerifiedMark Core `v0.1`](https://github.com/bradwestness/verifiedmark) standard
+- [Floorplan VerifiedMark Conformance](https://github.com/bradwestness/Floorplan/wiki/VerifiedMark-Profile) — implementing [VerifiedMark Core `v0.1`](https://github.com/bradwestness/verifiedmark) + the canonical [.NET Profile (`verifiedmark-dotnet/0.1`)](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md)
 - [Roadmap](https://github.com/bradwestness/Floorplan/blob/main/ROADMAP.md)
 - [Changelog](https://github.com/bradwestness/Floorplan/blob/main/CHANGELOG.md)
 - [Contributing](https://github.com/bradwestness/Floorplan/blob/main/CONTRIBUTING.md)

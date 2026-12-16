@@ -2,7 +2,7 @@
 
 Floorplan specifications are standard CommonMark files ending in `.cs.md` so they render natively in GitHub PRs, editors, and documentation sites while parsing deterministically into the `FloorplanSpec` AST.
 
-> Floorplan's `*.cs.md` format implements **[VerifiedMark Core `v0.1`](https://github.com/bradwestness/verifiedmark/blob/main/SPEC.md)** plus the **Floorplan .NET Profile (`floorplan-dotnet/0.1`)**. See [Floorplan VerifiedMark Profile](VerifiedMark-Profile) for the formal extension specification.
+> Floorplan's `*.cs.md` format implements **[VerifiedMark Core `v0.1`](https://github.com/bradwestness/verifiedmark/blob/main/SPEC.md)** and the canonical **[VerifiedMark .NET Profile (`verifiedmark-dotnet/0.1`)](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md)**. See [Floorplan VerifiedMark Conformance](VerifiedMark-Profile) for Floorplan's Roslyn analyzer, caching, and CLI bindings.
 
 ## Structure
 
