@@ -13,13 +13,15 @@ Classifies a level-2 Markdown heading inside a `*.cs.md` document.
 
 - When `heading == "Permissions"`, returns `result == SpecSectionKind.Permissions`
 - When `heading == "Limits"`, returns `result == SpecSectionKind.Limits`
+- When `heading == "States"`, returns `result == SpecSectionKind.States`
 - When `heading == "Behavior"`, returns `result == SpecSectionKind.Behavior`
-- When `heading != "Permissions" and heading != "Limits" and heading != "Behavior"`, returns `result == SpecSectionKind.Other`
+- When `heading != "Permissions" and heading != "Limits" and heading != "States" and heading != "Behavior"`, returns `result == SpecSectionKind.Other`
 
 | heading | returns |
 | --- | --- |
 | "Permissions" | Permissions |
 | "Limits" | Limits |
+| "States" | States |
 | "Behavior" | Behavior |
 | "Notes" | Other |
 
@@ -110,12 +112,13 @@ Validates that a backtick-wrapped contract expression has non-empty interior con
 
 ### `IsBuildArtifactPath(normalizedPath: string) -> bool`
 
-Identifies forward-slash-normalized paths inside `/bin/` or `/obj/` build output directories.
+Identifies forward-slash-normalized paths inside `/bin/`, `/obj/`, or `/.floorplan-cache/` directories.
 
-- Returns `result == (contains(normalizedPath, "/bin/") or contains(normalizedPath, "/obj/"))`
+- Returns `result == (contains(normalizedPath, "/bin/") or contains(normalizedPath, "/obj/") or contains(normalizedPath, "/.floorplan-cache/"))`
 
 | normalizedPath | returns |
 | --- | --- |
 | "src/Floorplan/bin/Release/Foo.cs" | true |
 | "src/Floorplan/obj/Debug/Foo.cs" | true |
+| "src/Floorplan/.floorplan-cache/abc.proof" | true |
 | "src/Floorplan/Spec/SpecParser.cs" | false |

@@ -1,0 +1,314 @@
+using System.Collections.Immutable;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Operations;
+
+namespace Floorplan.Tool.Verification;
+
+/// <summary>
+/// Lowers Roslyn <c>switch</c> expressions and C# patterns (constant, discard, relational,
+/// logical combinators, positional tuple/record deconstruction, and property subpatterns) to SMT-LIB2.
+/// </summary>
+internal static class PatternLowerer
+{
+    public static LoweredValue LowerSwitchExpression(
+        ISwitchExpressionOperation switchExpr,
+        Func<IOperation, string, LoweredValue> lowerExprWithPath,
+        LoweringContext context,
+        string pathCondition)
+    {
+        LoweredValue scrutinee = lowerExprWithPath(switchExpr.Value, pathCondition);
+        ImmutableArray<ISwitchExpressionArmOperation> arms = switchExpr.Arms;
+
+        if (arms.Length == 0)
+        {
+            throw new NotSupportedException("Switch expression must contain at least one arm.");
+        }
+
+        var loweredArms = new List<(string Condition, LoweredValue Value)>(arms.Length);
+        string remainingPath = pathCondition;
+        bool hasUnconditionalCatchAll = false;
+
+        foreach (ISwitchExpressionArmOperation arm in arms)
+        {
+            string cond = LowerPattern(arm.Pattern, scrutinee, op => lowerExprWithPath(op, remainingPath).RequireScalar());
+            if (arm.Guard is not null)
+            {
+                string guardSmt = lowerExprWithPath(arm.Guard, ScalarOpLowerer.ConjoinPath(remainingPath, cond)).RequireScalar();
+                cond = $"(and {cond} {guardSmt})";
+            }
+            else if (string.Equals(cond, "true", StringComparison.Ordinal))
+            {
+                hasUnconditionalCatchAll = true;
+            }
+
+            string armPath = ScalarOpLowerer.ConjoinPath(remainingPath, cond);
+            LoweredValue armVal = lowerExprWithPath(arm.Value, armPath);
+            loweredArms.Add((cond, armVal));
+            remainingPath = ScalarOpLowerer.ConjoinPath(remainingPath, $"(not {cond})");
+        }
+
+        if (!hasUnconditionalCatchAll)
+        {
+            context.SafetyObligations.Add(new SafetyObligation(
+                "switch expression exhaustiveness",
+                $"(not {remainingPath})"));
+        }
+
+        LoweredValue current = loweredArms[^1].Value;
+        for (int i = loweredArms.Count - 2; i >= 0; i--)
+        {
+            current = StructSmtHelper.MergeConditional(loweredArms[i].Condition, loweredArms[i].Value, current);
+        }
+
+        return current;
+    }
+
+    public static string LowerPattern(
+        IPatternOperation pattern,
+        LoweredValue scrutinee,
+        Func<IOperation, string> lowerExpr)
+    {
+        return pattern switch
+        {
+            IDiscardPatternOperation => "true",
+            IConstantPatternOperation constPat => LowerConstantPattern(constPat, scrutinee, lowerExpr),
+            IBinaryPatternOperation binPat when binPat.OperatorKind == BinaryOperatorKind.Or =>
+                $"(or {LowerPattern(binPat.LeftPattern, scrutinee, lowerExpr)} {LowerPattern(binPat.RightPattern, scrutinee, lowerExpr)})",
+            IBinaryPatternOperation binPat when binPat.OperatorKind == BinaryOperatorKind.And =>
+                $"(and {LowerPattern(binPat.LeftPattern, scrutinee, lowerExpr)} {LowerPattern(binPat.RightPattern, scrutinee, lowerExpr)})",
+            INegatedPatternOperation negPat => $"(not {LowerPattern(negPat.Pattern, scrutinee, lowerExpr)})",
+            IRelationalPatternOperation relPat => LowerRelationalPattern(relPat, scrutinee, lowerExpr),
+            IRecursivePatternOperation recPat => LowerRecursivePattern(recPat, scrutinee, lowerExpr),
+            _ => throw new NotSupportedException($"Pattern kind '{pattern.Kind}' is not supported in SMT."),
+        };
+    }
+
+    private static string LowerRecursivePattern(
+        IRecursivePatternOperation recPat,
+        LoweredValue scrutinee,
+        Func<IOperation, string> lowerExpr)
+    {
+        ValidateRecursivePattern(recPat);
+
+        var clauses = new List<string>();
+        LowerDeconstructionSubpatterns(recPat, scrutinee, lowerExpr, clauses);
+        LowerPropertySubpatterns(recPat, scrutinee, lowerExpr, clauses);
+
+        return clauses.Count switch
+        {
+            0 => "true",
+            1 => clauses[0],
+            _ => $"(and {string.Join(' ', clauses)})",
+        };
+    }
+
+    private static void ValidateRecursivePattern(IRecursivePatternOperation recPat)
+    {
+        if (recPat.DeclaredSymbol is not null)
+        {
+            throw new NotSupportedException($"Recursive pattern variable designation '{recPat.DeclaredSymbol.Name}' is not supported in SMT.");
+        }
+
+        if (!SymbolEqualityComparer.Default.Equals(recPat.InputType, recPat.MatchedType))
+        {
+            throw new NotSupportedException(
+                $"Narrowing recursive pattern from '{recPat.InputType.ToDisplayString()}' to '{recPat.MatchedType.ToDisplayString()}' is not supported in SMT.");
+        }
+
+        if (!recPat.InputType.IsValueType
+            || recPat.InputType.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
+        {
+            throw new NotSupportedException(
+                $"Null-testing recursive pattern on '{recPat.InputType.ToDisplayString()}' is not supported in SMT.");
+        }
+    }
+
+    private static void LowerDeconstructionSubpatterns(
+        IRecursivePatternOperation recPat,
+        LoweredValue scrutinee,
+        Func<IOperation, string> lowerExpr,
+        List<string> clauses)
+    {
+        if (recPat.DeconstructionSubpatterns.Length == 0)
+        {
+            return;
+        }
+
+        if (recPat.DeconstructSymbol is null
+            && recPat.InputType is INamedTypeSymbol { IsTupleType: true } tupleType
+            && tupleType.TupleElements.Length == recPat.DeconstructionSubpatterns.Length)
+        {
+            for (int i = 0; i < recPat.DeconstructionSubpatterns.Length; i++)
+            {
+                string fieldKey = $"Item{i + 1}";
+                if (!scrutinee.Fields.TryGetValue(fieldKey, out string? elemSmt))
+                {
+                    throw new NotSupportedException($"Unable to resolve positional tuple element {i + 1} for '{recPat.InputType.Name}'.");
+                }
+
+                AddSubpatternClause(recPat.DeconstructionSubpatterns[i], elemSmt, lowerExpr, clauses);
+            }
+
+            return;
+        }
+
+        if (recPat.DeconstructSymbol is not IMethodSymbol { IsImplicitlyDeclared: true } deconstruct
+            || !recPat.InputType.IsRecord
+            || deconstruct.Parameters.Length != recPat.DeconstructionSubpatterns.Length)
+        {
+            throw new NotSupportedException($"Custom positional deconstruction on '{recPat.InputType.Name}' is not supported in SMT.");
+        }
+
+        for (int i = 0; i < recPat.DeconstructionSubpatterns.Length; i++)
+        {
+            string paramName = deconstruct.Parameters[i].Name;
+            if (!scrutinee.Fields.TryGetValue(paramName, out string? elemSmt))
+            {
+                throw new NotSupportedException($"Unable to resolve record positional member '{paramName}' for '{recPat.InputType.Name}'.");
+            }
+
+            AddSubpatternClause(recPat.DeconstructionSubpatterns[i], elemSmt, lowerExpr, clauses);
+        }
+    }
+
+    private static void LowerPropertySubpatterns(
+        IRecursivePatternOperation recPat,
+        LoweredValue scrutinee,
+        Func<IOperation, string> lowerExpr,
+        List<string> clauses)
+    {
+        foreach (IPropertySubpatternOperation propSub in recPat.PropertySubpatterns)
+        {
+            string? memberName = TryResolveDirectMemberName(propSub.Member, recPat.MatchedType);
+            if (memberName is null || !scrutinee.Fields.TryGetValue(memberName, out string? fieldSmt))
+            {
+                throw new NotSupportedException($"Unable to resolve property subpattern member '{memberName ?? "<nested-or-unknown>"}' in SMT.");
+            }
+
+            AddSubpatternClause(propSub.Pattern, fieldSmt, lowerExpr, clauses);
+        }
+    }
+
+    private static string? TryResolveDirectMemberName(IOperation? memberOp, ITypeSymbol matchedType)
+    {
+        if (memberOp is IPropertyReferenceOperation propRef
+            && propRef.Instance is null or IInstanceReferenceOperation
+            && SymbolEqualityComparer.Default.Equals(propRef.Property.ContainingType, matchedType))
+        {
+            return propRef.Property.Name;
+        }
+
+        if (memberOp is IFieldReferenceOperation fieldRef
+            && fieldRef.Instance is null or IInstanceReferenceOperation
+            && SymbolEqualityComparer.Default.Equals(fieldRef.Field.ContainingType, matchedType))
+        {
+            return fieldRef.Field.CorrespondingTupleField?.Name ?? fieldRef.Field.Name;
+        }
+
+        return null;
+    }
+
+    private static void AddSubpatternClause(
+        IPatternOperation subpattern,
+        string elementSmt,
+        Func<IOperation, string> lowerExpr,
+        List<string> clauses)
+    {
+        string sub = LowerPattern(subpattern, LoweredValue.FromScalar(elementSmt), lowerExpr);
+        if (sub != "true")
+        {
+            clauses.Add(sub);
+        }
+    }
+
+    private static string LowerConstantPattern(
+        IConstantPatternOperation constPat,
+        LoweredValue scrutinee,
+        Func<IOperation, string> lowerExpr)
+    {
+        ValidateScalarPattern(constPat);
+        return $"(= {scrutinee.RequireScalar()} {lowerExpr(constPat.Value)})";
+    }
+
+    private static string LowerRelationalPattern(
+        IRelationalPatternOperation relPat,
+        LoweredValue scrutinee,
+        Func<IOperation, string> lowerExpr)
+    {
+        ValidateScalarPattern(relPat);
+        string scrutineeSmt = scrutinee.RequireScalar();
+        string value = lowerExpr(relPat.Value);
+        return relPat.OperatorKind switch
+        {
+            BinaryOperatorKind.LessThan => $"(< {scrutineeSmt} {value})",
+            BinaryOperatorKind.LessThanOrEqual => $"(<= {scrutineeSmt} {value})",
+            BinaryOperatorKind.GreaterThan => $"(> {scrutineeSmt} {value})",
+            BinaryOperatorKind.GreaterThanOrEqual => $"(>= {scrutineeSmt} {value})",
+            _ => throw new NotSupportedException($"Relational pattern operator '{relPat.OperatorKind}' is not supported in SMT."),
+        };
+    }
+
+    private static void ValidateScalarPattern(IPatternOperation pattern)
+    {
+        if (pattern.InputType.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T
+            || pattern.InputType.NullableAnnotation == NullableAnnotation.Annotated
+            || HasAnnotatedNullableInput(pattern))
+        {
+            throw new NotSupportedException(
+                $"Null-testing pattern on '{pattern.InputType.ToDisplayString()}' is not supported in SMT.");
+        }
+
+        if (!SymbolEqualityComparer.Default.Equals(pattern.InputType, pattern.NarrowedType))
+        {
+            throw new NotSupportedException(
+                $"Narrowing pattern from '{pattern.InputType.ToDisplayString()}' to '{pattern.NarrowedType.ToDisplayString()}' is not supported in SMT.");
+        }
+    }
+
+    private static bool HasAnnotatedNullableInput(IPatternOperation pattern)
+    {
+        return TryGetPatternSourceType(pattern)?.NullableAnnotation == NullableAnnotation.Annotated;
+    }
+
+    private static ITypeSymbol? TryGetPatternSourceType(IPatternOperation pattern)
+    {
+        IOperation? current = pattern;
+        while (current?.Parent is IBinaryPatternOperation or INegatedPatternOperation)
+        {
+            current = current.Parent;
+        }
+
+        return current?.Parent switch
+        {
+            IIsPatternOperation isPat => isPat.Value.Type,
+            ISwitchExpressionArmOperation { Parent: ISwitchExpressionOperation switchExpr } => switchExpr.Value.Type,
+            IPropertySubpatternOperation propSub => propSub.Member.Type,
+            IRecursivePatternOperation recPat when current is not null => TryGetDeconstructionElementType(recPat, current),
+            _ => null,
+        };
+    }
+
+    private static ITypeSymbol? TryGetDeconstructionElementType(IRecursivePatternOperation recPat, IOperation subpattern)
+    {
+        ITypeSymbol recSourceType = TryGetPatternSourceType(recPat) ?? recPat.InputType;
+        for (int i = 0; i < recPat.DeconstructionSubpatterns.Length; i++)
+        {
+            if (!ReferenceEquals(recPat.DeconstructionSubpatterns[i], subpattern))
+            {
+                continue;
+            }
+
+            if (recSourceType is INamedTypeSymbol { IsTupleType: true } tupleType && i < tupleType.TupleElements.Length)
+            {
+                return tupleType.TupleElements[i].Type;
+            }
+
+            if (recPat.DeconstructSymbol is IMethodSymbol deconstruct && i < deconstruct.Parameters.Length)
+            {
+                return deconstruct.Parameters[i].Type;
+            }
+        }
+
+        return null;
+    }
+}

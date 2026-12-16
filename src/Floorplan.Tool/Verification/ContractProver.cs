@@ -51,7 +51,8 @@ internal static class ContractProver
         MethodDeclarationSyntax syntax,
         OverflowMode overflowMode,
         Z3Solver solver,
-        List<VerifyIssue> issues)
+        List<VerifyIssue> issues,
+        ref int cachedCount)
     {
         if (specFn.Contracts.Count == 0 && overflowMode != OverflowMode.Checked)
         {
@@ -94,13 +95,13 @@ internal static class ContractProver
         foreach (SafetyObligation safety in context.SafetyObligations)
         {
             string query = SmtQueryBuilder.BuildQuery(specFn, method, loweredBody, overflowMode, preconditions, safety.AssertionSmt);
-            proved += EvaluateVerdict(solver.Check(query), specFileName, specFn.Name, safety.Description, issues);
+            proved += EvaluateVerdict(solver.Check(query), specFileName, specFn.Name, safety.Description, issues, ref cachedCount);
         }
 
         foreach (string postcondition in postconditions)
         {
             string query = SmtQueryBuilder.BuildQuery(specFn, method, loweredBody, overflowMode, preconditions, postcondition);
-            proved += EvaluateVerdict(solver.Check(query), specFileName, specFn.Name, $"postcondition: {postcondition}", issues);
+            proved += EvaluateVerdict(solver.Check(query), specFileName, specFn.Name, $"postcondition: {postcondition}", issues, ref cachedCount);
         }
 
         return proved;
@@ -111,10 +112,16 @@ internal static class ContractProver
         string specFileName,
         string fnName,
         string label,
-        List<VerifyIssue> issues)
+        List<VerifyIssue> issues,
+        ref int cachedCount)
     {
         if (verdict.Status == Z3Status.Proved)
         {
+            if (verdict.FromCache)
+            {
+                cachedCount++;
+            }
+
             return 1;
         }
 

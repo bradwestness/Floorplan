@@ -11,7 +11,9 @@ internal sealed record VerifyReport(
     int SpecsChecked,
     int ProofsProved,
     int ExampleRowsChecked,
-    IReadOnlyList<VerifyIssue> Issues);
+    IReadOnlyList<VerifyIssue> Issues,
+    int ProofsCached = 0,
+    int StateMachinesVerified = 0);
 
 /// <summary>
 /// A single verification diagnostic emitted by <c>dotnet fp verify</c>.
@@ -28,6 +30,8 @@ internal sealed record VerifyIssue(
 /// </summary>
 internal static class VerifyCommand
 {
+    public const string DefaultCacheFolderName = ".floorplan-cache";
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
@@ -35,18 +39,19 @@ internal static class VerifyCommand
 
     public static async Task<int> RunAsync(string[] args, TextWriter stdout, TextWriter stderr, Z3Solver? solver = null)
     {
-        if (!TryParseArgs(args, out string targetPath, out bool jsonOutput, out bool forceOverflow, out string? error))
+        if (!TryParseArgs(args, out VerifyOptions options, out string? error))
         {
             stderr.WriteLine(error);
-            stderr.WriteLine("Usage: dotnet fp verify [directory] [--json] [--overflow]");
+            stderr.WriteLine("Usage: dotnet fp verify [directory] [--json] [--overflow] [--no-cache] [--cache-dir <dir>]");
             return 2;
         }
 
+        Z3Solver effectiveSolver = solver ?? CreateDefaultSolver(options);
         VerifyReport report = await CoreProofRunner
-            .VerifyDirectoryAsync(targetPath, solver ?? new Z3Solver(), forceOverflow)
+            .VerifyDirectoryAsync(options.TargetPath, effectiveSolver, options.ForceOverflow)
             .ConfigureAwait(false);
 
-        if (jsonOutput)
+        if (options.JsonOutput)
         {
             stdout.WriteLine(JsonSerializer.Serialize(report, JsonOptions));
         }
@@ -58,21 +63,38 @@ internal static class VerifyCommand
         return CliRoutingRules.ComputeExitCode(usageError: false, failureCount: report.Issues.Count);
     }
 
-    private static bool TryParseArgs(
-        string[] args,
-        out string targetPath,
-        out bool jsonOutput,
-        out bool forceOverflow,
-        out string? error)
+    private static Z3Solver CreateDefaultSolver(VerifyOptions options)
     {
-        targetPath = ".";
-        jsonOutput = false;
-        forceOverflow = false;
+        if (options.DisableCache)
+        {
+            return new Z3Solver();
+        }
+
+        if (options.CacheDirectory is not null)
+        {
+            return new Z3Solver(cacheDirectory: options.CacheDirectory);
+        }
+
+        string fullRoot = Path.GetFullPath(options.TargetPath);
+        string? defaultCache = Directory.Exists(fullRoot)
+            ? Path.Combine(fullRoot, DefaultCacheFolderName)
+            : null;
+        return new Z3Solver(cacheDirectory: defaultCache);
+    }
+
+    private static bool TryParseArgs(string[] args, out VerifyOptions options, out string? error)
+    {
+        string targetPath = ".";
+        bool jsonOutput = false;
+        bool forceOverflow = false;
+        bool disableCache = false;
+        string? cacheDir = null;
         error = null;
         bool hasPath = false;
 
-        foreach (string arg in args)
+        for (int i = 0; i < args.Length; i++)
         {
+            string arg = args[i];
             if (arg == "--json")
             {
                 jsonOutput = true;
@@ -81,14 +103,31 @@ internal static class VerifyCommand
             {
                 forceOverflow = true;
             }
+            else if (arg == "--no-cache")
+            {
+                disableCache = true;
+            }
+            else if (arg == "--cache-dir")
+            {
+                if (IsMissingOptionValue(args, i))
+                {
+                    error = "Option '--cache-dir' requires a directory path.";
+                    options = default;
+                    return false;
+                }
+
+                cacheDir = args[++i];
+            }
             else if (arg.StartsWith('-'))
             {
                 error = $"Unknown option '{arg}' for 'verify'.";
+                options = default;
                 return false;
             }
             else if (hasPath)
             {
                 error = $"Unexpected extra argument '{arg}' for 'verify'.";
+                options = default;
                 return false;
             }
             else
@@ -98,15 +137,25 @@ internal static class VerifyCommand
             }
         }
 
+        options = new VerifyOptions(targetPath, jsonOutput, forceOverflow, disableCache, cacheDir);
         return true;
+    }
+
+    private static bool IsMissingOptionValue(string[] args, int optionIndex)
+    {
+        return optionIndex + 1 >= args.Length
+            || string.IsNullOrWhiteSpace(args[optionIndex + 1])
+            || args[optionIndex + 1].StartsWith('-');
     }
 
     private static void WriteHumanSummary(VerifyReport report, TextWriter stdout, TextWriter stderr)
     {
         if (report.Passed)
         {
+            string cacheSuffix = report.ProofsCached > 0 ? $" ({report.ProofsCached} cached)" : string.Empty;
+            string fsmSuffix = report.StateMachinesVerified > 0 ? $", {report.StateMachinesVerified} state machine(s) verified" : string.Empty;
             stdout.WriteLine(
-                $"PASS  Verified {report.SpecsChecked} spec(s): {report.ProofsProved} Z3 proof(s) proved, {report.ExampleRowsChecked} example row(s) passed.");
+                $"PASS  Verified {report.SpecsChecked} spec(s): {report.ProofsProved} Z3 proof(s) proved{cacheSuffix}, {report.ExampleRowsChecked} example row(s) passed{fsmSuffix}.");
             return;
         }
 
@@ -120,4 +169,11 @@ internal static class VerifyCommand
             }
         }
     }
+
+    private readonly record struct VerifyOptions(
+        string TargetPath,
+        bool JsonOutput,
+        bool ForceOverflow,
+        bool DisableCache,
+        string? CacheDirectory);
 }

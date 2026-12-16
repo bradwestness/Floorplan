@@ -53,6 +53,7 @@ internal static class FloorplanGuide
         - Top-level `# <Namespace/Name>` heading is required.
         - `## Permissions` declares allowed capabilities (`- Only: \`pure\``, or comma-separated capabilities).
         - Optional `## Limits` declares verification bounds (`- Overflow: checked | unbounded`).
+        - Optional `## States` declares Mermaid `stateDiagram-v2` finite state machines (with optional `- Verify: \`MethodName\`` binding), exhaustively checked for determinism, reachability, dead-ends/traps, enum completeness, and C# transition equivalence via Z3.
         - `## Behavior` lists public operations as `### \`Name(param: type) -> returnType\`` (supporting `int`, `long`, `decimal`, `bool`, `string`, `enum`, and `readonly record struct`).
         - Contracts use `- Given \`...\``, `- Returns \`...\``, and `- When \`cond\`, returns \`post\`` (or `, then \`post\``), with dotted struct fields (`order.Subtotal`, `result.Total`) and string helpers (`len`, `starts_with`, `ends_with`, `contains`).
         - Inline Markdown tables directly under `### \`...\`` provide executable examples (including positional `Order(1, 10.00)` and named `Order { Id: 1, Total: 10.00 }` struct literals).
@@ -78,7 +79,7 @@ internal static class FloorplanGuide
 
         1. Confirm or update the governing `*.cs.md` specification first.
         2. Implement or update the corresponding `*.g.cs` file (`[FloorplanCore]` / `[FloorplanShell]`).
-        3. Run `dotnet fp verify [dir]` (or `--json`) to run Roslyn boundary analyzers (`FP0002`–`FP0004`), Z3 formal proofs, and inline Markdown example tables.
+        3. Run `dotnet fp verify [dir]` (with optional `--json`, `--overflow`, `--no-cache`, or `--cache-dir <dir>`) to run Roslyn boundary analyzers (`FP0002`–`FP0004`), Z3 formal proofs (persisted in `.floorplan-cache/`), Mermaid `stateDiagram-v2` FSM verification, and inline Markdown example tables.
         4. Run `dotnet build` and `dotnet test` to verify full compilation and tests.
         5. Run `dotnet fp init --sync` after upgrading `Floorplan.Tool` to refresh `.agents/skills/floorplan/SKILL.md` and the `AGENTS.md` pointer block.
         """;
