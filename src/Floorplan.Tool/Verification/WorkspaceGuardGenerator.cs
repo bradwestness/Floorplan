@@ -16,14 +16,28 @@ namespace Floorplan.Tool.Verification;
 /// </summary>
 internal static class WorkspaceGuardGenerator
 {
+    public static ImmutableArray<AdditionalText> CreateAdditionalTexts(IReadOnlyList<string>? specFiles)
+    {
+        if (specFiles is null || specFiles.Count == 0)
+        {
+            return ImmutableArray<AdditionalText>.Empty;
+        }
+
+        ImmutableArray<AdditionalText>.Builder builder = ImmutableArray.CreateBuilder<AdditionalText>(specFiles.Count);
+        foreach (string path in specFiles)
+        {
+            builder.Add(new FileAdditionalText(path));
+        }
+
+        return builder.ToImmutable();
+    }
+
     public static CSharpCompilation AddGeneratedGuards(
         CSharpCompilation compilation,
         IReadOnlyList<string> specFiles,
         List<VerifyIssue>? issues = null)
     {
-        ImmutableArray<AdditionalText> additionalTexts = specFiles
-            .Select(static path => (AdditionalText)new FileAdditionalText(path))
-            .ToImmutableArray();
+        ImmutableArray<AdditionalText> additionalTexts = CreateAdditionalTexts(specFiles);
 
         var parseOptions = compilation.SyntaxTrees.FirstOrDefault()?.Options as CSharpParseOptions;
         GeneratorDriver driver = CSharpGeneratorDriver.Create(

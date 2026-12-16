@@ -28,6 +28,16 @@ internal static class SpecDirectiveParser
             requestedMode = SpecPermissionMode.Deny;
             target = state.DeniedPermissions;
         }
+        else if (TryStripDirectivePrefix(trimmed, "Auth:", out raw))
+        {
+            ParseAuthDirective(state, raw, lineNumber);
+            return;
+        }
+        else if (TryStripDirectivePrefix(trimmed, "Tenant:", out raw))
+        {
+            ParseTenantDirective(state, raw, lineNumber);
+            return;
+        }
         else
         {
             return;
@@ -119,6 +129,57 @@ internal static class SpecDirectiveParser
         }
     }
 
+    private static void ParseAuthDirective(SpecParseState state, string raw, int lineNumber)
+    {
+        if (state.AuthRequirement is not null)
+        {
+            throw new SpecParseException("Duplicate '- Auth:' directive in '## Permissions'.", lineNumber);
+        }
+
+        string normalized = NormalizeAuthValue(raw.Trim().Trim('`').Trim());
+        if (!PermissionRules.IsValidAuthRequirement(normalized))
+        {
+            throw new SpecParseException(
+                $"Invalid '- Auth:' value '{normalized}'. Expected one of: none, anonymous, authenticated, policy:<Name>, role:<Name>.",
+                lineNumber);
+        }
+
+        state.AuthRequirement = normalized;
+    }
+
+    private static void ParseTenantDirective(SpecParseState state, string raw, int lineNumber)
+    {
+        if (state.TenantRequirement is not null)
+        {
+            throw new SpecParseException("Duplicate '- Tenant:' directive in '## Permissions'.", lineNumber);
+        }
+
+        string cleaned = raw.Trim().Trim('`').Trim().ToLowerInvariant();
+        if (!PermissionRules.IsValidTenantRequirement(cleaned))
+        {
+            throw new SpecParseException(
+                $"Invalid '- Tenant:' value '{cleaned}'. Expected one of: none, optional, required.",
+                lineNumber);
+        }
+
+        state.TenantRequirement = cleaned;
+    }
+
+    private static string NormalizeAuthValue(string cleaned)
+    {
+        if (cleaned.StartsWith("policy:", StringComparison.OrdinalIgnoreCase))
+        {
+            return "policy:" + cleaned[7..];
+        }
+
+        if (cleaned.StartsWith("role:", StringComparison.OrdinalIgnoreCase))
+        {
+            return "role:" + cleaned[5..];
+        }
+
+        return cleaned.ToLowerInvariant();
+    }
+
     private static bool TryStripDirectivePrefix(string trimmed, string prefix, out string remainder)
     {
         remainder = string.Empty;
@@ -128,7 +189,7 @@ internal static class SpecDirectiveParser
         }
 
         string body = trimmed[2..].TrimStart();
-        if (!body.StartsWith(prefix, StringComparison.Ordinal))
+        if (!body.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }

@@ -79,15 +79,16 @@ public static class RefundRules
 
 ## Roslyn 3-Tier Capability Confinement (`Floorplan.Analyzers`)
 
-Floorplan enforces `## Permissions` at compile time inside any standard .NET build via Roslyn analyzers (`FP0001`–`FP0004`) across a three-tier attribute architecture:
+Floorplan enforces `## Permissions` at compile time inside any standard .NET build via Roslyn analyzers (`FP0001`–`FP0006`) across a three-tier attribute architecture:
 
 | Attribute | Role | Compile-Time Enforcement |
 | :--- | :--- | :--- |
 | `[FloorplanCore("Spec.cs.v.md")]` | Pure, Z3-verified domain rules (`Only: pure`) | `FP0002` forbids ambient I/O, filesystem, network, clock (`DateTime.Now`/`UtcNow`), `Guid.NewGuid`, and `Random.Shared` (including across `*.g.cs`); `FP0003` restricts signatures and fields to Z3-provable value types and other `[FloorplanCore]` types; `FP0004` restricts constructor injection. |
-| `[FloorplanCapability("Spec.cs.v.md")]` | Scoped host side-effect interface (database, HTTP, clock) | Declares audited host capability boundaries implemented by thin human-reviewed adapters. |
-| `[FloorplanShell("Spec.cs.v.md")]` | Imperative orchestration layer connecting cores and capabilities | `FP0004` restricts constructor dependencies strictly to `[FloorplanCore]`, `[FloorplanCapability]`, `[FloorplanShell]`, and `TimeProvider`. |
+| `[FloorplanCapability("Spec.cs.v.md", Capability = "db")]` | Scoped host side-effect interface (database, HTTP, clock, tenant) | Declares audited host capability boundaries implemented by thin human-reviewed adapters; optional `Capability` maps to VerifiedMark canonical tokens (`db`, `http`, `clock`, `fs`, `net`, `io`, `rng`, `tenant`). |
+| `[FloorplanShell("Spec.cs.v.md")]` | Imperative orchestration layer connecting cores and capabilities | `FP0004` restricts constructor dependencies strictly to `[FloorplanCore]`, `[FloorplanCapability]`, `[FloorplanShell]`, and `TimeProvider`. When bound to a spec path, `FP0005` enforces the exact per-slice `## Permissions` allowlist/denylist across injected capabilities, `TimeProvider`, transitive shells, and ambient BCL calls. |
 
-- `FP0001` validates `*.cs.v.md` syntax directly during IDE editing and `dotnet build`.
+- `FP0001` validates `*.cs.v.md` syntax directly during IDE editing and `dotnet build` (including permission, overflow, `- Auth:`, and `- Tenant:` directives).
+- `FP0006` enforces ASP.NET Core Minimal API (`MapGet`/`MapPost`/etc. + `MapGroup` fluent chains) and MVC controller (`[Http*]`) endpoint rules when a slice's `## Permissions` declares `- Auth:` (`authenticated`, `policy:<Name>`, `role:<Name>`, `anonymous`, `none`) or `- Tenant: required` (requiring `ClaimsPrincipal`, `HttpContext`, or `[FloorplanCapability(Capability = "tenant")]` and blocking untrusted request-DTO `*TenantId*` spoofing into `[FloorplanShell]`). `FloorplanSpecGenerator` emits `[assembly: FloorplanSpecPermissions(...)]` automatically so `FP0006` works seamlessly across the two-project (`MyApp.Core` → `MyApp.Web`) assembly boundary.
 - Every Floorplan analyzer runs with `GeneratedCodeAnalysisFlags.Analyze | GeneratedCodeAnalysisFlags.ReportDiagnostics`, so `*.g.cs` implementations can never bypass capability or contract checks.
 
 ### Recommended Solution Layout (Two-Project Idiom)

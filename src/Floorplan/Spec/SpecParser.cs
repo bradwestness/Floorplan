@@ -57,7 +57,9 @@ public static class SpecParser
             state.DeclaredDocumentKind ?? SpecDocumentKind.Behavior,
             state.PermissionMode,
             state.DeniedPermissions,
-            state.HasExplicitOverflow);
+            state.HasExplicitOverflow,
+            state.AuthRequirement,
+            state.TenantRequirement);
     }
 
     private static void ProcessLine(SpecParseState state, string rawLine, string trimmed, int lineNumber)

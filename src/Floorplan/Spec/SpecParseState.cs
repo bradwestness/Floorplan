@@ -29,6 +29,10 @@ internal sealed class SpecParseState
 
     public SpecPermissionMode PermissionMode { get; set; } = SpecPermissionMode.Unspecified;
 
+    public string? AuthRequirement { get; set; }
+
+    public string? TenantRequirement { get; set; }
+
     public List<string> SummaryLines { get; } = [];
 
     public List<string> Permissions { get; } = [];

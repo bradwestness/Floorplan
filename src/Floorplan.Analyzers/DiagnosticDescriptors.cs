@@ -50,4 +50,28 @@ public static class DiagnosticDescriptors
         category: "Floorplan.Dependencies",
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true);
+
+    /// <summary>
+    /// Diagnostic reported when a <c>[FloorplanShell("Spec.cs.v.md")]</c> injects or accesses a capability
+    /// not permitted by its specification's <c>## Permissions</c> boundary.
+    /// </summary>
+    public static readonly DiagnosticDescriptor DisallowedShellPermission = new(
+        id: "FP0005",
+        title: "Capability is not permitted by FloorplanShell specification permissions",
+        messageFormat: "'{0}' violates '## Permissions' in '{1}': {2}",
+        category: "Floorplan.Capabilities",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    /// <summary>
+    /// Diagnostic reported when an ASP.NET Core endpoint invoking a <c>[FloorplanShell]</c> violates
+    /// its specification's <c>- Auth:</c> or <c>- Tenant:</c> rules.
+    /// </summary>
+    public static readonly DiagnosticDescriptor EndpointSecurityViolation = new(
+        id: "FP0006",
+        title: "ASP.NET Core endpoint violates Floorplan auth or tenant permission rules",
+        messageFormat: "Endpoint '{0}' violates '{1}' security rules: {2}",
+        category: "Floorplan.Security",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
 }
