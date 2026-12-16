@@ -157,22 +157,24 @@ public static class McpProtocolRules
     }
 
     /// <summary>
-    /// Resolves the effective <see cref="OverflowMode"/> monotonically without weakening an explicit spec limit.
+    /// Resolves the effective <see cref="OverflowMode"/> monotonically without weakening or altering an explicit spec limit.
     /// </summary>
     /// <param name="specOverflow">Overflow mode declared in the specification.</param>
+    /// <param name="hasExplicitOverflow">Whether the specification explicitly declared an overflow directive under <c>## Limits</c>.</param>
     /// <param name="requestedOverflow">Requested override mode from CLI or MCP.</param>
     /// <param name="hasOverride">Whether an explicit override was supplied.</param>
     /// <returns>The effective <see cref="OverflowMode"/>.</returns>
     public static OverflowMode ResolveEffectiveOverflow(
         OverflowMode specOverflow,
+        bool hasExplicitOverflow,
         OverflowMode requestedOverflow,
         bool hasOverride)
     {
-        if (!hasOverride)
+        if (!hasOverride || hasExplicitOverflow || specOverflow != OverflowMode.Unbounded)
         {
             return specOverflow;
         }
 
-        return specOverflow == OverflowMode.Unbounded ? requestedOverflow : specOverflow;
+        return requestedOverflow;
     }
 }

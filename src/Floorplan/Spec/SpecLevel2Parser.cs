@@ -19,36 +19,6 @@ internal static class SpecLevel2Parser
         "str",
     };
 
-    public static void ParsePermissionLine(SpecParseState state, string trimmed)
-    {
-        string raw;
-        if (!SpecParser.TryStripBulletPrefix(trimmed, "Only:", out raw)
-            && !SpecParser.TryStripBulletPrefix(trimmed, "Allow:", out raw)
-            && !SpecParser.TryStripBulletPrefix(trimmed, "Allows:", out raw))
-        {
-            return;
-        }
-
-        foreach (string item in raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            string cleaned = item.Trim('`', ' ');
-            if (cleaned.Length > 0)
-            {
-                state.Permissions.Add(cleaned);
-            }
-        }
-    }
-
-    public static void ParseLimitLine(SpecParseState state, string trimmed)
-    {
-        if (SpecParser.TryStripBulletPrefix(trimmed, "Overflow:", out string raw)
-            || SpecParser.TryStripBulletPrefix(trimmed, "SMT mode:", out raw)
-            || SpecParser.TryStripBulletPrefix(trimmed, "Arithmetic:", out raw))
-        {
-            state.Overflow = SpecSyntaxRules.ClassifyOverflowMode(raw.Trim('`', ' ').ToLowerInvariant());
-        }
-    }
-
     public static void TryRecordSequenceDiagram(SpecParseState state)
     {
         List<string> nonEmpty = state.FenceLines

@@ -97,7 +97,7 @@ For real-world .NET applications, split verified business logic from framework b
 - **`MyApp.Core` (Verified Business-Logic Library):** Zero third-party NuGet dependencies beyond `Floorplan` + `Floorplan.Analyzers`. Contains pure value models, `[FloorplanCore]` specs (`*.cs.v.md` → `*.g.cs`), `[FloorplanCapability]` interfaces, and `[FloorplanShell]` orchestrators. Verify directly with `dotnet fp verify src/MyApp.Core`.
 - **`MyApp.Web` / `MyApp.Host` (Thin Composition Root & Adapters):** Standard ASP.NET Core / Worker / Console project referencing `MyApp.Core` plus EF Core, Stripe, Azure SDKs, etc. Owns `Program.cs` DI registration, thin `Infrastructure/` implementations of `[FloorplanCapability]`, and HTTP/gRPC endpoints delegating straight to `[FloorplanShell]`.
 
-See the standalone reference solution in [`samples/MusicStore`](https://github.com/bradwestness/Floorplan/tree/main/samples/MusicStore) (`MusicStore.slnx`: `src/MusicStore.Core` + `src/MusicStore.Web` + `tests/MusicStore.Tests`).
+See the standalone reference solution in [`samples/MusicStore`](https://github.com/bradwestness/Floorplan/tree/main/samples/MusicStore) (`MusicStore.slnx`: `src/MusicStore.Core` + `src/MusicStore.Web` + `tests/MusicStore.Tests`) and the full [MusicStore Case Study](MusicStore-Case-Study) walkthrough.
 
 ---
 

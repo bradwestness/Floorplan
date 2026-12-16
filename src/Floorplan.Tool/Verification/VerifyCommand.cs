@@ -13,7 +13,8 @@ internal sealed record VerifyReport(
     int ExampleRowsChecked,
     IReadOnlyList<VerifyIssue> Issues,
     int ProofsCached = 0,
-    int StateMachinesVerified = 0);
+    int StateMachinesVerified = 0,
+    int FuzzRuns = 0);
 
 /// <summary>
 /// A single verification diagnostic emitted by <c>dotnet fp verify</c>.
@@ -23,7 +24,10 @@ internal sealed record VerifyIssue(
     string Spec,
     string Target,
     string Message,
-    IReadOnlyDictionary<string, string>? Counterexample = null);
+    IReadOnlyDictionary<string, string>? Counterexample = null,
+    ulong? WitnessSeed = null,
+    string? Expected = null,
+    string? Actual = null);
 
 /// <summary>
 /// CLI entrypoint for <c>dotnet fp verify [directory] [--json]</c>.

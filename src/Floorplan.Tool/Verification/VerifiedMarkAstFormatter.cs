@@ -63,7 +63,7 @@ internal static class VerifiedMarkAstFormatter
                 SpecDocumentKind.Tests => "tests",
                 _ => "behavior",
             },
-            ["permissions"] = BuildPermissionsObject(spec.Permissions),
+            ["permissions"] = BuildPermissionsObject(spec),
             ["limits"] = BuildLimitsObject(spec.Overflow),
             ["constants"] = BuildConstantsArray(spec.Constants),
             ["invariants"] = BuildInvariantsArray(spec.Invariants),
@@ -78,19 +78,40 @@ internal static class VerifiedMarkAstFormatter
         return obj;
     }
 
-    private static JsonObject BuildPermissionsObject(IReadOnlyList<string> permissions)
+    private static JsonObject BuildPermissionsObject(FloorplanSpec spec)
     {
         var caps = new JsonArray();
-        foreach (string cap in permissions)
+        foreach (string cap in spec.Permissions)
         {
             caps.Add(cap);
         }
 
-        return new JsonObject
+        string mode = spec.PermissionMode switch
         {
-            ["mode"] = permissions.Count > 0 ? "only" : "unspecified",
+            SpecPermissionMode.Only => "only",
+            SpecPermissionMode.Allow => "allow",
+            SpecPermissionMode.Deny => "deny",
+            _ => spec.Permissions.Count > 0 ? "only" : spec.DeniedPermissions.Count > 0 ? "deny" : "unspecified",
+        };
+
+        var obj = new JsonObject
+        {
+            ["mode"] = mode,
             ["capabilities"] = caps,
         };
+
+        if (spec.DeniedPermissions.Count > 0)
+        {
+            var denied = new JsonArray();
+            foreach (string cap in spec.DeniedPermissions)
+            {
+                denied.Add(cap);
+            }
+
+            obj["denied"] = denied;
+        }
+
+        return obj;
     }
 
     private static JsonObject BuildLimitsObject(OverflowMode overflow)
@@ -177,7 +198,7 @@ internal static class VerifiedMarkAstFormatter
                     _ => "returns",
                 },
                 ["expression"] = c.Expression,
-                ["line"] = 1,
+                ["line"] = Math.Max(1, c.LineNumber),
             };
             if (c.Condition is not null)
             {
@@ -192,7 +213,7 @@ internal static class VerifiedMarkAstFormatter
             ["name"] = fn.Name,
             ["parameters"] = parameters,
             ["return_type"] = fn.ReturnType,
-            ["line"] = 1,
+            ["line"] = Math.Max(1, fn.LineNumber),
             ["contracts"] = contracts,
             ["examples"] = BuildExamplesObject(fn.Examples),
             ["cases"] = BuildCasesArray(fn.Cases),

@@ -74,7 +74,7 @@ dotnet run --project src/Floorplan.Tool -- guide
 
 ## Documentation
 
-- [MusicStore Sample Solution](https://github.com/bradwestness/Floorplan/tree/main/samples/MusicStore) — standalone `MusicStore.slnx` showcasing Floorplan's canonical two-project idiom: a zero-SDK verified core/shell library (`MusicStore.Core`) paired with a thin ASP.NET Core Minimal API host (`MusicStore.Web`) and auto-generated xUnit example tests (`MusicStore.Tests`)
+- [MusicStore Case Study](https://github.com/bradwestness/Floorplan/wiki/MusicStore-Case-Study) & [Sample Solution](https://github.com/bradwestness/Floorplan/tree/main/samples/MusicStore) — end-to-end architectural walkthrough of `MusicStore.slnx` showcasing Floorplan's two-project idiom (`MusicStore.Core` + `MusicStore.Web` + auto-generated xUnit tests)
 - [Spec Format (`*.cs.v.md`) & VerifiedMark Conformance](https://github.com/bradwestness/Floorplan/wiki/Spec-Format) — implementing [VerifiedMark Core `v0.1`](https://github.com/bradwestness/verifiedmark/blob/main/SPEC.md) + the canonical [.NET / C# Profile (`verifiedmark-dotnet/0.1`)](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md)
 - [Wiki](https://github.com/bradwestness/Floorplan/wiki)
 - [Roadmap](https://github.com/bradwestness/Floorplan/blob/main/ROADMAP.md)

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Floorplan.Spec;
 using Floorplan.Tool;
 using Floorplan.Tool.Mcp;
 using Floorplan.Tool.Verification;
@@ -574,6 +575,7 @@ public sealed class McpServerTests
             Assert.NotNull(escapeReport);
             Assert.False(escapeReport["passed"]?.GetValue<bool>());
             Assert.Equal("capabilities", escapeReport["stage"]?.GetValue<string>());
+            Assert.Equal(0, escapeReport["summary"]?["examples_checked"]?.GetValue<int>());
             JsonNode? firstDiag = escapeReport["diagnostics"]?[0];
             Assert.Equal("capabilities", firstDiag?["stage"]?.GetValue<string>());
             Assert.Equal("FP0002", firstDiag?["code"]?.GetValue<string>());
@@ -616,6 +618,441 @@ public sealed class McpServerTests
             JsonNode? ifaceReport = ifaceRes?["result"]?["structuredContent"];
             Assert.False(ifaceReport?["passed"]?.GetValue<bool>());
             Assert.Contains("no [FloorplanCore] implementation", ifaceReport?["diagnostics"]?[0]?["message"]?.GetValue<string>(), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task McpServer_EmitsExactAstLineNumbersPermissionModesAndPreservesExplicitOverflow()
+    {
+        // 1. Exact 1-based line numbers + Allow/Deny permissions in SpecParser and verifiedmark_parse AST
+        string allowDenyMarkdown =
+            "# Demo/Perms\n" +                           // line 1
+            "\n" +                                       // line 2
+            "## Permissions\n" +                         // line 3
+            "- Allow: `clock`\n" +                       // line 4
+            "- Deny: `net`, `fs`\n" +                    // line 5
+            "\n" +                                       // line 6
+            "## Limits\n" +                              // line 7
+            "- Overflow: unbounded\n" +                  // line 8
+            "\n" +                                       // line 9
+            "## Behavior\n" +                            // line 10
+            "\n" +                                       // line 11
+            "### `Bump(x: int) -> int`\n" +              // line 12
+            "\n" +                                       // line 13
+            "- Given `x >= 0`\n" +                       // line 14
+            "- When `x == 0`, returns `result == 1`\n" + // line 15
+            "- Returns `result > x`\n";                  // line 16
+
+        FloorplanSpec parsed = SpecParser.Parse(allowDenyMarkdown);
+        Assert.Equal(SpecPermissionMode.Allow, parsed.PermissionMode);
+        Assert.Equal(["clock"], parsed.Permissions);
+        Assert.Equal(["net", "fs"], parsed.DeniedPermissions);
+        Assert.True(parsed.HasExplicitOverflow);
+        Assert.Equal(OverflowMode.Unbounded, parsed.Overflow);
+        Assert.Single(parsed.Functions);
+        Assert.Equal(12, parsed.Functions[0].LineNumber);
+        Assert.Equal(14, parsed.Functions[0].Contracts[0].LineNumber);
+        Assert.Equal(15, parsed.Functions[0].Contracts[1].LineNumber);
+        Assert.Equal(16, parsed.Functions[0].Contracts[2].LineNumber);
+
+        JsonObject? parseAllowDeny = await McpServer.HandleLineAsync(
+            JsonSerializer.Serialize(new
+            {
+                jsonrpc = "2.0",
+                id = 60,
+                method = "tools/call",
+                @params = new { name = "verifiedmark_parse", arguments = new { markdown = allowDenyMarkdown } },
+            }));
+        JsonNode? ast = parseAllowDeny?["result"]?["structuredContent"];
+        Assert.NotNull(ast);
+        Assert.True(ast["passed"]?.GetValue<bool>());
+        Assert.Equal("allow", ast["spec"]?["permissions"]?["mode"]?.GetValue<string>());
+        Assert.Equal("clock", ast["spec"]?["permissions"]?["capabilities"]?[0]?.GetValue<string>());
+        Assert.Equal("net", ast["spec"]?["permissions"]?["denied"]?[0]?.GetValue<string>());
+        Assert.Equal("fs", ast["spec"]?["permissions"]?["denied"]?[1]?.GetValue<string>());
+        Assert.Equal(12, ast["spec"]?["functions"]?[0]?["line"]?.GetValue<int>());
+        Assert.Equal(14, ast["spec"]?["functions"]?[0]?["contracts"]?[0]?["line"]?.GetValue<int>());
+        Assert.Equal(15, ast["spec"]?["functions"]?[0]?["contracts"]?[1]?["line"]?.GetValue<int>());
+        Assert.Equal(16, ast["spec"]?["functions"]?[0]?["contracts"]?[2]?["line"]?.GetValue<int>());
+
+        // Deny-only and unspecified permission modes
+        FloorplanSpec denyOnly = SpecParser.Parse("# Demo/DenyOnly\n\n## Permissions\n- Deny: `net`\n\n## Behavior\n### `Id(x: int) -> int`\n- Returns `result == x`\n");
+        Assert.Equal(SpecPermissionMode.Deny, denyOnly.PermissionMode);
+        Assert.Empty(denyOnly.Permissions);
+        Assert.Equal(["net"], denyOnly.DeniedPermissions);
+        Assert.False(denyOnly.HasExplicitOverflow);
+        JsonObject denyAst = VerifiedMarkAstFormatter.BuildSuccessPayload(denyOnly);
+        Assert.Equal("deny", denyAst["spec"]?["permissions"]?["mode"]?.GetValue<string>());
+        Assert.Equal("net", denyAst["spec"]?["permissions"]?["denied"]?[0]?.GetValue<string>());
+
+        FloorplanSpec unspec = SpecParser.Parse("# Demo/Unspec\n\n## Behavior\n### `Id(x: int) -> int`\n- Returns `result == x`\n");
+        Assert.Equal(SpecPermissionMode.Unspecified, unspec.PermissionMode);
+        JsonObject unspecAst = VerifiedMarkAstFormatter.BuildSuccessPayload(unspec);
+        Assert.Equal("unspecified", unspecAst["spec"]?["permissions"]?["mode"]?.GetValue<string>());
+        Assert.Null(unspecAst["spec"]?["permissions"]?["denied"]);
+
+        // Normative Forbid/Forbids aliases and manual DeniedPermissions fallback in AST formatter
+        FloorplanSpec forbidSpec = SpecParser.Parse("# Demo/Forbid\n\n## Permissions\n- Forbid: `net`\n- Forbids: `fs`\n\n## Behavior\n### `Id(x: int) -> int`\n- Returns `result == x`\n");
+        Assert.Equal(SpecPermissionMode.Deny, forbidSpec.PermissionMode);
+        Assert.Equal(["net", "fs"], forbidSpec.DeniedPermissions);
+
+        var manualDenySpec = new FloorplanSpec("Demo/ManualDeny", "", [], [], DeniedPermissions: ["net"]);
+        JsonObject manualDenyAst = VerifiedMarkAstFormatter.BuildSuccessPayload(manualDenySpec);
+        Assert.Equal("deny", manualDenyAst["spec"]?["permissions"]?["mode"]?.GetValue<string>());
+
+        // Anti-cheat: non-Unbounded OverflowMode implies HasExplicitOverflow and cannot be weakened
+        var manualChecked = new FloorplanSpec("Demo/ManualChecked", "", ["pure"], [], OverflowMode.Checked);
+        Assert.True(manualChecked.HasExplicitOverflow);
+        Assert.Equal(OverflowMode.Checked, McpProtocolRules.ResolveEffectiveOverflow(OverflowMode.Checked, false, OverflowMode.Unbounded, true));
+
+        // Invalid, empty, or duplicate overflow/permission directives are rejected with SpecParseException
+        string[] invalidDirectiveSpecs =
+        [
+            "# Demo/BadOverflow\n## Limits\n- Overflow: check\n## Behavior\n### `Id(x: int) -> int`\n- Returns `result == x`\n",
+            "# Demo/EmptyOverflow\n## Limits\n- Overflow: ``\n## Behavior\n### `Id(x: int) -> int`\n- Returns `result == x`\n",
+            "# Demo/DupOverflow\n## Limits\n- Overflow: checked\n- Overflow: unbounded\n## Behavior\n### `Id(x: int) -> int`\n- Returns `result == x`\n",
+            "# Demo/MixOnlyAllow\n## Permissions\n- Only: `pure`\n- Allow: `net`\n## Behavior\n### `Id(x: int) -> int`\n- Returns `result == x`\n",
+            "# Demo/MixAllowOnly\n## Permissions\n- Allow: `clock`\n- Only: `pure`\n## Behavior\n### `Id(x: int) -> int`\n- Returns `result == x`\n",
+            "# Demo/DupOnly\n## Permissions\n- Only: `pure`\n- Only: `clock`\n## Behavior\n### `Id(x: int) -> int`\n- Returns `result == x`\n",
+            "# Demo/EmptyOnly\n## Permissions\n- Only: ``\n## Behavior\n### `Id(x: int) -> int`\n- Returns `result == x`\n",
+        ];
+
+        foreach (string invalidSpec in invalidDirectiveSpecs)
+        {
+            Assert.Throws<SpecParseException>(() => SpecParser.Parse(invalidSpec));
+        }
+
+        // 2. Explicit '- Overflow: unbounded' is preserved even when caller requests overflow: "bv32",
+        //    whereas an omitted Overflow directive adopts the caller override.
+        string tempDir = Path.Combine(Path.GetTempPath(), $"floorplan-overflow-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+
+        try
+        {
+            string explicitSpec = Path.Combine(tempDir, "ExplicitUnbounded.cs.v.md");
+            File.WriteAllText(explicitSpec, """
+                # Demo/ExplicitUnbounded
+
+                ## Permissions
+                - Only: `pure`
+
+                ## Limits
+                - Overflow: unbounded
+
+                ## Behavior
+
+                ### `Inc(x: int) -> int`
+
+                - Given `x >= 0`
+                - Returns `result > x`
+                """);
+
+            File.WriteAllText(Path.Combine(tempDir, "ExplicitUnbounded.g.cs"), """
+                using Floorplan;
+
+                namespace Demo;
+
+                [FloorplanCore("ExplicitUnbounded.cs.v.md")]
+                public static class ExplicitUnbounded
+                {
+                    public static int Inc(int x) => x + 1;
+                }
+                """);
+
+            string implicitSpec = Path.Combine(tempDir, "ImplicitOverflow.cs.v.md");
+            File.WriteAllText(implicitSpec, """
+                # Demo/ImplicitOverflow
+
+                ## Permissions
+                - Only: `pure`
+
+                ## Behavior
+
+                ### `Inc(x: int) -> int`
+
+                - Given `x >= 0`
+                - Returns `result > x`
+                """);
+
+            File.WriteAllText(Path.Combine(tempDir, "ImplicitOverflow.g.cs"), """
+                using Floorplan;
+
+                namespace Demo;
+
+                [FloorplanCore("ImplicitOverflow.cs.v.md")]
+                public static class ImplicitOverflow
+                {
+                    public static int Inc(int x) => x + 1;
+                }
+                """);
+
+            JsonObject? explicitRes = await McpServer.HandleLineAsync(
+                JsonSerializer.Serialize(new
+                {
+                    jsonrpc = "2.0",
+                    id = 61,
+                    method = "tools/call",
+                    @params = new { name = "verifiedmark_verify", arguments = new { path = explicitSpec, overflow = "bv32", no_cache = true } },
+                }));
+            Assert.True(explicitRes?["result"]?["structuredContent"]?["passed"]?.GetValue<bool>());
+
+            JsonObject? implicitRes = await McpServer.HandleLineAsync(
+                JsonSerializer.Serialize(new
+                {
+                    jsonrpc = "2.0",
+                    id = 62,
+                    method = "tools/call",
+                    @params = new { name = "verifiedmark_verify", arguments = new { path = implicitSpec, overflow = "bv32", no_cache = true } },
+                }));
+            JsonNode? implicitReport = implicitRes?["result"]?["structuredContent"];
+            Assert.False(implicitReport?["passed"]?.GetValue<bool>());
+            Assert.Equal("proof", implicitReport?["stage"]?.GetValue<string>());
+        }
+        finally
+        {
+            Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task McpServer_EmitsStructuredFuzzAndExampleWitnessesAndCountsFuzzRuns()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), $"floorplan-witnesses-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+
+        try
+        {
+            // 1. Passing fuzz increments summary.fuzz_runs
+            string passFuzzSpec = Path.Combine(tempDir, "PassFuzz.cs.v.md");
+            File.WriteAllText(passFuzzSpec, """
+                # Demo/PassFuzz
+
+                ## Permissions
+                - Only: `pure`
+
+                ## Behavior
+
+                ### `Twice(x: int) -> int`
+
+                - Given `x >= 0 && x <= 100`
+                - Returns `result == x + x`
+
+                #### Fuzz (8 runs, `x`: int(0..=50))
+                - `Twice(x) == x + x`
+                """);
+            File.WriteAllText(Path.Combine(tempDir, "PassFuzz.g.cs"), """
+                using Floorplan;
+
+                namespace Demo;
+
+                [FloorplanCore("PassFuzz.cs.v.md")]
+                public static class PassFuzz
+                {
+                    public static int Twice(int x) => x * 2;
+                }
+                """);
+
+            JsonObject? passFuzzRes = await McpServer.HandleLineAsync(
+                JsonSerializer.Serialize(new
+                {
+                    jsonrpc = "2.0",
+                    id = 70,
+                    method = "tools/call",
+                    @params = new { name = "verifiedmark_verify", arguments = new { path = passFuzzSpec, no_cache = true } },
+                }));
+            JsonNode? passFuzzReport = passFuzzRes?["result"]?["structuredContent"];
+            Assert.True(passFuzzReport?["passed"]?.GetValue<bool>(), passFuzzReport?.ToJsonString());
+            Assert.Equal(8, passFuzzReport?["summary"]?["fuzz_runs"]?.GetValue<int>());
+
+            // 2. Failing fuzz emits witness.kind == "fuzz", witness.seed, witness.inputs, and summary.fuzz_runs > 0
+            string failFuzzSpec = Path.Combine(tempDir, "FailFuzz.cs.v.md");
+            File.WriteAllText(failFuzzSpec, """
+                # Demo/FailFuzz
+
+                ## Permissions
+                - Only: `pure`
+
+                ## Behavior
+
+                ### `Twice(x: int) -> int`
+
+                - Given `x >= 0 && x <= 100`
+                - Returns `result >= 0`
+
+                #### Fuzz (10 runs, `x`: int(0..=20))
+                - `Twice(x) < 10`
+                """);
+            File.WriteAllText(Path.Combine(tempDir, "FailFuzz.g.cs"), """
+                using Floorplan;
+
+                namespace Demo;
+
+                [FloorplanCore("FailFuzz.cs.v.md")]
+                public static class FailFuzz
+                {
+                    public static int Twice(int x) => x * 2;
+                }
+                """);
+
+            JsonObject? failFuzzRes = await McpServer.HandleLineAsync(
+                JsonSerializer.Serialize(new
+                {
+                    jsonrpc = "2.0",
+                    id = 71,
+                    method = "tools/call",
+                    @params = new { name = "verifiedmark_verify", arguments = new { path = failFuzzSpec, no_cache = true } },
+                }));
+            JsonNode? failFuzzReport = failFuzzRes?["result"]?["structuredContent"];
+            Assert.NotNull(failFuzzReport);
+            Assert.False(failFuzzReport["passed"]?.GetValue<bool>());
+            Assert.Equal("scenario", failFuzzReport["stage"]?.GetValue<string>());
+            Assert.True(failFuzzReport["summary"]?["fuzz_runs"]?.GetValue<int>() >= 1);
+            Assert.Equal("fuzz", failFuzzReport["witness"]?["kind"]?.GetValue<string>());
+            Assert.True(failFuzzReport["witness"]?["seed"]?.GetValue<ulong>() > 0UL);
+            Assert.NotNull(failFuzzReport["witness"]?["inputs"]?["x"]?.GetValue<string>());
+            Assert.Equal(
+                failFuzzReport["witness"]?["seed"]?.GetValue<ulong>(),
+                failFuzzReport["diagnostics"]?[0]?["witness"]?["seed"]?.GetValue<ulong>());
+
+            // 3. Failing example row emits witness.kind == "example", inputs, expected, actual
+            string failExSpec = Path.Combine(tempDir, "FailExample.cs.v.md");
+            File.WriteAllText(failExSpec, """
+                # Demo/FailExample
+
+                ## Permissions
+                - Only: `pure`
+
+                ## Behavior
+
+                ### `Twice(x: int) -> int`
+
+                - Given `x >= 0 && x <= 100`
+                - Returns `result == x + x`
+
+                | x | returns |
+                | --- | --- |
+                | 3 | 10 |
+                """);
+            File.WriteAllText(Path.Combine(tempDir, "FailExample.g.cs"), """
+                using Floorplan;
+
+                namespace Demo;
+
+                [FloorplanCore("FailExample.cs.v.md")]
+                public static class FailExample
+                {
+                    public static int Twice(int x) => x * 2;
+                }
+                """);
+
+            JsonObject? failExRes = await McpServer.HandleLineAsync(
+                JsonSerializer.Serialize(new
+                {
+                    jsonrpc = "2.0",
+                    id = 72,
+                    method = "tools/call",
+                    @params = new { name = "verifiedmark_verify", arguments = new { path = failExSpec, no_cache = true } },
+                }));
+            JsonNode? failExReport = failExRes?["result"]?["structuredContent"];
+            Assert.NotNull(failExReport);
+            Assert.False(failExReport["passed"]?.GetValue<bool>());
+            Assert.Equal("scenario", failExReport["stage"]?.GetValue<string>());
+            Assert.Equal("example", failExReport["witness"]?["kind"]?.GetValue<string>());
+            Assert.Equal("3", failExReport["witness"]?["inputs"]?["x"]?.GetValue<string>());
+            Assert.Equal("10", failExReport["witness"]?["expected"]?.GetValue<string>());
+            Assert.Equal("6", failExReport["witness"]?["actual"]?.GetValue<string>());
+
+            // 4. Null expected vs empty string actual reports "null" (not "") and overloaded methods resolve cleanly
+            string nullExSpec = Path.Combine(tempDir, "NullExample.cs.v.md");
+            File.WriteAllText(nullExSpec, """
+                # Demo/NullExample
+
+                ## Permissions
+                - Only: `pure`
+
+                ## Behavior
+
+                ### `Normalize(s: string) -> string?`
+
+                | s | returns |
+                | --- | --- |
+                | "x" | null |
+                """);
+            File.WriteAllText(Path.Combine(tempDir, "NullExample.g.cs"), """
+                using Floorplan;
+
+                namespace Demo;
+
+                [FloorplanCore("NullExample.cs.v.md")]
+                public static class NullExample
+                {
+                    public static string? Normalize(string s) => "";
+                    public static string? Normalize(string s, int limit) => s;
+                }
+                """);
+
+            JsonObject? nullExRes = await McpServer.HandleLineAsync(
+                JsonSerializer.Serialize(new
+                {
+                    jsonrpc = "2.0",
+                    id = 73,
+                    method = "tools/call",
+                    @params = new { name = "verifiedmark_verify", arguments = new { path = nullExSpec, no_cache = true } },
+                }));
+            JsonNode? nullExReport = nullExRes?["result"]?["structuredContent"];
+            Assert.NotNull(nullExReport);
+            Assert.False(nullExReport["passed"]?.GetValue<bool>());
+            Assert.Equal("example", nullExReport["witness"]?["kind"]?.GetValue<string>());
+            Assert.Equal("null", nullExReport["witness"]?["expected"]?.GetValue<string>());
+            Assert.Equal(string.Empty, nullExReport["witness"]?["actual"]?.GetValue<string>());
+
+            // 5. Fuzz type coercion error (bytes passed to int parameter) produces structured failure instead of crashing
+            string badFuzzTypeSpec = Path.Combine(tempDir, "BadFuzzType.cs.v.md");
+            File.WriteAllText(badFuzzTypeSpec, """
+                # Demo/BadFuzzType
+
+                ## Permissions
+                - Only: `pure`
+
+                ## Behavior
+
+                ### `Id(x: int) -> int`
+
+                - Returns `result == x`
+
+                #### Fuzz (3 runs, `b`: bytes(0..=4))
+                - `Id(b) >= 0`
+                """);
+            File.WriteAllText(Path.Combine(tempDir, "BadFuzzType.g.cs"), """
+                using Floorplan;
+
+                namespace Demo;
+
+                [FloorplanCore("BadFuzzType.cs.v.md")]
+                public static class BadFuzzType
+                {
+                    public static int Id(int x) => x;
+                }
+                """);
+
+            JsonObject? badFuzzRes = await McpServer.HandleLineAsync(
+                JsonSerializer.Serialize(new
+                {
+                    jsonrpc = "2.0",
+                    id = 74,
+                    method = "tools/call",
+                    @params = new { name = "verifiedmark_verify", arguments = new { path = badFuzzTypeSpec, no_cache = true } },
+                }));
+            JsonNode? badFuzzReport = badFuzzRes?["result"]?["structuredContent"];
+            Assert.NotNull(badFuzzReport);
+            Assert.False(badFuzzReport["passed"]?.GetValue<bool>());
+            Assert.Equal("scenario", badFuzzReport["stage"]?.GetValue<string>());
+            Assert.Equal("fuzz", badFuzzReport["witness"]?["kind"]?.GetValue<string>());
+            Assert.True(badFuzzReport["witness"]?["seed"]?.GetValue<ulong>() > 0UL);
         }
         finally
         {

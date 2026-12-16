@@ -25,9 +25,15 @@ internal sealed class SpecParseState
 
     public OverflowMode Overflow { get; set; } = OverflowMode.Unbounded;
 
+    public bool HasExplicitOverflow { get; set; }
+
+    public SpecPermissionMode PermissionMode { get; set; } = SpecPermissionMode.Unspecified;
+
     public List<string> SummaryLines { get; } = [];
 
     public List<string> Permissions { get; } = [];
+
+    public List<string> DeniedPermissions { get; } = [];
 
     public List<SpecConstant> Constants { get; } = [];
 
@@ -212,9 +218,11 @@ internal sealed class SpecExpectFailureBuilder(int lineNumber)
 /// <summary>
 /// Mutable builder for a single <see cref="SpecFunction"/> section.
 /// </summary>
-internal sealed class SpecFunctionBuilder(string name, List<SpecParameter> parameters, string returnType)
+internal sealed class SpecFunctionBuilder(string name, List<SpecParameter> parameters, string returnType, int lineNumber)
 {
     public string Name { get; } = name;
+
+    public int LineNumber { get; } = lineNumber;
 
     public List<SpecContract> Contracts { get; } = [];
 
@@ -270,7 +278,7 @@ internal sealed class SpecFunctionBuilder(string name, List<SpecParameter> param
             ? null
             : new SpecExampleTable(TableHeaders, TableRows);
 
-        return new SpecFunction(Name, parameters, returnType, Contracts, table, FuzzProperties, Cases, Scenarios);
+        return new SpecFunction(Name, parameters, returnType, Contracts, table, FuzzProperties, Cases, Scenarios, LineNumber);
     }
 }
 

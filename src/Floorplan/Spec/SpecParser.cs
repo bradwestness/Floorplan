@@ -22,7 +22,7 @@ public static class SpecParser
             markdown = markdown[1..];
         }
 
-        string[] lines = markdown.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        string[] lines = markdown.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Split('\n');
         var state = new SpecParseState();
 
         for (int i = 0; i < lines.Length; i++)
@@ -54,7 +54,10 @@ public static class SpecParser
             state.Invariants,
             state.Sequences,
             state.ExpectFailure?.Build(),
-            state.DeclaredDocumentKind ?? SpecDocumentKind.Behavior);
+            state.DeclaredDocumentKind ?? SpecDocumentKind.Behavior,
+            state.PermissionMode,
+            state.DeniedPermissions,
+            state.HasExplicitOverflow);
     }
 
     private static void ProcessLine(SpecParseState state, string rawLine, string trimmed, int lineNumber)
@@ -185,7 +188,7 @@ public static class SpecParser
 
                 break;
             case SpecSectionKind.Permissions:
-                SpecLevel2Parser.ParsePermissionLine(state, trimmed);
+                SpecDirectiveParser.ParsePermissionLine(state, trimmed, lineNumber);
                 break;
             case SpecSectionKind.Constants:
                 SpecLevel2Parser.ParseConstantLine(state, trimmed, lineNumber);
@@ -194,7 +197,7 @@ public static class SpecParser
                 SpecLevel2Parser.ParseInvariantLine(state, trimmed, lineNumber);
                 break;
             case SpecSectionKind.Limits:
-                SpecLevel2Parser.ParseLimitLine(state, trimmed);
+                SpecDirectiveParser.ParseLimitLine(state, trimmed, lineNumber);
                 break;
             case SpecSectionKind.States:
                 SpecLevel2Parser.ParseStateMachineDirective(state, trimmed, lineNumber);
@@ -246,7 +249,7 @@ public static class SpecParser
             return;
         }
 
-        TryParseContractBullet(state.CurrentFunction, trimmed);
+        TryParseContractBullet(state.CurrentFunction, trimmed, lineNumber);
     }
 
     private static SpecFunctionBuilder ParseFunctionHeading(string heading, int lineNumber)
@@ -271,7 +274,7 @@ public static class SpecParser
         }
 
         List<SpecParameter> parameters = ParseParameters(rawParams, lineNumber);
-        return new SpecFunctionBuilder(name, parameters, returnType);
+        return new SpecFunctionBuilder(name, parameters, returnType, lineNumber);
     }
 
     internal static bool IsValidIdentifier(string value)
@@ -320,23 +323,23 @@ public static class SpecParser
         return list;
     }
 
-    private static void TryParseContractBullet(SpecFunctionBuilder builder, string trimmed)
+    private static void TryParseContractBullet(SpecFunctionBuilder builder, string trimmed, int lineNumber)
     {
         if (TryStripBulletPrefix(trimmed, "When ", out string whenBody) && TryParseWhenThen(whenBody, out string cond, out string post))
         {
-            builder.Contracts.Add(new SpecContract(SpecContractKind.WhenThen, post, cond));
+            builder.Contracts.Add(new SpecContract(SpecContractKind.WhenThen, post, cond, lineNumber));
             return;
         }
 
         if (TryStripBulletPrefix(trimmed, "Given ", out string givenBody) && TryUnwrapBackticks(givenBody, out string givenExpr))
         {
-            builder.Contracts.Add(new SpecContract(SpecContractKind.Given, givenExpr));
+            builder.Contracts.Add(new SpecContract(SpecContractKind.Given, givenExpr, null, lineNumber));
             return;
         }
 
         if (TryStripBulletPrefix(trimmed, "Returns ", out string returnsBody) && TryUnwrapBackticks(returnsBody, out string returnsExpr))
         {
-            builder.Contracts.Add(new SpecContract(SpecContractKind.Returns, returnsExpr));
+            builder.Contracts.Add(new SpecContract(SpecContractKind.Returns, returnsExpr, null, lineNumber));
             return;
         }
 
@@ -350,7 +353,7 @@ public static class SpecParser
                 || thenExpr.StartsWith('>')
                 ? $"result {thenExpr}"
                 : thenExpr;
-            builder.Contracts.Add(new SpecContract(SpecContractKind.Returns, normalized));
+            builder.Contracts.Add(new SpecContract(SpecContractKind.Returns, normalized, null, lineNumber));
         }
     }
 

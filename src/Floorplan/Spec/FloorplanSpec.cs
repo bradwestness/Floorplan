@@ -61,6 +61,24 @@ public enum OverflowMode
 }
 
 /// <summary>
+/// Directive mode declared under <c>## Permissions</c>.
+/// </summary>
+public enum SpecPermissionMode
+{
+    /// <summary>No <c>## Permissions</c> directive was declared.</summary>
+    Unspecified,
+
+    /// <summary>Closed allowlist declared via <c>- Only:</c>.</summary>
+    Only,
+
+    /// <summary>Additive allowlist declared via <c>- Allow:</c> / <c>- Allows:</c>.</summary>
+    Allow,
+
+    /// <summary>Denylist declared via <c>- Deny:</c> / <c>- Denies:</c>.</summary>
+    Deny,
+}
+
+/// <summary>
 /// Parsed representation of an Executable Markdown (<c>*.cs.v.md</c>) Floorplan specification.
 /// </summary>
 /// <param name="Name">Logical module or feature name declared in the top-level heading.</param>
@@ -74,6 +92,9 @@ public enum OverflowMode
 /// <param name="Sequences">Optional Mermaid <c>sequenceDiagram</c> interactions declared under <c>## Sequence</c>.</param>
 /// <param name="ExpectFailure">Optional negative verification expectation declared under <c>## Expect Failure</c>.</param>
 /// <param name="DocumentKind">Role of this specification (<c>Behavior</c>, <c>Interface</c>, or <c>Tests</c>).</param>
+/// <param name="PermissionMode">Directive mode declared under <c>## Permissions</c>.</param>
+/// <param name="DeniedPermissions">Optional explicitly denied capabilities from <c>- Deny:</c>.</param>
+/// <param name="HasExplicitOverflow">Whether an explicit <c>Overflow</c> directive was declared in <c>## Limits</c>.</param>
 public sealed record FloorplanSpec(
     string Name,
     string Summary,
@@ -85,7 +106,10 @@ public sealed record FloorplanSpec(
     IReadOnlyList<SpecInvariant>? Invariants = null,
     IReadOnlyList<SpecSequence>? Sequences = null,
     SpecExpectFailure? ExpectFailure = null,
-    SpecDocumentKind DocumentKind = SpecDocumentKind.Behavior)
+    SpecDocumentKind DocumentKind = SpecDocumentKind.Behavior,
+    SpecPermissionMode PermissionMode = SpecPermissionMode.Unspecified,
+    IReadOnlyList<string>? DeniedPermissions = null,
+    bool HasExplicitOverflow = false)
 {
     /// <summary>
     /// Gets the finite state machines declared in the specification (empty when none are present).
@@ -106,6 +130,16 @@ public sealed record FloorplanSpec(
     /// Gets the Mermaid interaction sequences declared under <c>## Sequence</c> (empty when none are present).
     /// </summary>
     public IReadOnlyList<SpecSequence> Sequences { get; init; } = Sequences ?? [];
+
+    /// <summary>
+    /// Gets the explicitly denied capabilities declared via <c>- Deny:</c> (empty when none are present).
+    /// </summary>
+    public IReadOnlyList<string> DeniedPermissions { get; init; } = DeniedPermissions ?? [];
+
+    /// <summary>
+    /// Gets whether an explicit <c>Overflow</c> mode was declared (or a non-default mode is set).
+    /// </summary>
+    public bool HasExplicitOverflow { get; init; } = HasExplicitOverflow || Overflow != OverflowMode.Unbounded;
 }
 
 /// <summary>
@@ -119,6 +153,7 @@ public sealed record FloorplanSpec(
 /// <param name="FuzzProperties">Optional deterministic <c>#### Fuzz</c> property blocks.</param>
 /// <param name="Cases">Optional multi-line <c>#### Case:</c> concrete fixtures.</param>
 /// <param name="Scenarios">Optional stateful <c>#### Scenario:</c> host fixtures.</param>
+/// <param name="LineNumber">1-based line number of the <c>###</c> function heading.</param>
 public sealed record SpecFunction(
     string Name,
     IReadOnlyList<SpecParameter> Parameters,
@@ -127,7 +162,8 @@ public sealed record SpecFunction(
     SpecExampleTable? Examples,
     IReadOnlyList<SpecFuzzProperty>? FuzzProperties,
     IReadOnlyList<SpecCaseFixture>? Cases,
-    IReadOnlyList<SpecScenario>? Scenarios)
+    IReadOnlyList<SpecScenario>? Scenarios,
+    int LineNumber = 1)
 {
     /// <summary>
     /// Initializes a <see cref="SpecFunction"/> without Level 2 subsections.
@@ -138,9 +174,10 @@ public sealed record SpecFunction(
         string ReturnType,
         IReadOnlyList<SpecContract> Contracts,
         SpecExampleTable? Examples)
-        : this(Name, Parameters, ReturnType, Contracts, Examples, null, null, null)
+        : this(Name, Parameters, ReturnType, Contracts, Examples, null, null, null, 1)
     {
     }
+
     /// <summary>
     /// Gets the <c>#### Fuzz</c> property blocks attached to this function.
     /// </summary>
@@ -185,7 +222,8 @@ public enum SpecContractKind
 /// <param name="Kind">Whether the clause is a precondition, postcondition, or conditional postcondition.</param>
 /// <param name="Expression">Primary contract expression (or postcondition for <see cref="SpecContractKind.WhenThen"/>).</param>
 /// <param name="Condition">Guard condition for <see cref="SpecContractKind.WhenThen"/>; otherwise <see langword="null"/>.</param>
-public sealed record SpecContract(SpecContractKind Kind, string Expression, string? Condition = null);
+/// <param name="LineNumber">1-based line number where the contract clause appears.</param>
+public sealed record SpecContract(SpecContractKind Kind, string Expression, string? Condition = null, int LineNumber = 1);
 
 /// <summary>
 /// An inline Markdown example table attached to a <see cref="SpecFunction"/>.

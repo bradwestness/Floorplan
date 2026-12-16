@@ -55,6 +55,22 @@ Classifies an `- Overflow:` setting from `## Limits`.
 | "unbounded" | Unbounded |
 | "int" | Unbounded |
 
+### `IsValidOverflowMode(value: string) -> bool`
+
+Returns `true` if `value` is a recognized lowercase `- Overflow:` mode (`checked`, `unbounded`, `int`, `bv32`, or `bv64`).
+
+- Returns `result == (value == "checked" or value == "unbounded" or value == "int" or value == "bv32" or value == "bv64")`
+
+| value | returns |
+| --- | --- |
+| "checked" | true |
+| "unbounded" | true |
+| "int" | true |
+| "bv32" | true |
+| "bv64" | true |
+| "check" | false |
+| "" | false |
+
 ### `ClassifyKeyword(word: string) -> ContractTokenKind`
 
 Classifies a contract-expression identifier word into a keyword token or `ContractTokenKind.Identifier`.

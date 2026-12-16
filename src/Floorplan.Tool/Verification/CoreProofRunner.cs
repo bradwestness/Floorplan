@@ -57,6 +57,7 @@ internal static class CoreProofRunner
         int cached = 0;
         int exampleRows = 0;
         int stateMachinesVerified = 0;
+        int fuzzRuns = 0;
         var declaredFunctions = new HashSet<string>(StringComparer.Ordinal);
         HashSet<string>? matchedFunctions = functionFilter is { Count: > 0 }
             ? new HashSet<string>(StringComparer.Ordinal)
@@ -78,6 +79,7 @@ internal static class CoreProofRunner
 
             OverflowMode effectiveOverflow = McpProtocolRules.ResolveEffectiveOverflow(
                 spec.Overflow,
+                spec.HasExplicitOverflow,
                 overflowOverride ?? OverflowMode.Unbounded,
                 hasOverride: overflowOverride is not null);
             bool coreHasCapabilityViolation = CoreHasViolatedTree(core, violatedTrees);
@@ -93,6 +95,7 @@ internal static class CoreProofRunner
                 ref cached,
                 ref exampleRows,
                 ref stateMachinesVerified,
+                ref fuzzRuns,
                 functionFilter,
                 matchedFunctions,
                 skipExamplesAndFsm: skipExamplesAndFsm,
@@ -108,7 +111,8 @@ internal static class CoreProofRunner
             exampleRows,
             issues,
             cached,
-            stateMachinesVerified);
+            stateMachinesVerified,
+            fuzzRuns);
     }
 
     private static HashSet<string> CollectTargetTreePaths(
