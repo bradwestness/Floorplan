@@ -719,6 +719,8 @@ public sealed class McpServerTests
             "# Demo/MixAllowOnly\n## Permissions\n- Allow: `clock`\n- Only: `pure`\n## Behavior\n### `Id(x: int) -> int`\n- Returns `result == x`\n",
             "# Demo/DupOnly\n## Permissions\n- Only: `pure`\n- Only: `clock`\n## Behavior\n### `Id(x: int) -> int`\n- Returns `result == x`\n",
             "# Demo/EmptyOnly\n## Permissions\n- Only: ``\n## Behavior\n### `Id(x: int) -> int`\n- Returns `result == x`\n",
+            "# Demo/BareOnly\n## Permissions\n- Only:\n## Behavior\n### `Id(x: int) -> int`\n- Returns `result == x`\n",
+            "# Demo/BareOverflow\n## Limits\n- Overflow:\n## Behavior\n### `Id(x: int) -> int`\n- Returns `result == x`\n",
         ];
 
         foreach (string invalidSpec in invalidDirectiveSpecs)
@@ -1053,6 +1055,51 @@ public sealed class McpServerTests
             Assert.Equal("scenario", badFuzzReport["stage"]?.GetValue<string>());
             Assert.Equal("fuzz", badFuzzReport["witness"]?["kind"]?.GetValue<string>());
             Assert.True(badFuzzReport["witness"]?["seed"]?.GetValue<ulong>() > 0UL);
+
+            // 6. EmittedCoreAssembly emits the compilation once across multiple example + fuzz runs
+            string cachedSource = """
+                namespace Demo;
+
+                public static class CachedCore
+                {
+                    public static int Twice(int x) => x * 2;
+                    public static int Inc(int x) => x + 1;
+                }
+                """;
+            string cachedSpecText = """
+                # Demo/CachedCore
+
+                ## Permissions
+                - Only: `pure`
+
+                ## Behavior
+
+                ### `Twice(x: int) -> int`
+                | x | returns |
+                | --- | --- |
+                | 2 | 4 |
+
+                #### Fuzz (3 runs, `x`: int(0..=5))
+                - `Twice(x) == x + x`
+
+                ### `Inc(x: int) -> int`
+                | x | returns |
+                | --- | --- |
+                | 2 | 3 |
+                """;
+            FloorplanSpec cachedSpec = SpecParser.Parse(cachedSpecText);
+            string cachedFile = Path.Combine(tempDir, "CachedCore.g.cs");
+            File.WriteAllText(cachedFile, cachedSource);
+            var cachedCompilation = WorkspaceLoader.BuildCompilation([cachedFile]);
+            using var emittedCore = new EmittedCoreAssembly(cachedCompilation);
+            Assert.Equal(0, emittedCore.EmitCount);
+            Assert.Empty(ExampleTableRunner.RunExamples(cachedCompilation, "Demo.CachedCore", cachedSpec.Functions[0], out int rows1, emittedAssembly: emittedCore));
+            Assert.Equal(1, rows1);
+            Assert.Empty(FuzzRunner.RunFuzzProperties(cachedCompilation, "Demo.CachedCore", cachedSpec.Functions[0], cachedSpec.Constants, out int runs1, emittedCore));
+            Assert.Equal(3, runs1);
+            Assert.Empty(ExampleTableRunner.RunExamples(cachedCompilation, "Demo.CachedCore", cachedSpec.Functions[1], out int rows2, emittedAssembly: emittedCore));
+            Assert.Equal(1, rows2);
+            Assert.Equal(1, emittedCore.EmitCount);
         }
         finally
         {

@@ -28,7 +28,8 @@ internal static class SpecCoreVerifier
         IReadOnlySet<string>? functionFilter = null,
         HashSet<string>? matchedFunctions = null,
         bool skipExamplesAndFsm = false,
-        bool suppressInProcessExecution = false)
+        bool suppressInProcessExecution = false,
+        EmittedCoreAssembly? emittedAssembly = null)
     {
         if (functionFilter is { Count: > 0 } && !HasAnyMatchingFunction(spec.Functions, functionFilter))
         {
@@ -86,7 +87,7 @@ internal static class SpecCoreVerifier
 
             if (!skipExamplesAndFsm)
             {
-                RunExamplesAndFuzz(compilation, specFileName, spec, core, fn, issues, ref exampleRows, ref fuzzRuns, suppressInProcessExecution);
+                RunExamplesAndFuzz(compilation, specFileName, spec, core, fn, issues, ref exampleRows, ref fuzzRuns, suppressInProcessExecution, emittedAssembly);
             }
         }
 
@@ -114,7 +115,8 @@ internal static class SpecCoreVerifier
         List<VerifyIssue> issues,
         ref int exampleRows,
         ref int fuzzRuns,
-        bool suppressInProcessExecution)
+        bool suppressInProcessExecution,
+        EmittedCoreAssembly? emittedAssembly)
     {
         string typeFullName = core.Type.ToDisplayString();
 
@@ -126,7 +128,8 @@ internal static class SpecCoreVerifier
                 fn,
                 out int rowsExecuted,
                 spec.Constants,
-                suppressInProcessExecution);
+                suppressInProcessExecution,
+                emittedAssembly);
             exampleRows += rowsExecuted;
             foreach (ExampleFailure failure in exampleFailures)
             {
@@ -143,7 +146,13 @@ internal static class SpecCoreVerifier
 
         if (!suppressInProcessExecution && fn.FuzzProperties.Count > 0)
         {
-            IReadOnlyList<FuzzFailure> fuzzFailures = FuzzRunner.RunFuzzProperties(compilation, typeFullName, fn, spec.Constants, out int executed);
+            IReadOnlyList<FuzzFailure> fuzzFailures = FuzzRunner.RunFuzzProperties(
+                compilation,
+                typeFullName,
+                fn,
+                spec.Constants,
+                out int executed,
+                emittedAssembly);
             foreach (FuzzFailure failure in fuzzFailures)
             {
                 issues.Add(new VerifyIssue(

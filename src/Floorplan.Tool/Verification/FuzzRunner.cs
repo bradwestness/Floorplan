@@ -1,12 +1,9 @@
 using System.Globalization;
 using System.Reflection;
-using System.Runtime.Loader;
 using System.Text;
 using Floorplan.Spec;
 using Floorplan.Verification;
-using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.Emit;
 
 namespace Floorplan.Tool.Verification;
 
@@ -29,7 +26,8 @@ internal static class FuzzRunner
         string typeFullName,
         SpecFunction specFunction,
         IReadOnlyList<SpecConstant> constants,
-        out int runsExecuted)
+        out int runsExecuted,
+        EmittedCoreAssembly? emittedAssembly = null)
     {
         runsExecuted = 0;
         if (specFunction.FuzzProperties.Count == 0)
@@ -37,28 +35,15 @@ internal static class FuzzRunner
             return [];
         }
 
-        using var peStream = new MemoryStream();
-        EmitResult emitResult = compilation.Emit(peStream);
-        if (!emitResult.Success)
-        {
-            List<string> errorMessages = [];
-            foreach (Diagnostic diagnostic in emitResult.Diagnostics)
-            {
-                if (diagnostic.Severity == DiagnosticSeverity.Error)
-                {
-                    errorMessages.Add(diagnostic.GetMessage(CultureInfo.InvariantCulture));
-                }
-            }
-
-            string errors = string.Join("; ", errorMessages);
-            return [new FuzzFailure($"Failed to emit in-memory assembly for fuzz execution: {errors}")];
-        }
-
-        peStream.Position = 0;
-        var loadContext = new FuzzLoadContext();
+        EmittedCoreAssembly? ownedAssembly = null;
         try
         {
-            Assembly assembly = loadContext.LoadFromStream(peStream);
+            EmittedCoreAssembly targetAssembly = emittedAssembly ?? (ownedAssembly = new EmittedCoreAssembly(compilation));
+            if (!targetAssembly.TryGetAssembly(out Assembly? assembly, out string? emitError) || assembly is null)
+            {
+                return [new FuzzFailure($"Failed to emit in-memory assembly for fuzz execution: {emitError}")];
+            }
+
             Type? targetType = assembly.GetType(typeFullName);
             if (targetType is null)
             {
@@ -69,7 +54,7 @@ internal static class FuzzRunner
         }
         finally
         {
-            loadContext.Unload();
+            ownedAssembly?.Dispose();
         }
     }
 
@@ -278,10 +263,5 @@ internal static class FuzzRunner
             byte[] bytes => $"bytes[{bytes.Length}]",
             _ => Convert.ToString(value, CultureInfo.InvariantCulture) ?? "null",
         };
-    }
-
-    private sealed class FuzzLoadContext() : AssemblyLoadContext(isCollectible: true)
-    {
-        protected override Assembly? Load(AssemblyName assemblyName) => null;
     }
 }

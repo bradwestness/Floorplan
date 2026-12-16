@@ -9,21 +9,21 @@ internal static class SpecDirectiveParser
     {
         SpecPermissionMode requestedMode;
         List<string> target;
-        if (SpecParser.TryStripBulletPrefix(trimmed, "Only:", out string raw))
+        if (TryStripDirectivePrefix(trimmed, "Only:", out string raw))
         {
             requestedMode = SpecPermissionMode.Only;
             target = state.Permissions;
         }
-        else if (SpecParser.TryStripBulletPrefix(trimmed, "Allow:", out raw)
-            || SpecParser.TryStripBulletPrefix(trimmed, "Allows:", out raw))
+        else if (TryStripDirectivePrefix(trimmed, "Allow:", out raw)
+            || TryStripDirectivePrefix(trimmed, "Allows:", out raw))
         {
             requestedMode = SpecPermissionMode.Allow;
             target = state.Permissions;
         }
-        else if (SpecParser.TryStripBulletPrefix(trimmed, "Deny:", out raw)
-            || SpecParser.TryStripBulletPrefix(trimmed, "Denies:", out raw)
-            || SpecParser.TryStripBulletPrefix(trimmed, "Forbid:", out raw)
-            || SpecParser.TryStripBulletPrefix(trimmed, "Forbids:", out raw))
+        else if (TryStripDirectivePrefix(trimmed, "Deny:", out raw)
+            || TryStripDirectivePrefix(trimmed, "Denies:", out raw)
+            || TryStripDirectivePrefix(trimmed, "Forbid:", out raw)
+            || TryStripDirectivePrefix(trimmed, "Forbids:", out raw))
         {
             requestedMode = SpecPermissionMode.Deny;
             target = state.DeniedPermissions;
@@ -45,9 +45,9 @@ internal static class SpecDirectiveParser
 
     public static void ParseLimitLine(SpecParseState state, string trimmed, int lineNumber)
     {
-        if (!SpecParser.TryStripBulletPrefix(trimmed, "Overflow:", out string raw)
-            && !SpecParser.TryStripBulletPrefix(trimmed, "SMT mode:", out raw)
-            && !SpecParser.TryStripBulletPrefix(trimmed, "Arithmetic:", out raw))
+        if (!TryStripDirectivePrefix(trimmed, "Overflow:", out string raw)
+            && !TryStripDirectivePrefix(trimmed, "SMT mode:", out raw)
+            && !TryStripDirectivePrefix(trimmed, "Arithmetic:", out raw))
         {
             return;
         }
@@ -117,5 +117,23 @@ internal static class SpecDirectiveParser
         {
             state.PermissionMode = SpecPermissionMode.Deny;
         }
+    }
+
+    private static bool TryStripDirectivePrefix(string trimmed, string prefix, out string remainder)
+    {
+        remainder = string.Empty;
+        if (!trimmed.StartsWith("- ", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        string body = trimmed[2..].TrimStart();
+        if (!body.StartsWith(prefix, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        remainder = body[prefix.Length..].Trim();
+        return true;
     }
 }
