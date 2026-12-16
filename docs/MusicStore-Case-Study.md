@@ -60,14 +60,15 @@ samples/MusicStore/
 │   │   │   ├── ReceiptChecksum.cs.v.md       # Human spec (Overflow: bv32 bit-vector math)
 │   │   │   │   └── ReceiptChecksum.g.cs
 │   │   ├── Capabilities/
-│   │   │   ├── IAlbumCatalog.cs              # [FloorplanCapability]
-│   │   │   ├── IOrderRepository.cs           # [FloorplanCapability]
-│   │   │   └── IPaymentGateway.cs            # [FloorplanCapability]
+│   │   │   ├── IAlbumCatalog.cs              # [FloorplanCapability(Capability = "db")]
+│   │   │   ├── IOrderRepository.cs           # [FloorplanCapability(Capability = "db")]
+│   │   │   └── IPaymentGateway.cs            # [FloorplanCapability(Capability = "http")]
 │   │   ├── Domain/
 │   │   │   ├── Models.cs                     # readonly record structs & enums
 │   │   │   └── Outcomes.cs                   # CheckoutOutcome, TransitionOutcome, RefundOutcome
 │   │   └── Shell/
-│   │       └── MusicStoreShell.cs            # [FloorplanShell] orchestrator
+│   │       ├── MusicStoreShell.cs.v.md       # Per-slice ## Permissions contract (FP0005)
+│   │       └── MusicStoreShell.cs            # [FloorplanShell("MusicStoreShell.cs.v.md")] orchestrator
 │   └── MusicStore.Web/
 │       ├── Infrastructure/                   # Human-reviewed capability adapters
 │       │   ├── InMemoryAlbumCatalog.cs

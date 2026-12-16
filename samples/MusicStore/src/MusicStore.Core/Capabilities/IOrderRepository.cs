@@ -6,7 +6,7 @@ namespace MusicStore.Core.Capabilities;
 /// <summary>
 /// Capability interface granting controlled persistence access for Music Store orders.
 /// </summary>
-[FloorplanCapability]
+[FloorplanCapability(Capability = "db")]
 public interface IOrderRepository
 {
     int NextOrderId();

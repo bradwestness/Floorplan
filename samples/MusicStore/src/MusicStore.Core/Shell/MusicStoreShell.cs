@@ -12,7 +12,7 @@ namespace MusicStore.Core.Shell;
 /// All business decisions delegate to Z3-verified <c>[FloorplanCore]</c> types and
 /// source-generated <c>*Guards</c> precondition wrappers.
 /// </summary>
-[FloorplanShell]
+[FloorplanShell("MusicStoreShell.cs.v.md")]
 public sealed class MusicStoreShell(
     IAlbumCatalog catalog,
     IOrderRepository orders,

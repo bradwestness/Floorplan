@@ -55,11 +55,13 @@ internal sealed class SpecDocument : IEquatable<SpecDocument>
     public SpecDocument(
         string name,
         ImmutableArray<SpecFunctionModel> functions,
-        ImmutableArray<KeyValuePair<string, string>> constants = default)
+        ImmutableArray<KeyValuePair<string, string>> constants = default,
+        SpecPermissionsModel? permissions = null)
     {
         Name = name;
         Functions = functions;
         Constants = constants.IsDefault ? ImmutableArray<KeyValuePair<string, string>>.Empty : constants;
+        Permissions = permissions ?? SpecPermissionsModel.Empty;
     }
 
     public string Name { get; }
@@ -68,12 +70,15 @@ internal sealed class SpecDocument : IEquatable<SpecDocument>
 
     public ImmutableArray<KeyValuePair<string, string>> Constants { get; }
 
+    public SpecPermissionsModel Permissions { get; }
+
     public bool Equals(SpecDocument? other)
     {
         return other is not null
             && string.Equals(Name, other.Name, StringComparison.Ordinal)
             && SequenceEquals(Functions, other.Functions)
-            && ConstantSequenceEquals(Constants, other.Constants);
+            && ConstantSequenceEquals(Constants, other.Constants)
+            && Permissions.Equals(other.Permissions);
     }
 
     public override bool Equals(object? obj) => obj is SpecDocument other && Equals(other);
@@ -94,6 +99,7 @@ internal sealed class SpecDocument : IEquatable<SpecDocument>
                 hash = (hash * 397) ^ StringComparer.Ordinal.GetHashCode(pair.Value);
             }
 
+            hash = (hash * 397) ^ Permissions.GetHashCode();
             return hash;
         }
     }

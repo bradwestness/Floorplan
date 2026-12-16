@@ -36,7 +36,13 @@ internal static class SpecMarkdownParser
             return new SpecParseResult(filePath, null, state.Errors.ToImmutable());
         }
 
-        var document = new SpecDocument(title, state.Functions.ToImmutable(), state.Constants.ToImmutableArray());
+        var permissions = new SpecPermissionsModel(
+            state.DeclaredPermissionMode ?? "unspecified",
+            state.AllowedPermissions.ToImmutableArray(),
+            state.DeniedPermissions.ToImmutableArray(),
+            state.AuthRequirement,
+            state.TenantRequirement);
+        var document = new SpecDocument(title, state.Functions.ToImmutable(), state.Constants.ToImmutableArray(), permissions);
         return new SpecParseResult(filePath, document, state.Errors.ToImmutable());
     }
 
@@ -77,7 +83,15 @@ internal static class SpecMarkdownParser
 
         if (state.InPermissions)
         {
-            SpecLevel2Validator.ValidatePermissionBullet(trimmed, lineNumber, ref state.DeclaredPermissionMode, state.Errors);
+            SpecLevel2Validator.ValidatePermissionBullet(
+                trimmed,
+                lineNumber,
+                ref state.DeclaredPermissionMode,
+                state.AllowedPermissions,
+                state.DeniedPermissions,
+                ref state.AuthRequirement,
+                ref state.TenantRequirement,
+                state.Errors);
             return;
         }
 
@@ -397,6 +411,10 @@ internal static class SpecMarkdownParser
         public string? Title;
         public string? DeclaredRole;
         public string? DeclaredPermissionMode;
+        public string? AuthRequirement;
+        public string? TenantRequirement;
+        public List<string> AllowedPermissions { get; } = [];
+        public List<string> DeniedPermissions { get; } = [];
         public bool HasExplicitOverflow;
         public bool InBehavior;
         public bool InConstants;

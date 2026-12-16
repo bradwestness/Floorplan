@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Per-Slice `## Permissions` Shell Analyzer (`FP0005`) & ASP.NET Core Endpoint Auth/Tenant Analyzer (`FP0006`):**
+  - Added Z3-verified `PermissionRules.cs.v.md` → `PermissionRules.g.cs` (18 proofs, 40 example rows) formalizing VerifiedMark capability alias canonicalization, `- Auth:` / `- Tenant:` directive validation, least-privilege capability policy evaluation, and endpoint authorization truth tables.
+  - Added `FloorplanCapabilityAttribute.Capability` (mapping capability interfaces to canonical VerifiedMark categories such as `db`, `http`, `clock`, `fs`, `tenant`) and `[assembly: FloorplanSpecPermissions(...)]` (emitted automatically by `FloorplanSpecGenerator` so downstream host/web assemblies enforce core slice permissions across project boundaries without copying `*.cs.v.md` files).
+  - Added `FloorplanPermissionsAnalyzer` (`FP0005`) enforcing exact allowed/denied `[FloorplanCapability]` interfaces, `TimeProvider` (`clock`), transitive `[FloorplanShell]` dependencies, and ambient BCL calls on `[FloorplanShell("Spec.cs.v.md")]` types (both at compile time and in `dotnet fp verify` / `dotnet fp mcp`), and dogfooded it directly in `samples/MusicStore` via `MusicStoreShell.cs.v.md`.
+  - Added `FloorplanEndpointAnalyzer` (`FP0006`) enforcing `- Auth:` (`authenticated`, `policy:<Name>`, `role:<Name>`, `anonymous`, `none`) and `- Tenant: required` (requiring `ClaimsPrincipal`, `HttpContext`, or `[FloorplanCapability(Capability = "tenant")]` and blocking untrusted request-DTO `*TenantId*` spoofing) across ASP.NET Core Minimal APIs (`MapGet`/`MapPost`/etc. + `MapGroup` chains) and MVC controllers (`[Http*]`) with zero ASP.NET Core package dependencies.
 - Synced upstream VerifiedMark Core `v0.1` conformance fixtures (`valid/07_bitwise_contracts.v.md`, `invalid/10_invalid_overflow_mode.v.md`, `invalid/11_duplicate_overflow_mode.v.md`, `invalid/12_conflicting_permissions.v.md`) and extended `Floorplan.Analyzers` (`SpecLevel2Validator` / `SpecMarkdownParser`) to report `FP0001` diagnostics at compile time for unknown, empty, duplicate, or conflicting `## Permissions` and `## Limits` overflow directives.
 
 ### Changed

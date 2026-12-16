@@ -53,6 +53,10 @@ internal static class SpecLevel2Validator
         string trimmed,
         int lineNumber,
         ref string? declaredPermissionMode,
+        List<string> allowed,
+        List<string> denied,
+        ref string? authRequirement,
+        ref string? tenantRequirement,
         ImmutableArray<string>.Builder errors)
     {
         if (!trimmed.StartsWith("- ", StringComparison.Ordinal))
@@ -61,72 +65,180 @@ internal static class SpecLevel2Validator
         }
 
         string body = trimmed.Substring(2).TrimStart();
-        string? requestedMode = null;
-        string raw = string.Empty;
-        if (TryStripPrefix(body, "Only:", out raw))
+        if (TryStripPrefix(body, "Auth:", out string authRaw))
         {
-            requestedMode = "Only";
-        }
-        else if (TryStripPrefix(body, "Allow:", out raw) || TryStripPrefix(body, "Allows:", out raw))
-        {
-            requestedMode = "Allow";
-        }
-        else if (TryStripPrefix(body, "Deny:", out raw)
-            || TryStripPrefix(body, "Denies:", out raw)
-            || TryStripPrefix(body, "Forbid:", out raw)
-            || TryStripPrefix(body, "Forbids:", out raw))
-        {
-            requestedMode = "Deny";
+            ValidateAuthBullet(authRaw, lineNumber, ref authRequirement, errors);
+            return;
         }
 
+        if (TryStripPrefix(body, "Tenant:", out string tenantRaw))
+        {
+            ValidateTenantBullet(tenantRaw, lineNumber, ref tenantRequirement, errors);
+            return;
+        }
+
+        string? requestedMode = MatchPermissionMode(body, out string raw);
         if (requestedMode is null)
         {
             return;
         }
 
-        bool hasCapability = false;
-        foreach (string part in raw.Split(','))
-        {
-            string cleaned = part.Trim().Trim('`').Trim();
-            if (cleaned.Length > 0)
-            {
-                hasCapability = true;
-                break;
-            }
-        }
-
-        if (!hasCapability)
+        List<string> items = ParseCapabilityItems(raw);
+        if (items.Count == 0)
         {
             errors.Add($"Line {lineNumber}: Permission directive must declare at least one capability.");
             return;
         }
 
-        if (string.Equals(requestedMode, "Only", StringComparison.Ordinal))
+        ApplyPermissionDirective(requestedMode, items, lineNumber, ref declaredPermissionMode, allowed, denied, errors);
+    }
+
+    private static string? MatchPermissionMode(string body, out string raw)
+    {
+        if (TryStripPrefix(body, "Only:", out raw))
         {
-            if (string.Equals(declaredPermissionMode, "Only", StringComparison.Ordinal))
+            return "only";
+        }
+
+        if (TryStripPrefix(body, "Allow:", out raw) || TryStripPrefix(body, "Allows:", out raw))
+        {
+            return "allow";
+        }
+
+        if (TryStripPrefix(body, "Deny:", out raw)
+            || TryStripPrefix(body, "Denies:", out raw)
+            || TryStripPrefix(body, "Forbid:", out raw)
+            || TryStripPrefix(body, "Forbids:", out raw))
+        {
+            return "deny";
+        }
+
+        raw = string.Empty;
+        return null;
+    }
+
+    private static List<string> ParseCapabilityItems(string raw)
+    {
+        List<string> items = [];
+        foreach (string part in raw.Split(','))
+        {
+            string cleaned = part.Trim().Trim('`').Trim();
+            if (cleaned.Length > 0)
+            {
+                items.Add(cleaned);
+            }
+        }
+
+        return items;
+    }
+
+    private static void ApplyPermissionDirective(
+        string requestedMode,
+        List<string> items,
+        int lineNumber,
+        ref string? declaredPermissionMode,
+        List<string> allowed,
+        List<string> denied,
+        ImmutableArray<string>.Builder errors)
+    {
+        if (string.Equals(requestedMode, "only", StringComparison.Ordinal))
+        {
+            if (string.Equals(declaredPermissionMode, "only", StringComparison.Ordinal))
             {
                 errors.Add($"Line {lineNumber}: Duplicate '- Only:' permission directive is not allowed.");
             }
-            else if (string.Equals(declaredPermissionMode, "Allow", StringComparison.Ordinal))
+            else if (string.Equals(declaredPermissionMode, "allow", StringComparison.Ordinal))
             {
                 errors.Add($"Line {lineNumber}: Cannot mix '- Only:' and '- Allow:' permission directives.");
             }
             else
             {
-                declaredPermissionMode = "Only";
+                declaredPermissionMode = "only";
+                allowed.AddRange(items);
             }
+
+            return;
         }
-        else if (string.Equals(requestedMode, "Allow", StringComparison.Ordinal))
+
+        if (string.Equals(requestedMode, "allow", StringComparison.Ordinal))
         {
-            if (string.Equals(declaredPermissionMode, "Only", StringComparison.Ordinal))
+            if (string.Equals(declaredPermissionMode, "only", StringComparison.Ordinal))
             {
                 errors.Add($"Line {lineNumber}: Cannot mix '- Only:' and '- Allow:' permission directives.");
             }
             else
             {
-                declaredPermissionMode = "Allow";
+                declaredPermissionMode = "allow";
+                allowed.AddRange(items);
             }
+
+            return;
         }
+
+        declaredPermissionMode ??= "deny";
+        denied.AddRange(items);
+    }
+
+    private static void ValidateAuthBullet(
+        string raw,
+        int lineNumber,
+        ref string? authRequirement,
+        ImmutableArray<string>.Builder errors)
+    {
+        if (authRequirement is not null)
+        {
+            errors.Add($"Line {lineNumber}: Duplicate '- Auth:' directive in '## Permissions'.");
+            return;
+        }
+
+        string cleaned = raw.Trim().Trim('`').Trim();
+        string normalized = cleaned.StartsWith("policy:", StringComparison.OrdinalIgnoreCase)
+            ? "policy:" + cleaned.Substring(7)
+            : cleaned.StartsWith("role:", StringComparison.OrdinalIgnoreCase)
+                ? "role:" + cleaned.Substring(5)
+                : cleaned.ToLowerInvariant();
+
+        bool valid = normalized is "none" or "anonymous" or "authenticated"
+            || (normalized.StartsWith("policy:", StringComparison.Ordinal)
+                && normalized.Length > 7
+                && !normalized.StartsWith("policy: ", StringComparison.Ordinal)
+                && !normalized.EndsWith(" ", StringComparison.Ordinal)
+                && normalized.IndexOf('\t') < 0)
+            || (normalized.StartsWith("role:", StringComparison.Ordinal)
+                && normalized.Length > 5
+                && !normalized.StartsWith("role: ", StringComparison.Ordinal)
+                && !normalized.EndsWith(" ", StringComparison.Ordinal)
+                && normalized.IndexOf('\t') < 0);
+
+        if (!valid)
+        {
+            errors.Add($"Line {lineNumber}: Invalid '- Auth:' value '{normalized}'. Expected one of: none, anonymous, authenticated, policy:<Name>, role:<Name>.");
+            return;
+        }
+
+        authRequirement = normalized;
+    }
+
+    private static void ValidateTenantBullet(
+        string raw,
+        int lineNumber,
+        ref string? tenantRequirement,
+        ImmutableArray<string>.Builder errors)
+    {
+        if (tenantRequirement is not null)
+        {
+            errors.Add($"Line {lineNumber}: Duplicate '- Tenant:' directive in '## Permissions'.");
+            return;
+        }
+
+        string cleaned = raw.Trim().Trim('`').Trim().ToLowerInvariant();
+        if (cleaned is not ("none" or "optional" or "required"))
+        {
+            errors.Add($"Line {lineNumber}: Invalid '- Tenant:' value '{cleaned}'. Expected one of: none, optional, required.");
+            return;
+        }
+
+        tenantRequirement = cleaned;
     }
 
     public static void ValidateLimitBullet(
@@ -166,7 +278,7 @@ internal static class SpecLevel2Validator
 
     private static bool TryStripPrefix(string body, string prefix, out string rest)
     {
-        if (body.StartsWith(prefix, StringComparison.Ordinal))
+        if (body.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
         {
             rest = body.Substring(prefix.Length);
             return true;

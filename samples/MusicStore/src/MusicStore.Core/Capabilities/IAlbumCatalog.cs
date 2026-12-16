@@ -6,7 +6,7 @@ namespace MusicStore.Core.Capabilities;
 /// <summary>
 /// Capability interface granting controlled read/stock-update access to the album catalog.
 /// </summary>
-[FloorplanCapability]
+[FloorplanCapability(Capability = "db")]
 public interface IAlbumCatalog
 {
     AlbumRecord? GetBySku(string sku);

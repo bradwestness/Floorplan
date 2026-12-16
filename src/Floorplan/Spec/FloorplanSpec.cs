@@ -95,6 +95,8 @@ public enum SpecPermissionMode
 /// <param name="PermissionMode">Directive mode declared under <c>## Permissions</c>.</param>
 /// <param name="DeniedPermissions">Optional explicitly denied capabilities from <c>- Deny:</c>.</param>
 /// <param name="HasExplicitOverflow">Whether an explicit <c>Overflow</c> directive was declared in <c>## Limits</c>.</param>
+/// <param name="AuthRequirement">Optional ASP.NET Core endpoint authentication rule from <c>- Auth:</c>.</param>
+/// <param name="TenantRequirement">Optional tenant isolation rule from <c>- Tenant:</c>.</param>
 public sealed record FloorplanSpec(
     string Name,
     string Summary,
@@ -109,7 +111,9 @@ public sealed record FloorplanSpec(
     SpecDocumentKind DocumentKind = SpecDocumentKind.Behavior,
     SpecPermissionMode PermissionMode = SpecPermissionMode.Unspecified,
     IReadOnlyList<string>? DeniedPermissions = null,
-    bool HasExplicitOverflow = false)
+    bool HasExplicitOverflow = false,
+    string? AuthRequirement = null,
+    string? TenantRequirement = null)
 {
     /// <summary>
     /// Gets the finite state machines declared in the specification (empty when none are present).

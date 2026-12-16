@@ -90,7 +90,7 @@ public sealed class VerificationTests
 
         Assert.Equal(0, exitCode);
         Assert.Empty(stderr.ToString());
-        Assert.Contains("PASS  Verified 4 spec(s):", stdout.ToString(), StringComparison.Ordinal);
+        Assert.Contains("PASS  Verified 5 spec(s):", stdout.ToString(), StringComparison.Ordinal);
 
         using var toolOut = new StringWriter();
         using var toolErr = new StringWriter();

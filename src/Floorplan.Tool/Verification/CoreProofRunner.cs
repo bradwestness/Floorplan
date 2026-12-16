@@ -46,11 +46,15 @@ internal static class CoreProofRunner
         AddRelevantGeneratorIssues(parsedSpecs, isSingleFile, generatorIssues, issues);
 
         Dictionary<string, CoreBinding> coreMap = CoreDiscovery.DiscoverFloorplanCores(compilation);
+        Dictionary<string, List<INamedTypeSymbol>> shellMap = CoreDiscovery.DiscoverFloorplanShells(compilation);
         HashSet<string>? allowedBoundaryTrees = isSingleFile
-            ? CollectTargetTreePaths(parsedSpecs, coreMap)
+            ? CollectTargetTreePaths(parsedSpecs, coreMap, shellMap)
+            : null;
+        HashSet<string>? targetSpecFileNames = isSingleFile
+            ? CollectSpecFileNames(parsedSpecs)
             : null;
         HashSet<string> violatedTrees = await BoundaryCheckRunner
-            .RunAsync(compilation, issues, allowedBoundaryTrees)
+            .RunAsync(compilation, issues, allowedBoundaryTrees, guardSpecFiles, targetSpecFileNames)
             .ConfigureAwait(false);
 
         int proved = 0;
@@ -74,7 +78,7 @@ internal static class CoreProofRunner
             string specFileName = Path.GetFileName(specPath);
             if (!coreMap.TryGetValue(specFileName, out CoreBinding? core))
             {
-                VerifyUnboundSpec(compilation, specFileName, spec, issues);
+                VerifyUnboundSpec(compilation, specFileName, spec, shellMap.ContainsKey(specFileName), issues);
                 continue;
             }
 
@@ -117,9 +121,25 @@ internal static class CoreProofRunner
             fuzzRuns);
     }
 
+    private static HashSet<string> CollectSpecFileNames(Dictionary<string, FloorplanSpec> parsedSpecs)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string specPath in parsedSpecs.Keys)
+        {
+            string fileName = Path.GetFileName(specPath);
+            if (!string.IsNullOrEmpty(fileName))
+            {
+                names.Add(fileName);
+            }
+        }
+
+        return names;
+    }
+
     private static HashSet<string> CollectTargetTreePaths(
         Dictionary<string, FloorplanSpec> parsedSpecs,
-        Dictionary<string, CoreBinding> coreMap)
+        Dictionary<string, CoreBinding> coreMap,
+        Dictionary<string, List<INamedTypeSymbol>> shellMap)
     {
         var paths = new HashSet<string>(StringComparer.Ordinal);
         foreach (string specPath in parsedSpecs.Keys)
@@ -130,6 +150,17 @@ internal static class CoreProofRunner
                 foreach (SyntaxReference syntaxRef in core.Type.DeclaringSyntaxReferences)
                 {
                     paths.Add(syntaxRef.SyntaxTree.FilePath);
+                }
+            }
+
+            if (shellMap.TryGetValue(specFileName, out List<INamedTypeSymbol>? shellTypes))
+            {
+                foreach (INamedTypeSymbol shellType in shellTypes)
+                {
+                    foreach (SyntaxReference syntaxRef in shellType.DeclaringSyntaxReferences)
+                    {
+                        paths.Add(syntaxRef.SyntaxTree.FilePath);
+                    }
                 }
             }
         }
@@ -234,6 +265,7 @@ internal static class CoreProofRunner
         CSharpCompilation compilation,
         string specFileName,
         FloorplanSpec spec,
+        bool isBoundToShell,
         List<VerifyIssue> issues)
     {
         foreach (SpecStateMachine fsm in spec.StateMachines)
@@ -241,7 +273,8 @@ internal static class CoreProofRunner
             FsmGraphChecker.CheckStructure(specFileName, fsm, issues);
         }
 
-        if (spec.DocumentKind is SpecDocumentKind.Interface or SpecDocumentKind.Tests)
+        if (spec.DocumentKind is SpecDocumentKind.Interface or SpecDocumentKind.Tests
+            || (isBoundToShell && spec.Functions.Count == 0))
         {
             Dictionary<string, ContractExpr>? parsedConsts = InvariantContractHelper.TryParseConstants(specFileName, spec, issues);
             if (parsedConsts is not null)
