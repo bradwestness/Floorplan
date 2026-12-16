@@ -56,6 +56,11 @@ internal static class PatternAndCallLowerer
             return LowerStringInvocation(invocation, target, lowerExpr);
         }
 
+        if (DecimalRoundLowerer.IsDecimalRoundCall(target))
+        {
+            return DecimalRoundLowerer.Lower(invocation, lowerExpr);
+        }
+
         if (target.IsStatic && HasFloorplanCoreAttribute(target.ContainingType))
         {
             return InlineFloorplanCoreCall(invocation, target, lowerExpr, context, pathCondition);
@@ -69,17 +74,33 @@ internal static class PatternAndCallLowerer
         IMethodSymbol target,
         Func<IOperation, LoweredValue> lowerExpr)
     {
-        if (target.Name == "Equals" && invocation.Arguments.Length >= 2 && target.IsStatic)
+        if (target.Name == "Equals" && target.IsStatic && invocation.Arguments.Length is 2 or 3)
         {
+            if (invocation.Arguments.Length == 3)
+            {
+                ValidateOrdinalComparison(invocation.Arguments[2].Value, target.Name);
+            }
+
             string left = lowerExpr(invocation.Arguments[0].Value).RequireScalar();
             string right = lowerExpr(invocation.Arguments[1].Value).RequireScalar();
             return LoweredValue.FromScalar($"(= {left} {right})");
         }
 
-        if (invocation.Instance is not null && invocation.Arguments.Length >= 1)
+        if (invocation.Instance is not null && invocation.Arguments.Length is 1 or 2)
         {
+            IOperation arg0Op = invocation.Arguments[0].Value;
+            if (invocation.Arguments.Length == 2)
+            {
+                ValidateOrdinalComparison(invocation.Arguments[1].Value, target.Name);
+            }
+            else if (target.Name is "StartsWith" or "EndsWith" && arg0Op.Type?.SpecialType != SpecialType.System_Char)
+            {
+                throw new NotSupportedException(
+                    $"string.{target.Name}(string) uses CurrentCulture in .NET; pass StringComparison.Ordinal explicitly for SMT verification.");
+            }
+
             string instance = lowerExpr(invocation.Instance).RequireScalar();
-            string arg0 = lowerExpr(invocation.Arguments[0].Value).RequireScalar();
+            string arg0 = LowerStringOrCharArg(arg0Op, lowerExpr);
             string smt = target.Name switch
             {
                 "StartsWith" => $"(str.prefixof {arg0} {instance})",
@@ -91,6 +112,32 @@ internal static class PatternAndCallLowerer
         }
 
         throw new NotSupportedException($"String call '{target.Name}' is not supported in SMT.");
+    }
+
+    private static void ValidateOrdinalComparison(IOperation comparisonOp, string methodName)
+    {
+        if (!string.Equals(comparisonOp.Type?.ToDisplayString(), "System.StringComparison", StringComparison.Ordinal)
+            || comparisonOp.ConstantValue is not { HasValue: true, Value: int rawComparison }
+            || rawComparison != (int)StringComparison.Ordinal)
+        {
+            throw new NotSupportedException(
+                $"string.{methodName} only supports compile-time constant StringComparison.Ordinal in SMT.");
+        }
+    }
+
+    private static string LowerStringOrCharArg(IOperation argOp, Func<IOperation, LoweredValue> lowerExpr)
+    {
+        if (argOp.Type?.SpecialType == SpecialType.System_Char)
+        {
+            if (argOp.ConstantValue is { HasValue: true, Value: char ch })
+            {
+                return SmtEncoder.FormatString(ch.ToString());
+            }
+
+            throw new NotSupportedException("Non-constant char arguments to string.Contains/StartsWith/EndsWith are not supported in SMT.");
+        }
+
+        return lowerExpr(argOp).RequireScalar();
     }
 
     private static LoweredValue InlineFloorplanCoreCall(

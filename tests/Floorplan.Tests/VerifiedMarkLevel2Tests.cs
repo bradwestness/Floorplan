@@ -39,6 +39,9 @@ public sealed class VerifiedMarkLevel2Tests
     [InlineData("04_behavior_and_tests_conflict.md")]
     [InlineData("05_unsafe_file_fixture.md")]
     [InlineData("06_behavior_and_interface_conflict.md")]
+    [InlineData("07_result_constant_shadow.md")]
+    [InlineData("08_unsafe_table_file_fixture.md")]
+    [InlineData("09_duplicate_constant.md")]
     public void OfficialInvalidConformanceFixturesFailInCoreAndAnalyzer(string fileName)
     {
         string path = Path.Combine(ConformanceRoot, "invalid", fileName);
