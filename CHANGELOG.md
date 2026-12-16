@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Enabled `.NET 11` runtime async (`<Features>runtime-async=on</Features>`) across all `net11.0` targets via root `Directory.Build.targets` (chained from `src/Directory.Build.targets` and `samples/Directory.Build.targets`).
+- Pinned `Microsoft.CodeAnalysis.CSharp` to `5.0.0` (the `.NET 10` RTM Roslyn baseline) so `Floorplan.Analyzers` loads cleanly on all `.NET 10+` and `.NET 11+` SDKs and IDEs without `CS9057` version-mismatch errors.
+
 ### Added
 - Complete Floorplan-all-the-way-down standalone sample solution (`samples/MusicStore/MusicStore.slnx` with `src/MusicStore.Core`, `src/MusicStore.Web`, and `tests/MusicStore.Tests`):
   - Showcases Floorplan's canonical two-project idiom: a zero-SDK verified business-logic library (`MusicStore.Core` holding 5 `[FloorplanCore]` specs with **47 Z3 proofs**, **1 Mermaid `stateDiagram-v2` FSM**, **63 Markdown example rows**, `[FloorplanCapability]` interfaces, and `[FloorplanShell]` `MusicStoreShell` using source-generated `*Guards`) paired with a thin ASP.NET Core Minimal API host (`MusicStore.Web` owning `Program.cs`, Minimal API routes, and thread-safe `Infrastructure/` capability adapters), plus zero-boilerplate auto-generated xUnit `[Fact]` example tests and web host tests (`73` passing tests on `net10.0` & `net11.0`) and CI verification via `dotnet fp verify samples/MusicStore/src/MusicStore.Core`.

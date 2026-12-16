@@ -21,7 +21,7 @@ Guidance for AI agents and contributors working in this repository.
 - `site/` — Static landing page deployed to `https://floorplan.westness.cc` (alongside generated API docs at `/api/`) via `.github/workflows/publish-docs.yml`.
 - `assets/` — Brand assets (`logo.png` 512×512, `icon.png` 128×128 embedded in NuGet packages via `src/Directory.Build.props`).
 - `scripts/check-file-sizes.sh` — 500-line ceiling gate for hand-authored production files under `src/` (`*.g.cs` excluded).
-- `Directory.Build.props`, `Directory.Packages.props`, `.editorconfig`, `.gitattributes`, `global.json` — Shared `.NET 10` / `.NET 11` build settings, strict analyzers, formatting rules, `*.g.cs` Linguist rules, and Central Package Management.
+- `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props`, `.editorconfig`, `.gitattributes`, `global.json` — Shared `.NET 10` / `.NET 11` (`runtime-async=on` on `net11.0`) build settings, strict analyzers, formatting rules, `*.g.cs` Linguist rules, and Central Package Management.
 
 ## Engineering Invariants
 
