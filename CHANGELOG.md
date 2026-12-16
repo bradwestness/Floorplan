@@ -11,4 +11,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initial repository scaffold for `Floorplan`, `Floorplan.Analyzers`, `Floorplan.Tool` (`dotnet fp`), and `Floorplan.Tests`.
 - `*.cs.md` Executable Markdown parser (`SpecParser`) supporting module headers, `## Permissions`, `## Behavior` signatures, `Given`/`When`/`Returns` contracts, and Markdown example tables.
 - Roslyn capability-confinement analyzer (`FP0002`) inspecting `[FloorplanCore]` types (including `*.g.cs` files) and incremental source generator emitting `*.g.cs` spec metadata from `*.cs.md` `AdditionalFiles`.
-- `.gitattributes` marking `*.g.cs` as `linguist-generated=true`, plus file-size, code-metrics, formatting, and CI verification gates.
+- Full repository hygiene matching `Ferrous` and `Faultline`: `*.g.cs linguist-generated=true`, `Ferrous.Analyzers` + `Faultline.Analyzers` dogfooding on `src/`, `CA1502`/`CA1505`/`CA1506` code-metrics gates, 500-line file-size gate, 90% per-package CI coverage floor, CodeQL, OIDC NuGet Release workflow, Wiki auto-publish workflow, issue templates, and the golden `review-loop` skill.

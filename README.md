@@ -28,14 +28,13 @@ Determines whether an order refund is permitted.
 | 1500 | 1000 | 0 | false |
 ```
 
-## Solution Layout
+## Packages
 
-| Project | Role |
+| Package | Role |
 | :--- | :--- |
-| [`src/Floorplan`](src/Floorplan/Floorplan.csproj) | Core `*.cs.md` parser, AST models, and `[FloorplanCore]` / `[FloorplanShell]` attributes |
-| [`src/Floorplan.Analyzers`](src/Floorplan.Analyzers/Floorplan.Analyzers.csproj) | Roslyn capability-confinement analyzers (`FP0001`/`FP0002`, active on `*.g.cs`) and `*.cs.md` → `*.g.cs` incremental source generator |
-| [`src/Floorplan.Tool`](src/Floorplan.Tool/Floorplan.Tool.csproj) | `dotnet fp` local/global CLI tool for parsing, validating, and verifying `*.cs.md` specifications |
-| [`tests/Floorplan.Tests`](tests/Floorplan.Tests/Floorplan.Tests.csproj) | xUnit test suite covering the spec parser, Roslyn analyzers/generators, and `dotnet fp` CLI |
+| **`Floorplan`** | Core `*.cs.md` parser, AST models, and `[FloorplanCore]` / `[FloorplanShell]` attributes (`net10.0;net11.0`, zero runtime NuGet dependencies) |
+| **`Floorplan.Analyzers`** | Roslyn capability-confinement analyzers (`FP0001`/`FP0002`, active on `*.g.cs`) and `*.cs.md` → `*.g.cs` incremental source generator (`netstandard2.0`) |
+| **`Floorplan.Tool`** | `dotnet fp` local/global CLI tool for parsing, validating, and verifying `*.cs.md` specifications (`net10.0`) |
 
 ## Quick Start
 
@@ -43,9 +42,10 @@ Requires the **.NET 10+ SDK** (and `z3` on `PATH` for upcoming SMT proof gates).
 
 ```bash
 ./scripts/check-file-sizes.sh
-dotnet format --verify-no-changes
-dotnet build -c Release
-dotnet test -c Release
+dotnet restore
+dotnet format --verify-no-changes --no-restore
+dotnet build --configuration Release --no-restore
+dotnet test --configuration Release --no-build
 ```
 
 Run the CLI directly from source:
@@ -55,6 +55,13 @@ dotnet run --project src/Floorplan.Tool -- --help
 dotnet run --project src/Floorplan.Tool -- check .
 ```
 
+## Documentation
+
+- [Wiki & Spec Reference](https://github.com/bradwestness/Floorplan/wiki)
+- [Roadmap](https://github.com/bradwestness/Floorplan/blob/main/ROADMAP.md)
+- [Changelog](https://github.com/bradwestness/Floorplan/blob/main/CHANGELOG.md)
+- [Contributing](https://github.com/bradwestness/Floorplan/blob/main/CONTRIBUTING.md)
+
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](https://github.com/bradwestness/Floorplan/blob/main/LICENSE).

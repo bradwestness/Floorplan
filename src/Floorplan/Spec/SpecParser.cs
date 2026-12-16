@@ -1,11 +1,9 @@
-using System.Text.RegularExpressions;
-
 namespace Floorplan.Spec;
 
 /// <summary>
 /// Parses Executable Markdown (<c>*.cs.md</c>) Floorplan specifications into a <see cref="FloorplanSpec"/> AST.
 /// </summary>
-public static partial class SpecParser
+public static class SpecParser
 {
     private enum Section
     {
@@ -96,13 +94,11 @@ public static partial class SpecParser
 
     private static void ParsePermissionLine(ParseState state, string trimmed)
     {
-        Match onlyMatch = OnlyPermissionRegex().Match(trimmed);
-        if (!onlyMatch.Success)
+        if (!TryStripBulletPrefix(trimmed, "Only:", out string raw))
         {
             return;
         }
 
-        string raw = onlyMatch.Groups["caps"].Value;
         foreach (string item in raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             string cleaned = item.Trim('`', ' ');
@@ -139,17 +135,49 @@ public static partial class SpecParser
     private static FunctionBuilder ParseFunctionHeading(string heading, int lineNumber)
     {
         string unwrapped = heading.Trim('`', ' ');
-        Match match = FunctionSignatureRegex().Match(unwrapped);
-        if (!match.Success)
+        int openParen = unwrapped.IndexOf('(', StringComparison.Ordinal);
+        int closeParen = openParen > 0 ? unwrapped.IndexOf(')', openParen + 1) : -1;
+        int arrow = closeParen > 0 ? unwrapped.IndexOf("->", closeParen + 1, StringComparison.Ordinal) : -1;
+
+        if (openParen <= 0 || closeParen < 0 || arrow < 0)
         {
             throw new SpecParseException($"Invalid function heading '{heading}'. Expected 'name(arg: type) -> ret'.", lineNumber);
         }
 
-        string name = match.Groups["name"].Value;
-        string returnType = match.Groups["ret"].Value.Trim();
-        List<SpecParameter> parameters = ParseParameters(match.Groups["params"].Value, lineNumber);
+        string name = unwrapped[..openParen].Trim();
+        string rawParams = unwrapped[(openParen + 1)..closeParen];
+        string returnType = unwrapped[(arrow + 2)..].Trim();
 
+        if (!IsValidIdentifier(name) || returnType.Length == 0)
+        {
+            throw new SpecParseException($"Invalid function heading '{heading}'. Expected 'name(arg: type) -> ret'.", lineNumber);
+        }
+
+        List<SpecParameter> parameters = ParseParameters(rawParams, lineNumber);
         return new FunctionBuilder(name, parameters, returnType);
+    }
+
+    private static bool IsValidIdentifier(string value)
+    {
+        if (value.Length == 0)
+        {
+            return false;
+        }
+
+        if (!char.IsLetter(value[0]) && value[0] != '_')
+        {
+            return false;
+        }
+
+        for (int i = 1; i < value.Length; i++)
+        {
+            if (!char.IsLetterOrDigit(value[i]) && value[i] != '_')
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static List<SpecParameter> ParseParameters(string rawParams, int lineNumber)
@@ -176,28 +204,104 @@ public static partial class SpecParser
 
     private static void TryParseContractBullet(FunctionBuilder builder, string trimmed)
     {
-        Match whenThen = WhenThenRegex().Match(trimmed);
-        if (whenThen.Success)
+        if (TryStripBulletPrefix(trimmed, "When ", out string whenBody) && TryParseWhenThen(whenBody, out string cond, out string post))
         {
-            builder.Contracts.Add(new SpecContract(
-                SpecContractKind.WhenThen,
-                whenThen.Groups["post"].Value,
-                whenThen.Groups["cond"].Value));
+            builder.Contracts.Add(new SpecContract(SpecContractKind.WhenThen, post, cond));
             return;
         }
 
-        Match given = GivenRegex().Match(trimmed);
-        if (given.Success)
+        if (TryStripBulletPrefix(trimmed, "Given ", out string givenBody) && TryUnwrapBackticks(givenBody, out string givenExpr))
         {
-            builder.Contracts.Add(new SpecContract(SpecContractKind.Given, given.Groups["expr"].Value));
+            builder.Contracts.Add(new SpecContract(SpecContractKind.Given, givenExpr));
             return;
         }
 
-        Match returns = ReturnsRegex().Match(trimmed);
-        if (returns.Success)
+        if (TryStripBulletPrefix(trimmed, "Returns ", out string returnsBody) && TryUnwrapBackticks(returnsBody, out string returnsExpr))
         {
-            builder.Contracts.Add(new SpecContract(SpecContractKind.Returns, returns.Groups["expr"].Value));
+            builder.Contracts.Add(new SpecContract(SpecContractKind.Returns, returnsExpr));
         }
+    }
+
+    private static bool TryStripBulletPrefix(string line, string keyword, out string remainder)
+    {
+        remainder = string.Empty;
+        if (!line.StartsWith("- ", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        string afterDash = line[2..].TrimStart();
+        if (!afterDash.StartsWith(keyword, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        remainder = afterDash[keyword.Length..].Trim();
+        return remainder.Length > 0;
+    }
+
+    private static bool TryParseWhenThen(string body, out string condition, out string postcondition)
+    {
+        condition = string.Empty;
+        postcondition = string.Empty;
+
+        if (!body.StartsWith('`'))
+        {
+            return false;
+        }
+
+        int endCond = body.IndexOf('`', 1);
+        if (endCond <= 1)
+        {
+            return false;
+        }
+
+        string afterCond = body[(endCond + 1)..].TrimStart();
+        if (!afterCond.StartsWith(','))
+        {
+            return false;
+        }
+
+        string afterComma = afterCond[1..].TrimStart();
+        string afterKeyword;
+        if (afterComma.StartsWith("then ", StringComparison.Ordinal))
+        {
+            afterKeyword = afterComma[5..].Trim();
+        }
+        else if (afterComma.StartsWith("returns ", StringComparison.Ordinal))
+        {
+            afterKeyword = afterComma[8..].Trim();
+        }
+        else
+        {
+            return false;
+        }
+
+        if (!TryUnwrapBackticks(afterKeyword, out postcondition))
+        {
+            return false;
+        }
+
+        condition = body[1..endCond];
+        return true;
+    }
+
+    private static bool TryUnwrapBackticks(string value, out string inner)
+    {
+        inner = string.Empty;
+        if (value.Length < 3 || value[0] != '`' || value[^1] != '`')
+        {
+            return false;
+        }
+
+        string candidate = value[1..^1];
+        if (candidate.Contains('`', StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        inner = candidate;
+        return true;
     }
 
     private static void ParseTableRow(FunctionBuilder builder, string trimmed, int lineNumber)
@@ -234,21 +338,6 @@ public static partial class SpecParser
         string stripped = cell.Trim(':', ' ');
         return stripped.Length > 0 && stripped.All(static ch => ch == '-');
     }
-
-    [GeneratedRegex(@"^-\s+Only:\s*(?<caps>.+)$", RegexOptions.CultureInvariant)]
-    private static partial Regex OnlyPermissionRegex();
-
-    [GeneratedRegex(@"^(?<name>[A-Za-z_][A-Za-z0-9_]*)\((?<params>[^)]*)\)\s*->\s*(?<ret>.+)$", RegexOptions.CultureInvariant)]
-    private static partial Regex FunctionSignatureRegex();
-
-    [GeneratedRegex(@"^-\s+Given\s+`(?<expr>[^`]+)`\s*$", RegexOptions.CultureInvariant)]
-    private static partial Regex GivenRegex();
-
-    [GeneratedRegex(@"^-\s+Returns\s+`(?<expr>[^`]+)`\s*$", RegexOptions.CultureInvariant)]
-    private static partial Regex ReturnsRegex();
-
-    [GeneratedRegex(@"^-\s+When\s+`(?<cond>[^`]+)`\s*,\s*(?:then|returns)\s+`(?<post>[^`]+)`\s*$", RegexOptions.CultureInvariant)]
-    private static partial Regex WhenThenRegex();
 
     private sealed class ParseState
     {

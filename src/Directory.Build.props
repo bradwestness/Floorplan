@@ -6,6 +6,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <AdditionalFiles Include="$(MSBuildThisFileDirectory)CodeMetricsConfig.txt" />
+    <PackageReference Include="Faultline.Analyzers" PrivateAssets="all" />
+    <PackageReference Include="Ferrous.Analyzers" PrivateAssets="all" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)CodeMetricsConfig.txt" Visible="false" />
   </ItemGroup>
 </Project>

@@ -11,7 +11,7 @@ namespace Floorplan.Tests;
 public sealed class AnalyzerAndGeneratorTests
 {
     [Fact]
-    public async Task CapabilityAnalyzer_FlagsAmbientClockEscapeInsideGeneratedCoreFile()
+    public async Task CapabilityAnalyzer_FlagsAmbientClockAndInvocationEscapesInsideGeneratedCoreFile()
     {
         const string source = """
             using System;
@@ -23,6 +23,15 @@ public sealed class AnalyzerAndGeneratorTests
             public static class RefundRules
             {
                 public static DateTime GetBadTimestamp() => DateTime.UtcNow;
+
+                public static class Nested
+                {
+                    public static Guid GetBadId()
+                    {
+                        Console.WriteLine("escape");
+                        return Guid.NewGuid();
+                    }
+                }
             }
             """;
 
@@ -34,14 +43,17 @@ public sealed class AnalyzerAndGeneratorTests
 
         ImmutableArray<Diagnostic> diagnostics = await withAnalyzers.GetAnalyzerDiagnosticsAsync();
 
-        Diagnostic escape = Assert.Single(diagnostics, static d => d.Id == "FP0002");
-        Assert.Contains("System.DateTime.UtcNow", escape.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        Assert.Equal(3, diagnostics.Length);
+        Assert.Contains(diagnostics, static d => d.Id == "FP0002" && d.GetMessage(CultureInfo.InvariantCulture).Contains("System.DateTime.UtcNow", StringComparison.Ordinal));
+        Assert.Contains(diagnostics, static d => d.Id == "FP0002" && d.GetMessage(CultureInfo.InvariantCulture).Contains("System.Console.WriteLine", StringComparison.Ordinal));
+        Assert.Contains(diagnostics, static d => d.Id == "FP0002" && d.GetMessage(CultureInfo.InvariantCulture).Contains("System.Guid.NewGuid", StringComparison.Ordinal));
     }
 
     [Fact]
-    public async Task CapabilityAnalyzer_AllowsPureArithmeticInsideCoreFile()
+    public async Task CapabilityAnalyzer_IgnoresPureCoreAndUnmarkedClasses()
     {
         const string source = """
+            using System;
             using Floorplan;
 
             namespace Sample;
@@ -50,6 +62,15 @@ public sealed class AnalyzerAndGeneratorTests
             public static class RefundRules
             {
                 public static bool CanRefund(long amount, long remaining) => amount > 0 && amount <= remaining;
+            }
+
+            public static class RegularShell
+            {
+                public static DateTime Now()
+                {
+                    Console.WriteLine("allowed outside FloorplanCore");
+                    return DateTime.UtcNow;
+                }
             }
             """;
 
@@ -67,7 +88,7 @@ public sealed class AnalyzerAndGeneratorTests
     public void SpecGenerator_EmitsGeneratedCsMetadataForCsMdAdditionalFile()
     {
         const string specText = """
-            # Orders/RefundRules
+            # 123/RefundRules
 
             ## Permissions
             - Only: `pure`
@@ -84,7 +105,23 @@ public sealed class AnalyzerAndGeneratorTests
         Assert.Empty(result.Diagnostics);
         GeneratedSourceResult generated = Assert.Single(result.Results.SelectMany(static r => r.GeneratedSources));
         Assert.EndsWith(".g.cs", generated.HintName, StringComparison.Ordinal);
-        Assert.Contains("Orders/RefundRules", generated.SourceText.ToString(), StringComparison.Ordinal);
+        Assert.Contains("_123RefundRulesSpecMetadata", generated.SourceText.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SpecGenerator_ReportsFP0001ForEmptyAndUntitledSpecs()
+    {
+        CSharpCompilation compilation = CreateCompilation(CSharpSyntaxTree.ParseText("namespace Sample;"));
+        AdditionalText emptySpec = new InMemoryAdditionalText("Empty.cs.md", "   ");
+        AdditionalText untitledSpec = new InMemoryAdditionalText("Untitled.cs.md", "## Permissions\n- Only: `pure`");
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(new FloorplanSpecGenerator())
+            .AddAdditionalTexts(ImmutableArray.Create(emptySpec, untitledSpec));
+
+        GeneratorDriverRunResult result = driver.RunGenerators(compilation).GetRunResult();
+
+        Assert.Equal(2, result.Diagnostics.Length);
+        Assert.All(result.Diagnostics, static d => Assert.Equal("FP0001", d.Id));
     }
 
     private static CSharpCompilation CreateCompilation(SyntaxTree tree)

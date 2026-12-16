@@ -30,7 +30,7 @@ public sealed class FloorplanSpecGenerator : IIncrementalGenerator
 
     private static void EmitSpecMetadata(SourceProductionContext context, string filePath, string? content)
     {
-        if (string.IsNullOrWhiteSpace(content))
+        if (content is null || string.IsNullOrWhiteSpace(content))
         {
             context.ReportDiagnostic(Diagnostic.Create(
                 DiagnosticDescriptors.InvalidSpec,
@@ -40,8 +40,8 @@ public sealed class FloorplanSpecGenerator : IIncrementalGenerator
             return;
         }
 
-        string? title = ExtractTitle(content!);
-        if (string.IsNullOrWhiteSpace(title))
+        string? parsedTitle = ExtractTitle(content);
+        if (parsedTitle is null || string.IsNullOrWhiteSpace(parsedTitle))
         {
             context.ReportDiagnostic(Diagnostic.Create(
                 DiagnosticDescriptors.InvalidSpec,
@@ -51,8 +51,8 @@ public sealed class FloorplanSpecGenerator : IIncrementalGenerator
             return;
         }
 
-        string identifier = SanitizeIdentifier(title!);
-        string escapedTitle = EscapeStringLiteral(title!);
+        string identifier = SanitizeIdentifier(parsedTitle);
+        string escapedTitle = EscapeStringLiteral(parsedTitle);
         string escapedFileName = EscapeStringLiteral(Path.GetFileName(filePath));
 
         var source = new StringBuilder();

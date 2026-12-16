@@ -13,11 +13,19 @@ public sealed class SpecParserTests
             Determines whether an order refund is permitted.
 
             ## Permissions
-            - Only: `pure`
+            - Note: pure domain logic
+            - Only: `pure`, `time`
+
+            ## Notes
+            Arbitrary narrative section ignored by the parser.
 
             ## Behavior
 
+            Narrative before first function.
+
             ### `CanRefund(amountCents: long, capturedCents: long, refundedCents: long) -> bool`
+
+            Checks refund eligibility.
 
             - Given `capturedCents >= 0`
             - When `amountCents <= 0`, returns `result == false`
@@ -27,15 +35,19 @@ public sealed class SpecParserTests
             | --- | --- | --- | --- |
             | 500 | 1000 | 0 | true |
             | 1500 | 1000 | 0 | false |
+
+            ### `Version() -> int`
+            - Returns `result == 1`
             """;
 
         FloorplanSpec spec = SpecParser.Parse(markdown);
 
         Assert.Equal("Orders/RefundRules", spec.Name);
         Assert.Equal("Determines whether an order refund is permitted.", spec.Summary);
-        Assert.Equal(["pure"], spec.Permissions);
+        Assert.Equal(["pure", "time"], spec.Permissions);
 
-        SpecFunction fn = Assert.Single(spec.Functions);
+        Assert.Equal(2, spec.Functions.Count);
+        SpecFunction fn = spec.Functions[0];
         Assert.Equal("CanRefund", fn.Name);
         Assert.Equal("bool", fn.ReturnType);
         Assert.Equal(3, fn.Parameters.Count);
@@ -52,6 +64,11 @@ public sealed class SpecParserTests
         Assert.Equal(["amountCents", "capturedCents", "refundedCents", "returns"], fn.Examples.Headers);
         Assert.Equal(2, fn.Examples.Rows.Count);
         Assert.Equal(["500", "1000", "0", "true"], fn.Examples.Rows[0]);
+
+        SpecFunction zeroArg = spec.Functions[1];
+        Assert.Equal("Version", zeroArg.Name);
+        Assert.Empty(zeroArg.Parameters);
+        Assert.Null(zeroArg.Examples);
     }
 
     [Fact]
@@ -59,6 +76,36 @@ public sealed class SpecParserTests
     {
         SpecParseException ex = Assert.Throws<SpecParseException>(() => SpecParser.Parse("## Permissions\n- Only: `pure`\n"));
         Assert.Equal(1, ex.LineNumber);
+    }
+
+    [Fact]
+    public void Parse_InvalidFunctionHeading_ThrowsSpecParseException()
+    {
+        const string markdown = """
+            # BadFn
+
+            ## Behavior
+
+            ### `NotAValidSignature`
+            """;
+
+        SpecParseException ex = Assert.Throws<SpecParseException>(() => SpecParser.Parse(markdown));
+        Assert.Equal(5, ex.LineNumber);
+    }
+
+    [Fact]
+    public void Parse_InvalidParameterDeclaration_ThrowsSpecParseException()
+    {
+        const string markdown = """
+            # BadParam
+
+            ## Behavior
+
+            ### `Broken(missingType) -> int`
+            """;
+
+        SpecParseException ex = Assert.Throws<SpecParseException>(() => SpecParser.Parse(markdown));
+        Assert.Equal(5, ex.LineNumber);
     }
 
     [Fact]
@@ -78,5 +125,15 @@ public sealed class SpecParserTests
 
         SpecParseException ex = Assert.Throws<SpecParseException>(() => SpecParser.Parse(markdown));
         Assert.Equal(9, ex.LineNumber);
+    }
+
+    [Fact]
+    public void Attributes_ExposeConfiguredSpecPath()
+    {
+        var core = new FloorplanCoreAttribute("Orders/RefundRules.cs.md");
+        var shell = new FloorplanShellAttribute("Orders/RefundHandler.cs.md");
+
+        Assert.Equal("Orders/RefundRules.cs.md", core.SpecPath);
+        Assert.Equal("Orders/RefundHandler.cs.md", shell.SpecPath);
     }
 }

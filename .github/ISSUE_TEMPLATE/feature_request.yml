@@ -1,0 +1,24 @@
+name: Feature Request
+description: Propose a new *.cs.md spec construct, Roslyn analyzer rule, Z3 proof capability, or CLI command
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / Motivation
+      description: What verification gap or spec-driven workflow need does this address?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Spec Syntax, API, or Diagnostic
+      description: Sketch an example *.cs.md spec, C# usage, or expected FP* diagnostic.
+      render: markdown
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Additional Context
+      description: Related Z3 theories, Roslyn analyzer interactions, or edge cases.
