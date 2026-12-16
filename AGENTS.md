@@ -16,7 +16,8 @@ Guidance for AI agents and contributors working in this repository.
 - `src/Floorplan.Analyzers/` — `netstandard2.0` Roslyn analyzers (`FP0001`–`FP0004`) and incremental source generator (`FloorplanSpecGenerator`) packaged as a `DevelopmentDependency` (`Floorplan.Analyzers` NuGet package). Includes `buildTransitive/Floorplan.Analyzers.props` to auto-register `**/*.cs.md` as `AdditionalFiles`.
 - `src/Floorplan.Tool/` — Global/local .NET CLI tool (`Floorplan.Tool`, command `dotnet-fp` / `dotnet fp`) providing `init`, `guide`, `verify` (Roslyn boundary checks + Z3 proofs + Markdown example execution), `parse`, and `check`.
 - `src/Directory.Build.props` — Enables `GenerateDocumentationFile=true`, `Ferrous.Analyzers`, `Faultline.Analyzers`, and `src/CodeMetricsConfig.txt` across all production packages in `src/`.
-- `tests/Floorplan.Tests/` — xUnit test suite (`net10.0;net11.0`) covering `SpecParser`, Roslyn analyzers/generators, and `dotnet fp` CLI behavior.
+- `samples/MusicStore/` — Standalone reference solution (`MusicStore.slnx`) demonstrating Floorplan's canonical two-project idiom: zero-SDK verified core/shell library (`src/MusicStore.Core`), thin ASP.NET Core Minimal API host & adapters (`src/MusicStore.Web`), and auto-generated xUnit example + integration tests (`tests/MusicStore.Tests`).
+- `tests/Floorplan.Tests/` — xUnit test suite (`net10.0;net11.0`) covering `SpecParser`, vendored official `verifiedmark/conformance/` fixtures (`Conformance/`), Roslyn analyzers/generators, Z3/FSM/fuzz verification, and `dotnet fp` CLI behavior.
 - `docs/` — **User-facing documentation** synced to the GitHub Wiki via `.github/workflows/publish-wiki.yml`.
 - `site/` — Static landing page deployed to `https://floorplan.westness.cc` (alongside generated API docs at `/api/`) via `.github/workflows/publish-docs.yml`.
 - `assets/` — Brand assets (`logo.png` 512×512, `icon.png` 128×128 embedded in NuGet packages via `src/Directory.Build.props`).
@@ -43,6 +44,12 @@ Guidance for AI agents and contributors working in this repository.
 6. **Deterministic, flake-free verification & tests:**
    - Generated `*.g.cs` output, JSON AST serialization, SMT-LIB2 emission, and proof caches must be 100% deterministic across OSes and runs.
    - Never rely on fixed `Thread.Sleep` / `Task.Delay` assertions in tests.
+7. **Spec-first workflow (`*.cs.md` before `*.g.cs`):**
+   - Whenever adding or changing observable behavior of any Floorplan-verified core (`BudgetRules`, `SmtSortRules`, `SpecSyntaxRules`, `Z3OutputRules`, `CliRoutingRules`, `MusicStore.Core`, or any new `[FloorplanCore]` slice), **update its `*.cs.md` specification first** (contracts, permissions, constants, invariants, overflow mode, FSMs, examples/fuzz) before editing `*.g.cs`, and verify with `dotnet fp verify`.
+   - Prefer moving pure decision/classification/validation logic inside `Floorplan` and `Floorplan.Tool` into self-verified `*.cs.md` → `*.g.cs` cores wherever practical.
+   - If `*.cs.md` (or VerifiedMark Core `v0.1` / `verifiedmark-dotnet/0.1`) cannot yet express a behavioral contract, explicitly flag that spec-language gap to the user rather than silently relying on out-of-band unit tests.
+8. **Post-feature dogfooding retrospective & upstream feedback:**
+   - After implementing any significant feature, parser/verifier pass, analyzer rule, or sample slice, briefly note any rough edges, spec/DSL ergonomics friction, or VerifiedMark Core / `.NET` profile (`../verifiedmark`) gaps encountered while building and dogfooding it—so spec improvements and new conformance fixtures can be fed back upstream to `bradwestness/verifiedmark` and tracked in `ROADMAP.md`.
 
 ## Convergent Adversarial Review (`review-loop`)
 
@@ -78,9 +85,16 @@ Before committing or pushing any change, run the full local CI gate:
 ```bash
 ./scripts/check-file-sizes.sh
 dotnet restore
+dotnet restore samples/MusicStore/MusicStore.slnx
 dotnet format --verify-no-changes --no-restore
+dotnet format samples/MusicStore/MusicStore.slnx --verify-no-changes --no-restore
 dotnet build --configuration Release --no-restore
+dotnet build samples/MusicStore/MusicStore.slnx --configuration Release --no-restore
+dotnet run --project src/Floorplan.Tool --configuration Release --no-build -- verify src/Floorplan
+dotnet run --project src/Floorplan.Tool --configuration Release --no-build -- verify src/Floorplan.Tool
+dotnet run --project src/Floorplan.Tool --configuration Release --no-build -- verify samples/MusicStore/src/MusicStore.Core
 dotnet test --configuration Release --no-build
+dotnet test samples/MusicStore/MusicStore.slnx --configuration Release --no-build
 ```
 
 To verify NuGet packaging across all three packages:
