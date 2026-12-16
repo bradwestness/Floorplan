@@ -7,7 +7,7 @@
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <IncludeSymbols>false</IncludeSymbols>
     <NoPackageAnalysis>true</NoPackageAnalysis>
-    <Description>Roslyn analyzers and source generators for Floorplan (*.cs.md capability confinement and *.g.cs contract generation).</Description>
+    <Description>Roslyn analyzers and source generators for Floorplan (*.cs.v.md capability confinement and *.g.cs contract generation).</Description>
     <PackageTags>roslyn;analyzers;source-generator;spec-driven;contracts;floorplan</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>

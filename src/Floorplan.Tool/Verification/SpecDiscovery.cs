@@ -3,7 +3,7 @@ using Floorplan.Spec;
 namespace Floorplan.Tool.Verification;
 
 /// <summary>
-/// Discovers <c>*.cs.md</c> specifications and C# source files on disk while excluding build artifact directories.
+/// Discovers <c>*.cs.v.md</c> specifications and C# source files on disk while excluding build artifact directories.
 /// </summary>
 internal static class SpecDiscovery
 {

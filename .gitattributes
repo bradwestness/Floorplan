@@ -3,5 +3,5 @@
 *.ps1 text eol=lf
 
 # Collapse generated and agent-authored *.g.cs files in GitHub PR diffs
-# so human code review stays focused on *.cs.md specifications.
+# so human code review stays focused on *.cs.v.md specifications.
 *.g.cs linguist-generated=true

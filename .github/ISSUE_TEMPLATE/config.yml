@@ -2,4 +2,4 @@ blank_issues_enabled: true
 contact_links:
   - name: Floorplan Wiki & Documentation
     url: https://github.com/bradwestness/Floorplan/wiki
-    about: Browse guides, *.cs.md spec reference, and diagnostic rules for Floorplan.
+    about: Browse guides, *.cs.v.md spec reference, and diagnostic rules for Floorplan.

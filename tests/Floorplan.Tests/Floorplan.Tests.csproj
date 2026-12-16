@@ -24,8 +24,8 @@
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\src\Floorplan.Tool\Floorplan.Tool.csproj" />
-    <AdditionalFiles Include="..\..\src\Floorplan\**\*.cs.md" Exclude="..\..\src\Floorplan\bin\**;..\..\src\Floorplan\obj\**" Link="Specs\Floorplan\%(RecursiveDir)%(Filename)%(Extension)" />
-    <AdditionalFiles Include="..\..\src\Floorplan.Tool\**\*.cs.md" Exclude="..\..\src\Floorplan.Tool\bin\**;..\..\src\Floorplan.Tool\obj\**" Link="Specs\FloorplanTool\%(RecursiveDir)%(Filename)%(Extension)" />
+    <AdditionalFiles Include="..\..\src\Floorplan\**\*.cs.v.md" Exclude="..\..\src\Floorplan\bin\**;..\..\src\Floorplan\obj\**" Link="Specs\Floorplan\%(RecursiveDir)%(Filename)%(Extension)" />
+    <AdditionalFiles Include="..\..\src\Floorplan.Tool\**\*.cs.v.md" Exclude="..\..\src\Floorplan.Tool\bin\**;..\..\src\Floorplan.Tool\obj\**" Link="Specs\FloorplanTool\%(RecursiveDir)%(Filename)%(Extension)" />
     <None Include="Conformance\**\*.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

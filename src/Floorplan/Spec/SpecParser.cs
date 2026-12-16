@@ -1,13 +1,13 @@
 namespace Floorplan.Spec;
 
 /// <summary>
-/// Parses Executable Markdown (<c>*.cs.md</c>) Floorplan / VerifiedMark Core v0.1 specifications
+/// Parses Executable Markdown (<c>*.cs.v.md</c>) Floorplan / VerifiedMark Core v0.1 specifications
 /// into a <see cref="FloorplanSpec"/> AST.
 /// </summary>
 public static class SpecParser
 {
     /// <summary>
-    /// Parses the provided <c>*.cs.md</c> Markdown text.
+    /// Parses the provided <c>*.cs.v.md</c> Markdown text.
     /// </summary>
     /// <param name="markdown">Raw Markdown specification content.</param>
     /// <returns>The parsed <see cref="FloorplanSpec"/>.</returns>

@@ -1,7 +1,7 @@
 namespace Floorplan.Spec;
 
 /// <summary>
-/// Document role declared by a VerifiedMark <c>*.cs.md</c> specification.
+/// Document role declared by a VerifiedMark <c>*.cs.v.md</c> specification.
 /// </summary>
 public enum SpecDocumentKind
 {

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="dark light" />
   <title>Floorplan — Spec-Driven Formal Verification for .NET</title>
-  <meta name="description" content="VerifiedMark (*.cs.md, verifiedmark-dotnet/0.1) specifications, Roslyn 3-tier boundary analyzers, Mermaid stateDiagram-v2 FSM checks, and Z3 formal verification for .NET." />
+  <meta name="description" content="VerifiedMark (*.cs.v.md, verifiedmark-dotnet/0.1) specifications, Roslyn 3-tier boundary analyzers, Mermaid stateDiagram-v2 FSM checks, and Z3 formal verification for .NET." />
   <meta name="author" content="Brad Westness" />
   <link rel="canonical" href="https://floorplan.westness.cc/" />
   <meta name="theme-color" content="#1258a6" media="(prefers-color-scheme: dark)" />
@@ -15,19 +15,19 @@
   <meta property="og:site_name" content="Floorplan" />
   <meta property="og:locale" content="en_US" />
   <meta property="og:title" content="Floorplan — Spec-Driven Formal Verification for .NET" />
-  <meta property="og:description" content="Review the floorplan, not the wiring. VerifiedMark (*.cs.md) specs, Roslyn boundary confinement, Mermaid FSM checks, and Z3 formal proofs for C# on .NET 10 &amp; .NET 11." />
+  <meta property="og:description" content="Review the floorplan, not the wiring. VerifiedMark (*.cs.v.md) specs, Roslyn boundary confinement, Mermaid FSM checks, and Z3 formal proofs for C# on .NET 10 &amp; .NET 11." />
   <meta property="og:url" content="https://floorplan.westness.cc/" />
   <meta property="og:image" content="https://floorplan.westness.cc/og-image.png" />
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Floorplan — VerifiedMark (*.cs.md) specs, Roslyn boundary analyzers, and Z3 formal verification for .NET." />
+  <meta property="og:image:alt" content="Floorplan — VerifiedMark (*.cs.v.md) specs, Roslyn boundary analyzers, and Z3 formal verification for .NET." />
 
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Floorplan — Spec-Driven Formal Verification for .NET" />
-  <meta name="twitter:description" content="Review the floorplan, not the wiring. VerifiedMark (*.cs.md) specs, Roslyn boundary confinement, Mermaid FSM checks, and Z3 formal proofs for C# on .NET 10 &amp; .NET 11." />
+  <meta name="twitter:description" content="Review the floorplan, not the wiring. VerifiedMark (*.cs.v.md) specs, Roslyn boundary confinement, Mermaid FSM checks, and Z3 formal proofs for C# on .NET 10 &amp; .NET 11." />
   <meta name="twitter:image" content="https://floorplan.westness.cc/og-image.png" />
-  <meta name="twitter:image:alt" content="Floorplan — VerifiedMark (*.cs.md) specs, Roslyn boundary analyzers, and Z3 formal verification for .NET." />
+  <meta name="twitter:image:alt" content="Floorplan — VerifiedMark (*.cs.v.md) specs, Roslyn boundary analyzers, and Z3 formal verification for .NET." />
 
   <link rel="icon" href="assets/icon.png" type="image/png" />
   <link rel="apple-touch-icon" href="assets/logo.png" />
@@ -43,7 +43,7 @@
     "programmingLanguage": "C#",
     "runtimePlatform": ".NET 10, .NET 11",
     "license": "https://opensource.org/licenses/MIT",
-    "description": "VerifiedMark (*.cs.md, verifiedmark-dotnet/0.1) specifications, Roslyn 3-tier boundary analyzers, Mermaid stateDiagram-v2 FSM verification, and Z3 formal proofs for .NET.",
+    "description": "VerifiedMark (*.cs.v.md, verifiedmark-dotnet/0.1) specifications, Roslyn 3-tier boundary analyzers, Mermaid stateDiagram-v2 FSM verification, and Z3 formal proofs for .NET.",
     "author": {
       "@type": "Person",
       "name": "Brad Westness",
@@ -188,7 +188,7 @@
               <h1>Spec-driven formal verification for .NET</h1>
               <p class="epigraph">&ldquo;Review the floorplan, not the wiring.&rdquo;</p>
               <p class="subtitle">
-                Humans author concise <a href="https://verifiedmark.westness.cc/">VerifiedMark</a> (<code>*.cs.md</code>) specs declaring capabilities,
+                Humans author concise <a href="https://verifiedmark.westness.cc/">VerifiedMark</a> (<code>*.cs.v.md</code>) specs declaring capabilities,
                 contracts, Mermaid state machines, and examples. AI coding agents implement <code>*.g.cs</code> cores, and
                 <strong>Roslyn + Z3</strong> verify every rule mechanically without leaving the .NET ecosystem.
               </p>
@@ -324,7 +324,7 @@
               <p>
                 <code>Floorplan.Analyzers</code> source-generates checked <code>Given</code> boundary guards
                 (<code>*.Guards.g.cs</code>) and native xUnit <code>[Fact]</code> tests from Markdown tables, while
-                auto-nesting <code>*.g.cs</code> under <code>*.cs.md</code> in Visual Studio, Rider, and VS Code.
+                auto-nesting <code>*.g.cs</code> under <code>*.cs.v.md</code> in Visual Studio, Rider, and VS Code.
               </p>
             </article>
           </div>
@@ -343,7 +343,7 @@
             <span>Verified C# Core</span>
           </h2>
           <p class="desk-lead">
-            Humans review the <a href="https://github.com/bradwestness/Floorplan/wiki/Spec-Format">VerifiedMark <code>*.cs.md</code></a> spec
+            Humans review the <a href="https://github.com/bradwestness/Floorplan/wiki/Spec-Format">VerifiedMark <code>*.cs.v.md</code></a> spec
             (<code>verifiedmark-dotnet/0.1</code>); agents maintain the nested, collapsed <code>*.g.cs</code> implementation.
             <code>dotnet fp verify</code> proves every contract in Z3 and executes every table row.
           </p>
@@ -353,7 +353,7 @@
           <div class="code-panel spec-sheet">
             <span class="tape tape-top-center" aria-hidden="true"></span>
             <div class="code-label">
-              <span class="file-title">CheckoutRules.cs.md</span>
+              <span class="file-title">CheckoutRules.cs.v.md</span>
               <span class="stamp stamp-review">Human Reviewed</span>
             </div>
             <pre class="code-block"><code><span class="tok-kw"># Commerce/CheckoutRules</span>
@@ -388,7 +388,7 @@
 
 <span class="tok-kw">namespace</span> Commerce;
 
-[<span class="tok-ty">FloorplanCore</span>(<span class="tok-str">"CheckoutRules.cs.md"</span>)]
+[<span class="tok-ty">FloorplanCore</span>(<span class="tok-str">"CheckoutRules.cs.v.md"</span>)]
 <span class="tok-kw">public static class</span> <span class="tok-ty">CheckoutRules</span>
 {
     <span class="tok-kw">public static bool</span> <span class="tok-fn">CanRefund</span>(

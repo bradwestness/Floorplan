@@ -23,7 +23,7 @@ internal sealed class ResolvedCoreBinding
 
 /// <summary>
 /// Discovers <c>[FloorplanCore]</c> types across the current compilation and referenced assemblies
-/// and matches them deterministically to <c>*.cs.md</c> specification files.
+/// and matches them deterministically to <c>*.cs.v.md</c> specification files.
 /// </summary>
 internal static class CoreBindingResolver
 {

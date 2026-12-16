@@ -10,7 +10,7 @@ namespace Floorplan.Tool.Verification;
 
 /// <summary>
 /// Compiles pure <c>[FloorplanCore]</c> types into an in-memory collectible assembly and executes
-/// every inline Markdown example table row declared in their <c>*.cs.md</c> specifications.
+/// every inline Markdown example table row declared in their <c>*.cs.v.md</c> specifications.
 /// </summary>
 internal static class ExampleTableRunner
 {

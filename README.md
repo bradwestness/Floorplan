@@ -10,9 +10,9 @@
 
 [Website](https://floorplan.westness.cc) · [API Docs](https://floorplan.westness.cc/api/) · [Wiki](https://github.com/bradwestness/Floorplan/wiki) · [Roadmap](https://github.com/bradwestness/Floorplan/blob/main/ROADMAP.md) · [Changelog](https://github.com/bradwestness/Floorplan/blob/main/CHANGELOG.md)
 
-**Floorplan** (`dotnet fp`) brings an agent-first, **[VerifiedMark](https://verifiedmark.westness.cc/)** (`*.cs.md`) specification and formal verification workflow to everyday **.NET / C#** applications—implementing [VerifiedMark Core `v0.1`](https://github.com/bradwestness/verifiedmark/blob/main/SPEC.md) and the canonical [.NET / C# Profile (`verifiedmark-dotnet/0.1`)](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md).
+**Floorplan** (`dotnet fp`) brings an agent-first, **[VerifiedMark](https://verifiedmark.westness.cc/)** (`*.cs.v.md`) specification and formal verification workflow to everyday **.NET / C#** applications—implementing [VerifiedMark Core `v0.1`](https://github.com/bradwestness/verifiedmark/blob/main/SPEC.md) and the canonical [.NET / C# Profile (`verifiedmark-dotnet/0.1`)](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md).
 
-Humans author and review concise **`*.cs.md`** specifications declaring capabilities, contracts, Mermaid state machines, and executable examples. AI coding agents implement the verified C# cores and generated artifacts as **`*.g.cs`** files (automatically nested under `*.cs.md` in Visual Studio, Rider, and VS Code, and collapsed in PR diffs via `linguist-generated=true` in `.gitattributes`), and Roslyn + Z3 + deterministic test harnesses verify the implementation mechanically—so you review the floorplan, not the wiring.
+Humans author and review concise **`*.cs.v.md`** specifications declaring capabilities, contracts, Mermaid state machines, and executable examples. AI coding agents implement the verified C# cores and generated artifacts as **`*.g.cs`** files (automatically nested under `*.cs.v.md` in Visual Studio, Rider, and VS Code, and collapsed in PR diffs via `linguist-generated=true` in `.gitattributes`), and Roslyn + Z3 + deterministic test harnesses verify the implementation mechanically—so you review the floorplan, not the wiring.
 
 ## Quick Example
 
@@ -42,8 +42,8 @@ Determines whether an order refund is permitted.
 
 | Package | Role |
 | :--- | :--- |
-| **`Floorplan`** | Core `*.cs.md` parser (including Mermaid `stateDiagram-v2`), contract AST + SMT-LIB2 encoder, Z3 subprocess solver + persistent `.floorplan-cache/` SHA-256 proof cache, `[FloorplanCore]` / `[FloorplanCapability]` / `[FloorplanShell]` attributes, and self-verified rule cores (`net10.0;net11.0`, zero runtime NuGet dependencies) |
-| **`Floorplan.Analyzers`** | Roslyn 3-tier boundary & capability analyzers (`FP0001`–`FP0004`, active on `*.g.cs`), `*.cs.md` incremental source generator (spec metadata, `- Given` boundary precondition guards `*.Guards.g.cs`, and xUnit `[Fact]` example tests `*.Examples.g.cs`), and automatic MSBuild `<DependentUpon>` IDE file nesting (`netstandard2.0`) |
+| **`Floorplan`** | Core `*.cs.v.md` parser (including Mermaid `stateDiagram-v2`), contract AST + SMT-LIB2 encoder, Z3 subprocess solver + persistent `.floorplan-cache/` SHA-256 proof cache, `[FloorplanCore]` / `[FloorplanCapability]` / `[FloorplanShell]` attributes, and self-verified rule cores (`net10.0;net11.0`, zero runtime NuGet dependencies) |
+| **`Floorplan.Analyzers`** | Roslyn 3-tier boundary & capability analyzers (`FP0001`–`FP0004`, active on `*.g.cs`), `*.cs.v.md` incremental source generator (spec metadata, `- Given` boundary precondition guards `*.Guards.g.cs`, and xUnit `[Fact]` example tests `*.Examples.g.cs`), and automatic MSBuild `<DependentUpon>` IDE file nesting (`netstandard2.0`) |
 | **`Floorplan.Tool`** | `dotnet fp` CLI tool (`init`, `setup`, `guide`, `verify`, `parse`, `check`) with automatic pinned SHA-256-verified Z3 provisioning, Roslyn boundary checks, disk-cached Z3 formal proofs, Mermaid `stateDiagram-v2` exhaustive FSM verification, and Markdown example tables (`net10.0`) |
 
 ## Quick Start
@@ -74,7 +74,7 @@ dotnet run --project src/Floorplan.Tool -- guide
 ## Documentation
 
 - [MusicStore Sample Solution](https://github.com/bradwestness/Floorplan/tree/main/samples/MusicStore) — standalone `MusicStore.slnx` showcasing Floorplan's canonical two-project idiom: a zero-SDK verified core/shell library (`MusicStore.Core`) paired with a thin ASP.NET Core Minimal API host (`MusicStore.Web`) and auto-generated xUnit example tests (`MusicStore.Tests`)
-- [Spec Format (`*.cs.md`) & VerifiedMark Conformance](https://github.com/bradwestness/Floorplan/wiki/Spec-Format) — implementing [VerifiedMark Core `v0.1`](https://github.com/bradwestness/verifiedmark/blob/main/SPEC.md) + the canonical [.NET / C# Profile (`verifiedmark-dotnet/0.1`)](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md)
+- [Spec Format (`*.cs.v.md`) & VerifiedMark Conformance](https://github.com/bradwestness/Floorplan/wiki/Spec-Format) — implementing [VerifiedMark Core `v0.1`](https://github.com/bradwestness/verifiedmark/blob/main/SPEC.md) + the canonical [.NET / C# Profile (`verifiedmark-dotnet/0.1`)](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md)
 - [Wiki](https://github.com/bradwestness/Floorplan/wiki)
 - [Roadmap](https://github.com/bradwestness/Floorplan/blob/main/ROADMAP.md)
 - [Changelog](https://github.com/bradwestness/Floorplan/blob/main/CHANGELOG.md)

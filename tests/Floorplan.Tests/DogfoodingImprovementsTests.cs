@@ -22,7 +22,7 @@ public sealed class DogfoodingImprovementsTests
 
         try
         {
-            File.WriteAllText(Path.Combine(tempDir, "CharStringRules.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "CharStringRules.cs.v.md"), """
                 # Demo/CharStringRules
 
                 ## Permissions
@@ -46,7 +46,7 @@ public sealed class DogfoodingImprovementsTests
 
                 namespace Demo;
 
-                [FloorplanCore("CharStringRules.cs.md")]
+                [FloorplanCore("CharStringRules.cs.v.md")]
                 public static class CharStringRules
                 {
                     public static bool IsAbsoluteSafe(string path)
@@ -69,7 +69,7 @@ public sealed class DogfoodingImprovementsTests
             Assert.Equal(5, passReport.ProofsProved);
 
             // Non-constant char argument must be rejected soundly.
-            File.WriteAllText(Path.Combine(tempDir, "CharStringRules.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "CharStringRules.cs.v.md"), """
                 # Demo/CharStringRules
 
                 ## Permissions
@@ -87,7 +87,7 @@ public sealed class DogfoodingImprovementsTests
 
                 namespace Demo;
 
-                [FloorplanCore("CharStringRules.cs.md")]
+                [FloorplanCore("CharStringRules.cs.v.md")]
                 public static class CharStringRules
                 {
                     public static bool HasNeedle(string path, char needle) => path.Contains(needle, StringComparison.Ordinal);
@@ -99,7 +99,7 @@ public sealed class DogfoodingImprovementsTests
             Assert.Contains(nonConstCharReport.Issues, static i => i.Stage == "proof" && i.Message.Contains("Non-constant char", StringComparison.Ordinal));
 
             // Non-Ordinal StringComparison (e.g. OrdinalIgnoreCase) must be rejected soundly.
-            File.WriteAllText(Path.Combine(tempDir, "CharStringRules.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "CharStringRules.cs.v.md"), """
                 # Demo/CharStringRules
 
                 ## Permissions
@@ -117,7 +117,7 @@ public sealed class DogfoodingImprovementsTests
 
                 namespace Demo;
 
-                [FloorplanCore("CharStringRules.cs.md")]
+                [FloorplanCore("CharStringRules.cs.v.md")]
                 public static class CharStringRules
                 {
                     public static bool HasColon(string path) => path.Contains(':', StringComparison.OrdinalIgnoreCase);
@@ -129,7 +129,7 @@ public sealed class DogfoodingImprovementsTests
             Assert.Contains(ignoreCaseReport.Issues, static i => i.Stage == "proof" && i.Message.Contains("StringComparison.Ordinal", StringComparison.Ordinal));
 
             // 1-arg string.StartsWith(string) / EndsWith(string) uses CurrentCulture in .NET and must be rejected soundly.
-            File.WriteAllText(Path.Combine(tempDir, "CharStringRules.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "CharStringRules.cs.v.md"), """
                 # Demo/CharStringRules
 
                 ## Permissions
@@ -149,7 +149,7 @@ public sealed class DogfoodingImprovementsTests
 
                 namespace Demo;
 
-                [FloorplanCore("CharStringRules.cs.md")]
+                [FloorplanCore("CharStringRules.cs.v.md")]
                 public static class CharStringRules
                 {
                     public static bool CultureStarts(string path) => path.StartsWith("ac");
@@ -164,7 +164,7 @@ public sealed class DogfoodingImprovementsTests
             // Backslash escape soundness: Z3 must NOT decode literal "\u0041" as "A".
             Assert.Equal("\"\\u{5c}u0041\"", SmtEncoder.FormatString(@"\u0041"));
 
-            File.WriteAllText(Path.Combine(tempDir, "CharStringRules.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "CharStringRules.cs.v.md"), """
                 # Demo/CharStringRules
 
                 ## Permissions
@@ -182,7 +182,7 @@ public sealed class DogfoodingImprovementsTests
 
                 namespace Demo;
 
-                [FloorplanCore("CharStringRules.cs.md")]
+                [FloorplanCore("CharStringRules.cs.v.md")]
                 public static class CharStringRules
                 {
                     public static bool HasLiteralUnicodeEscape(string s) => s.Contains(@"\u0041", StringComparison.Ordinal);
@@ -206,7 +206,7 @@ public sealed class DogfoodingImprovementsTests
 
         try
         {
-            File.WriteAllText(Path.Combine(tempDir, "RoundingRules.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "RoundingRules.cs.v.md"), """
                 # Demo/RoundingRules
 
                 ## Permissions
@@ -251,7 +251,7 @@ public sealed class DogfoodingImprovementsTests
 
                 namespace Demo;
 
-                [FloorplanCore("RoundingRules.cs.md")]
+                [FloorplanCore("RoundingRules.cs.v.md")]
                 public static class RoundingRules
                 {
                     public static decimal RoundToEvenDefault(decimal x) => decimal.Round(x);
@@ -270,7 +270,7 @@ public sealed class DogfoodingImprovementsTests
             Assert.Equal(16, passReport.ProofsProved);
 
             // Wrong rounding expectation (ToEven of 2.5 is 2.0, not 3.0) must be caught by Z3.
-            File.WriteAllText(Path.Combine(tempDir, "RoundingRules.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "RoundingRules.cs.v.md"), """
                 # Demo/RoundingRules
 
                 ## Permissions
@@ -287,7 +287,7 @@ public sealed class DogfoodingImprovementsTests
 
                 namespace Demo;
 
-                [FloorplanCore("RoundingRules.cs.md")]
+                [FloorplanCore("RoundingRules.cs.v.md")]
                 public static class RoundingRules
                 {
                     public static decimal RoundToEvenDefault(decimal x) => decimal.Round(x);
@@ -299,7 +299,7 @@ public sealed class DogfoodingImprovementsTests
             Assert.Contains(wrongExpectation.Issues, static i => i.Stage == "proof");
 
             // Out-of-range digits (> 6) and non-constant digits must fail cleanly.
-            File.WriteAllText(Path.Combine(tempDir, "RoundingRules.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "RoundingRules.cs.v.md"), """
                 # Demo/RoundingRules
 
                 ## Permissions
@@ -320,7 +320,7 @@ public sealed class DogfoodingImprovementsTests
 
                 namespace Demo;
 
-                [FloorplanCore("RoundingRules.cs.md")]
+                [FloorplanCore("RoundingRules.cs.v.md")]
                 public static class RoundingRules
                 {
                     public static decimal TooManyDigits(decimal x) => decimal.Round(x, 7);
@@ -382,7 +382,7 @@ public sealed class DogfoodingImprovementsTests
 
             public readonly record struct OrderLine(int Qty, decimal Price, LineStatus Status);
 
-            [FloorplanCore("ConstantExamples.cs.md")]
+            [FloorplanCore("ConstantExamples.cs.v.md")]
             public static class ConstantExamples
             {
                 public static OrderLine Summarize(OrderLine item, string code, int cap)
@@ -412,7 +412,7 @@ public sealed class DogfoodingImprovementsTests
 
         try
         {
-            File.WriteAllText(Path.Combine(tempDir, "ConstantExamples.cs.md"), specMarkdown);
+            File.WriteAllText(Path.Combine(tempDir, "ConstantExamples.cs.v.md"), specMarkdown);
             File.WriteAllText(Path.Combine(tempDir, "ConstantExamples.g.cs"), csharpSource);
 
             VerifyReport report = await CoreProofRunner.VerifyDirectoryAsync(tempDir, new Z3Solver());
@@ -442,7 +442,7 @@ public sealed class DogfoodingImprovementsTests
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             generators: [new FloorplanSpecGenerator().AsSourceGenerator()],
-            additionalTexts: [new MemoryAdditionalText("ConstantExamples.cs.md", specMarkdown)]);
+            additionalTexts: [new MemoryAdditionalText("ConstantExamples.cs.v.md", specMarkdown)]);
 
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation updatedCompilation, out ImmutableArray<Diagnostic> genDiags);
         Assert.Empty(genDiags);
@@ -530,7 +530,7 @@ public sealed class DogfoodingImprovementsTests
                 public string? Code { get; init; }
             }
 
-            [FloorplanCore("RichExamples.cs.md")]
+            [FloorplanCore("RichExamples.cs.v.md")]
             public static class RichExamples
             {
                 public static string? EchoNested(OuterBox outer, string? note)
@@ -561,7 +561,7 @@ public sealed class DogfoodingImprovementsTests
         try
         {
             // 1. ExampleTableRunner parity check
-            File.WriteAllText(Path.Combine(tempDir, "RichExamples.cs.md"), specMarkdown);
+            File.WriteAllText(Path.Combine(tempDir, "RichExamples.cs.v.md"), specMarkdown);
             File.WriteAllText(Path.Combine(tempDir, "RichExamples.g.cs"), csharpSource);
 
             var solver = new Z3Solver();
@@ -587,7 +587,7 @@ public sealed class DogfoodingImprovementsTests
 
             GeneratorDriver driver = CSharpGeneratorDriver.Create(
                 generators: [new FloorplanSpecGenerator().AsSourceGenerator()],
-                additionalTexts: [new MemoryAdditionalText("RichExamples.cs.md", specMarkdown)]);
+                additionalTexts: [new MemoryAdditionalText("RichExamples.cs.v.md", specMarkdown)]);
 
             driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation updatedCompilation, out ImmutableArray<Diagnostic> genDiags);
             Assert.Empty(genDiags);
@@ -619,7 +619,7 @@ public sealed class DogfoodingImprovementsTests
             }
 
             // 3. Error handling & enum qualifier validation (never crashes CLI; reports 'examples' issues)
-            File.WriteAllText(Path.Combine(tempDir, "RichExamples.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "RichExamples.cs.v.md"), """
                 # Demo/RichExamples
 
                 ## Permissions
@@ -645,7 +645,7 @@ public sealed class DogfoodingImprovementsTests
 
                 public enum Kind { Alpha, Beta }
 
-                [FloorplanCore("RichExamples.cs.md")]
+                [FloorplanCore("RichExamples.cs.v.md")]
                 public static class RichExamples
                 {
                     public static int CheckEnum(Kind mode, int x)

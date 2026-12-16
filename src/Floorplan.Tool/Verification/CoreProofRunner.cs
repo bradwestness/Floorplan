@@ -25,7 +25,7 @@ internal static class CoreProofRunner
                 [new VerifyIssue("discover", targetPath, targetPath, $"Directory not found: {fullRoot}")]);
         }
 
-        List<string> specFiles = SpecDiscovery.DiscoverFiles(fullRoot, "*.cs.md");
+        List<string> specFiles = SpecDiscovery.DiscoverFiles(fullRoot, "*.cs.v.md");
         if (specFiles.Count == 0)
         {
             return new VerifyReport(
@@ -33,7 +33,7 @@ internal static class CoreProofRunner
                 0,
                 0,
                 0,
-                [new VerifyIssue("discover", targetPath, targetPath, $"No *.cs.md specifications found under '{fullRoot}'.")]);
+                [new VerifyIssue("discover", targetPath, targetPath, $"No *.cs.v.md specifications found under '{fullRoot}'.")]);
         }
 
         var issues = new List<VerifyIssue>();

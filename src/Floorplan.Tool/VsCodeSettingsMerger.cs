@@ -7,14 +7,14 @@ namespace Floorplan.Tool;
 
 /// <summary>
 /// Creates and surgically patches <c>.vscode/settings.json</c> (JSONC) to enable Floorplan
-/// <c>*.cs.md</c> file nesting while preserving user comments, formatting, line endings,
+/// <c>*.cs.v.md</c> file nesting while preserving user comments, formatting, line endings,
 /// duplicate keys, and unrelated settings byte-for-byte.
 /// </summary>
 internal static class VsCodeSettingsMerger
 {
     public const string NestingEnabledKey = "explorer.fileNesting.enabled";
     public const string NestingPatternsKey = "explorer.fileNesting.patterns";
-    public const string SpecPatternKey = "*.cs.md";
+    public const string SpecPatternKey = "*.cs.v.md";
 
     private static readonly JsonReaderOptions JsoncReaderOptions = new()
     {

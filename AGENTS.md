@@ -4,16 +4,16 @@ Guidance for AI agents and contributors working in this repository.
 
 ## Project Overview
 
-**Floorplan** (`dotnet fp`) is an agent-first Executable Markdown (`*.cs.md`) specification, Roslyn capability-confinement, and Z3 formal verification toolkit for .NET 10+ applications—bringing the spec-first "review the spec, not the implementation" workflow to everyday C# / .NET apps without leaving the NuGet/SDK ecosystem.
+**Floorplan** (`dotnet fp`) is an agent-first Executable Markdown (`*.cs.v.md`) specification, Roslyn capability-confinement, and Z3 formal verification toolkit for .NET 10+ applications—bringing the spec-first "review the spec, not the implementation" workflow to everyday C# / .NET apps without leaving the NuGet/SDK ecosystem.
 
-- Humans author and review concise **`*.cs.md`** specifications declaring capabilities (`## Permissions`), contracts (`Given` / `When` / `Returns`), state machines, and executable examples.
-- Generated and agent-owned C# implementation artifacts use the **`*.g.cs`** suffix and are marked `linguist-generated=true` in `.gitattributes` so GitHub PR diffs collapse them automatically and keep review focused on `*.cs.md`.
+- Humans author and review concise **`*.cs.v.md`** specifications declaring capabilities (`## Permissions`), contracts (`Given` / `When` / `Returns`), state machines, and executable examples.
+- Generated and agent-owned C# implementation artifacts use the **`*.g.cs`** suffix and are marked `linguist-generated=true` in `.gitattributes` so GitHub PR diffs collapse them automatically and keep review focused on `*.cs.v.md`.
 - Floorplan's Roslyn analyzers explicitly run with `GeneratedCodeAnalysisFlags.Analyze | GeneratedCodeAnalysisFlags.ReportDiagnostics` so `*.g.cs` implementations can never bypass capability or contract checks.
 
 ## Repository Layout
 
-- `src/Floorplan/` — Core library (`Floorplan` NuGet package, `net10.0;net11.0`). Zero third-party runtime dependencies (BCL only). Contains `*.cs.md` parser (`Spec/`), contract AST / SMT-LIB2 encoder / Z3 solver (`Verification/`), `[FloorplanCore]` / `[FloorplanCapability]` / `[FloorplanShell]` attributes, and self-verified modules (`Verification/BudgetRules.cs.md` → `BudgetRules.g.cs`). Self-hosts `Floorplan.Analyzers` at compile time.
-- `src/Floorplan.Analyzers/` — `netstandard2.0` Roslyn analyzers (`FP0001`–`FP0004`) and incremental source generator (`FloorplanSpecGenerator`) packaged as a `DevelopmentDependency` (`Floorplan.Analyzers` NuGet package). Includes `buildTransitive/Floorplan.Analyzers.props` to auto-register `**/*.cs.md` as `AdditionalFiles`.
+- `src/Floorplan/` — Core library (`Floorplan` NuGet package, `net10.0;net11.0`). Zero third-party runtime dependencies (BCL only). Contains `*.cs.v.md` parser (`Spec/`), contract AST / SMT-LIB2 encoder / Z3 solver (`Verification/`), `[FloorplanCore]` / `[FloorplanCapability]` / `[FloorplanShell]` attributes, and self-verified modules (`Verification/BudgetRules.cs.v.md` → `BudgetRules.g.cs`). Self-hosts `Floorplan.Analyzers` at compile time.
+- `src/Floorplan.Analyzers/` — `netstandard2.0` Roslyn analyzers (`FP0001`–`FP0004`) and incremental source generator (`FloorplanSpecGenerator`) packaged as a `DevelopmentDependency` (`Floorplan.Analyzers` NuGet package). Includes `buildTransitive/Floorplan.Analyzers.props` to auto-register `**/*.cs.v.md` as `AdditionalFiles`.
 - `src/Floorplan.Tool/` — Global/local .NET CLI tool (`Floorplan.Tool`, command `dotnet-fp` / `dotnet fp`) providing `init`, `guide`, `verify` (Roslyn boundary checks + Z3 proofs + Markdown example execution), `parse`, and `check`.
 - `src/Directory.Build.props` — Enables `GenerateDocumentationFile=true`, `Ferrous.Analyzers`, `Faultline.Analyzers`, and `src/CodeMetricsConfig.txt` across all production packages in `src/`.
 - `samples/MusicStore/` — Standalone reference solution (`MusicStore.slnx`) demonstrating Floorplan's canonical two-project idiom: zero-SDK verified core/shell library (`src/MusicStore.Core`), thin ASP.NET Core Minimal API host & adapters (`src/MusicStore.Web`), and auto-generated xUnit example + integration tests (`tests/MusicStore.Tests`).
@@ -44,10 +44,10 @@ Guidance for AI agents and contributors working in this repository.
 6. **Deterministic, flake-free verification & tests:**
    - Generated `*.g.cs` output, JSON AST serialization, SMT-LIB2 emission, and proof caches must be 100% deterministic across OSes and runs.
    - Never rely on fixed `Thread.Sleep` / `Task.Delay` assertions in tests.
-7. **Spec-first workflow (`*.cs.md` before `*.g.cs`):**
-   - Whenever adding or changing observable behavior of any Floorplan-verified core (`BudgetRules`, `SmtSortRules`, `SpecSyntaxRules`, `Z3OutputRules`, `CliRoutingRules`, `MusicStore.Core`, or any new `[FloorplanCore]` slice), **update its `*.cs.md` specification first** (contracts, permissions, constants, invariants, overflow mode, FSMs, examples/fuzz) before editing `*.g.cs`, and verify with `dotnet fp verify`.
-   - Prefer moving pure decision/classification/validation logic inside `Floorplan` and `Floorplan.Tool` into self-verified `*.cs.md` → `*.g.cs` cores wherever practical.
-   - If `*.cs.md` (or VerifiedMark Core `v0.1` / `verifiedmark-dotnet/0.1`) cannot yet express a behavioral contract, explicitly flag that spec-language gap to the user rather than silently relying on out-of-band unit tests.
+7. **Spec-first workflow (`*.cs.v.md` before `*.g.cs`):**
+   - Whenever adding or changing observable behavior of any Floorplan-verified core (`BudgetRules`, `SmtSortRules`, `SpecSyntaxRules`, `Z3OutputRules`, `CliRoutingRules`, `MusicStore.Core`, or any new `[FloorplanCore]` slice), **update its `*.cs.v.md` specification first** (contracts, permissions, constants, invariants, overflow mode, FSMs, examples/fuzz) before editing `*.g.cs`, and verify with `dotnet fp verify`.
+   - Prefer moving pure decision/classification/validation logic inside `Floorplan` and `Floorplan.Tool` into self-verified `*.cs.v.md` → `*.g.cs` cores wherever practical.
+   - If `*.cs.v.md` (or VerifiedMark Core `v0.1` / `verifiedmark-dotnet/0.1`) cannot yet express a behavioral contract, explicitly flag that spec-language gap to the user rather than silently relying on out-of-band unit tests.
 8. **Post-feature dogfooding retrospective & upstream feedback:**
    - After implementing any significant feature, parser/verifier pass, analyzer rule, or sample slice, briefly note any rough edges, spec/DSL ergonomics friction, or VerifiedMark Core / `.NET` profile (`../verifiedmark`) gaps encountered while building and dogfooding it—so spec improvements and new conformance fixtures can be fed back upstream to `bradwestness/verifiedmark` and tracked in `ROADMAP.md`.
 

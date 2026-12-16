@@ -19,7 +19,7 @@ public sealed class AnalyzerAndGeneratorTests
 
             namespace Sample;
 
-            [FloorplanCore("RefundRules.cs.md")]
+            [FloorplanCore("RefundRules.cs.v.md")]
             public static class RefundRules
             {
                 public static DateTime GetBadTimestamp() => DateTime.UtcNow;
@@ -95,7 +95,7 @@ public sealed class AnalyzerAndGeneratorTests
             """;
 
         CSharpCompilation compilation = CreateCompilation(CSharpSyntaxTree.ParseText("namespace Sample;"));
-        AdditionalText specFile = new InMemoryAdditionalText("RefundRules.cs.md", specText);
+        AdditionalText specFile = new InMemoryAdditionalText("RefundRules.cs.v.md", specText);
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(new FloorplanSpecGenerator())
             .AddAdditionalTexts(ImmutableArray.Create(specFile));
@@ -112,8 +112,8 @@ public sealed class AnalyzerAndGeneratorTests
     public void SpecGenerator_ReportsFP0001ForEmptyAndUntitledSpecs()
     {
         CSharpCompilation compilation = CreateCompilation(CSharpSyntaxTree.ParseText("namespace Sample;"));
-        AdditionalText emptySpec = new InMemoryAdditionalText("Empty.cs.md", "   ");
-        AdditionalText untitledSpec = new InMemoryAdditionalText("Untitled.cs.md", "## Permissions\n- Only: `pure`");
+        AdditionalText emptySpec = new InMemoryAdditionalText("Empty.cs.v.md", "   ");
+        AdditionalText untitledSpec = new InMemoryAdditionalText("Untitled.cs.v.md", "## Permissions\n- Only: `pure`");
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(new FloorplanSpecGenerator())
             .AddAdditionalTexts(ImmutableArray.Create(emptySpec, untitledSpec));

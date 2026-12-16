@@ -10,7 +10,7 @@ namespace Floorplan.Tool.Verification;
 
 /// <summary>
 /// Runs <see cref="FloorplanSpecGenerator"/> in guard-only mode (<c>FloorplanGenerateTests=false</c>)
-/// over successfully parsed <c>*.cs.md</c> specifications so <c>[FloorplanShell]</c> types referencing
+/// over successfully parsed <c>*.cs.v.md</c> specifications so <c>[FloorplanShell]</c> types referencing
 /// generated <c>*Guards</c> classes compile cleanly during <c>dotnet fp verify</c>, while surfacing
 /// any <c>FP0001</c> generator errors as verification issues.
 /// </summary>

@@ -12,7 +12,7 @@ public sealed class VerificationSoundnessRegressionTests
         string tempDir = CreateTempDir();
         try
         {
-            File.WriteAllText(Path.Combine(tempDir, "SwitchSoundness.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "SwitchSoundness.cs.v.md"), """
                 # Demo/SwitchSoundness
 
                 ## Permissions
@@ -40,7 +40,7 @@ public sealed class VerificationSoundnessRegressionTests
 
                 namespace Demo;
 
-                [FloorplanCore("SwitchSoundness.cs.md")]
+                [FloorplanCore("SwitchSoundness.cs.v.md")]
                 public static class SwitchSoundness
                 {
                     public static bool NonExhaustive(int x) => x switch
@@ -73,9 +73,9 @@ public sealed class VerificationSoundnessRegressionTests
             Assert.Equal(1, await Program.RunAsync(["verify", tempDir, "--no-cache"], stdout, stderr));
 
             string err = stderr.ToString();
-            Assert.Contains("SwitchSoundness.cs.md :: NonExhaustive", err, StringComparison.Ordinal);
-            Assert.Contains("SwitchSoundness.cs.md :: GuardedFinal", err, StringComparison.Ordinal);
-            Assert.Contains("SwitchSoundness.cs.md :: SingleArm", err, StringComparison.Ordinal);
+            Assert.Contains("SwitchSoundness.cs.v.md :: NonExhaustive", err, StringComparison.Ordinal);
+            Assert.Contains("SwitchSoundness.cs.v.md :: GuardedFinal", err, StringComparison.Ordinal);
+            Assert.Contains("SwitchSoundness.cs.v.md :: SingleArm", err, StringComparison.Ordinal);
             Assert.Contains("switch expression exhaustiveness", err, StringComparison.Ordinal);
             Assert.DoesNotContain("ExhaustiveRelational", err, StringComparison.Ordinal);
         }
@@ -91,7 +91,7 @@ public sealed class VerificationSoundnessRegressionTests
         string tempDir = CreateTempDir();
         try
         {
-            File.WriteAllText(Path.Combine(tempDir, "Toggle.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "Toggle.cs.v.md"), """
                 # Demo/Toggle
 
                 ## States
@@ -115,7 +115,7 @@ public sealed class VerificationSoundnessRegressionTests
 
                 public enum ToggleEvent { Flip }
 
-                [FloorplanCore("Toggle.cs.md")]
+                [FloorplanCore("Toggle.cs.v.md")]
                 public static class Toggle
                 {
                     public static ToggleState Transition(ToggleState state, ToggleEvent ev) => (state, ev) switch
@@ -144,7 +144,7 @@ public sealed class VerificationSoundnessRegressionTests
         string tempDir = CreateTempDir();
         try
         {
-            File.WriteAllText(Path.Combine(tempDir, "RecursiveSoundness.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "RecursiveSoundness.cs.v.md"), """
                 # Demo/RecursiveSoundness
 
                 ## Behavior
@@ -196,7 +196,7 @@ public sealed class VerificationSoundnessRegressionTests
                     }
                 }
 
-                [FloorplanCore("RecursiveSoundness.cs.md")]
+                [FloorplanCore("RecursiveSoundness.cs.v.md")]
                 public static class RecursiveSoundness
                 {
                     public static bool ExtendedProp(Packet p) => p is { Payload.Length: < 10 };
@@ -226,10 +226,10 @@ public sealed class VerificationSoundnessRegressionTests
             Assert.Equal(1, await Program.RunAsync(["verify", tempDir, "--no-cache"], stdout, stderr));
 
             string err = stderr.ToString();
-            Assert.Contains("RecursiveSoundness.cs.md :: ExtendedProp", err, StringComparison.Ordinal);
-            Assert.Contains("RecursiveSoundness.cs.md :: CustomDeconstruct", err, StringComparison.Ordinal);
-            Assert.Contains("RecursiveSoundness.cs.md :: WithDesignation", err, StringComparison.Ordinal);
-            Assert.Contains("RecursiveSoundness.cs.md :: RefNullTest", err, StringComparison.Ordinal);
+            Assert.Contains("RecursiveSoundness.cs.v.md :: ExtendedProp", err, StringComparison.Ordinal);
+            Assert.Contains("RecursiveSoundness.cs.v.md :: CustomDeconstruct", err, StringComparison.Ordinal);
+            Assert.Contains("RecursiveSoundness.cs.v.md :: WithDesignation", err, StringComparison.Ordinal);
+            Assert.Contains("RecursiveSoundness.cs.v.md :: RefNullTest", err, StringComparison.Ordinal);
             Assert.DoesNotContain("SynthesizedRecordPositional", err, StringComparison.Ordinal);
             Assert.DoesNotContain("NamedTupleProperty", err, StringComparison.Ordinal);
         }
@@ -245,7 +245,7 @@ public sealed class VerificationSoundnessRegressionTests
         string tempDir = CreateTempDir();
         try
         {
-            File.WriteAllText(Path.Combine(tempDir, "MixedLabels.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "MixedLabels.cs.v.md"), """
                 # Demo/MixedLabels
 
                 ## States
@@ -270,7 +270,7 @@ public sealed class VerificationSoundnessRegressionTests
 
                 public enum MixedEvent { Pay }
 
-                [FloorplanCore("MixedLabels.cs.md")]
+                [FloorplanCore("MixedLabels.cs.v.md")]
                 public static class MixedLabels
                 {
                     public static MixedState Transition(MixedState s, MixedEvent e) => (s, e) switch
@@ -281,7 +281,7 @@ public sealed class VerificationSoundnessRegressionTests
                 }
                 """);
 
-            File.WriteAllText(Path.Combine(tempDir, "WideEnum.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "WideEnum.cs.v.md"), """
                 # Demo/WideEnum
 
                 ## States
@@ -306,7 +306,7 @@ public sealed class VerificationSoundnessRegressionTests
                     Max = ulong.MaxValue,
                 }
 
-                [FloorplanCore("WideEnum.cs.md")]
+                [FloorplanCore("WideEnum.cs.v.md")]
                 public static class WideEnum
                 {
                     public static bool CanStep(WideState from, WideState to) => from == WideState.Idle && to == WideState.Max;
@@ -335,7 +335,7 @@ public sealed class VerificationSoundnessRegressionTests
         {
             // 1) Auto-discovery ignores private static helper matching (TState, TState) -> bool
             //    and explicit - Verify: skips 1-arg helper overload to verify the 2-arg FSM overload.
-            File.WriteAllText(Path.Combine(tempDir, "OverloadsPass.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "OverloadsPass.cs.v.md"), """
                 # Demo/OverloadsPass
 
                 ## States
@@ -367,7 +367,7 @@ public sealed class VerificationSoundnessRegressionTests
 
                 public enum OvEvent { Go }
 
-                [FloorplanCore("OverloadsPass.cs.md")]
+                [FloorplanCore("OverloadsPass.cs.v.md")]
                 public static class OverloadsPass
                 {
                     private static bool IsSame(OvState a, OvState b) => a == b;
@@ -390,7 +390,7 @@ public sealed class VerificationSoundnessRegressionTests
 
             // 2) Explicit - Verify: checks ALL matching FSM overloads (catching bug in second overload)
             //    and rejects ref-parameter methods.
-            File.WriteAllText(Path.Combine(tempDir, "OverloadsFail.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "OverloadsFail.cs.v.md"), """
                 # Demo/OverloadsFail
 
                 ## States
@@ -418,7 +418,7 @@ public sealed class VerificationSoundnessRegressionTests
 
                 namespace Demo;
 
-                [FloorplanCore("OverloadsFail.cs.md")]
+                [FloorplanCore("OverloadsFail.cs.v.md")]
                 public static class OverloadsFail
                 {
                     public static bool Check(OvState from, OvState to) => from == OvState.Start && to == OvState.Done;
@@ -435,7 +435,7 @@ public sealed class VerificationSoundnessRegressionTests
             Assert.Equal(1, await Program.RunAsync(["verify", tempDir, "--no-cache"], failOut, failErr));
 
             string err = failErr.ToString();
-            Assert.Contains("OverloadsFail.cs.md :: Check", err, StringComparison.Ordinal);
+            Assert.Contains("OverloadsFail.cs.v.md :: Check", err, StringComparison.Ordinal);
             Assert.Contains("FSM completeness", err, StringComparison.Ordinal);
             Assert.Contains("Method 'RefCheck' does not have a supported FSM signature", err, StringComparison.Ordinal);
         }
@@ -627,7 +627,7 @@ public sealed class VerificationSoundnessRegressionTests
         string tempDir = CreateTempDir();
         try
         {
-            File.WriteAllText(Path.Combine(tempDir, "ScalarAndTupleSoundness.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "ScalarAndTupleSoundness.cs.v.md"), """
                 # Demo/ScalarAndTupleSoundness
 
                 ## Behavior
@@ -678,7 +678,7 @@ public sealed class VerificationSoundnessRegressionTests
                     }
                 }
 
-                [FloorplanCore("ScalarAndTupleSoundness.cs.md")]
+                [FloorplanCore("ScalarAndTupleSoundness.cs.v.md")]
                 public static class ScalarAndTupleSoundness
                 {
                     public static bool TupleExtensionDeconstruct(int a, int b, int c) => (a, b, c) is (10, 5);
@@ -736,13 +736,13 @@ public sealed class VerificationSoundnessRegressionTests
             Assert.Equal(1, await Program.RunAsync(["verify", tempDir, "--no-cache"], stdout, stderr));
 
             string err = stderr.ToString();
-            Assert.Contains("ScalarAndTupleSoundness.cs.md :: TupleExtensionDeconstruct", err, StringComparison.Ordinal);
-            Assert.Contains("ScalarAndTupleSoundness.cs.md :: NullableConstant", err, StringComparison.Ordinal);
-            Assert.Contains("ScalarAndTupleSoundness.cs.md :: NullableRelational", err, StringComparison.Ordinal);
-            Assert.Contains("ScalarAndTupleSoundness.cs.md :: NullableSwitch", err, StringComparison.Ordinal);
-            Assert.Contains("ScalarAndTupleSoundness.cs.md :: ObjectNarrowing", err, StringComparison.Ordinal);
-            Assert.Contains("ScalarAndTupleSoundness.cs.md :: NullableStringConstant", err, StringComparison.Ordinal);
-            Assert.Contains("ScalarAndTupleSoundness.cs.md :: NullableTupleStringElement", err, StringComparison.Ordinal);
+            Assert.Contains("ScalarAndTupleSoundness.cs.v.md :: TupleExtensionDeconstruct", err, StringComparison.Ordinal);
+            Assert.Contains("ScalarAndTupleSoundness.cs.v.md :: NullableConstant", err, StringComparison.Ordinal);
+            Assert.Contains("ScalarAndTupleSoundness.cs.v.md :: NullableRelational", err, StringComparison.Ordinal);
+            Assert.Contains("ScalarAndTupleSoundness.cs.v.md :: NullableSwitch", err, StringComparison.Ordinal);
+            Assert.Contains("ScalarAndTupleSoundness.cs.v.md :: ObjectNarrowing", err, StringComparison.Ordinal);
+            Assert.Contains("ScalarAndTupleSoundness.cs.v.md :: NullableStringConstant", err, StringComparison.Ordinal);
+            Assert.Contains("ScalarAndTupleSoundness.cs.v.md :: NullableTupleStringElement", err, StringComparison.Ordinal);
             Assert.DoesNotContain("NativeTupleDeconstruct", err, StringComparison.Ordinal);
             Assert.DoesNotContain("ExactValuePattern", err, StringComparison.Ordinal);
             Assert.DoesNotContain("NonNullableStringConstant", err, StringComparison.Ordinal);

@@ -1,6 +1,6 @@
 {
   "explorer.fileNesting.enabled": true,
   "explorer.fileNesting.patterns": {
-    "*.cs.md": "${capture}.g.cs, ${capture}.*.g.cs"
+    "*.cs.v.md": "${capture}.g.cs, ${capture}.*.g.cs"
   }
 }

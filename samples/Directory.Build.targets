@@ -1,5 +1,5 @@
 <Project>
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.targets', '$(MSBuildThisFileDirectory)../'))" />
-  <!-- Automatically nest *.g.cs and *.*.g.cs underneath sibling *.cs.md specs in IDEs -->
+  <!-- Automatically nest *.g.cs and *.*.g.cs underneath sibling *.cs.v.md specs in IDEs -->
   <Import Project="$(MSBuildThisFileDirectory)..\src\Floorplan.Analyzers\buildTransitive\Floorplan.Analyzers.targets" />
 </Project>

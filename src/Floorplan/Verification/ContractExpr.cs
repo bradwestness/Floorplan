@@ -1,7 +1,7 @@
 namespace Floorplan.Verification;
 
 /// <summary>
-/// Unary operator in a <c>*.cs.md</c> contract expression.
+/// Unary operator in a <c>*.cs.v.md</c> contract expression.
 /// </summary>
 public enum ContractUnaryOp
 {
@@ -16,7 +16,7 @@ public enum ContractUnaryOp
 }
 
 /// <summary>
-/// Binary operator in a <c>*.cs.md</c> contract expression.
+/// Binary operator in a <c>*.cs.v.md</c> contract expression.
 /// </summary>
 public enum ContractBinaryOp
 {
@@ -82,7 +82,7 @@ public enum ContractBinaryOp
 }
 
 /// <summary>
-/// Base AST node for parsed <c>*.cs.md</c> contract expressions.
+/// Base AST node for parsed <c>*.cs.v.md</c> contract expressions.
 /// </summary>
 public abstract record ContractExpr;
 

@@ -4,7 +4,7 @@ namespace Floorplan.Analyzers.Generation;
 
 /// <summary>
 /// Lightweight, deterministic <c>netstandard2.0</c> parser extracting the document title,
-/// <c>## Behavior</c> functions, <c>- Given</c> preconditions, and Markdown example tables from <c>*.cs.md</c>.
+/// <c>## Behavior</c> functions, <c>- Given</c> preconditions, and Markdown example tables from <c>*.cs.v.md</c>.
 /// </summary>
 internal static class SpecMarkdownParser
 {

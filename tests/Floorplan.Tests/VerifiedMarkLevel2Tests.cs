@@ -14,12 +14,12 @@ public sealed class VerifiedMarkLevel2Tests
     private static string ConformanceRoot => Path.Combine(AppContext.BaseDirectory, "Conformance");
 
     [Theory]
-    [InlineData("01_pure_contracts.md")]
-    [InlineData("02_invariants_and_fuzz.md")]
-    [InlineData("03_state_machine_and_sequence.md")]
-    [InlineData("04_negative_test_suite.md")]
-    [InlineData("05_interface_and_scenarios.md")]
-    [InlineData("06_stateful_scenarios.md")]
+    [InlineData("01_pure_contracts.v.md")]
+    [InlineData("02_invariants_and_fuzz.v.md")]
+    [InlineData("03_state_machine_and_sequence.v.md")]
+    [InlineData("04_negative_test_suite.v.md")]
+    [InlineData("05_interface_and_scenarios.v.md")]
+    [InlineData("06_stateful_scenarios.v.md")]
     public void OfficialValidConformanceFixturesParseCleanlyInCoreAndAnalyzer(string fileName)
     {
         string path = Path.Combine(ConformanceRoot, "valid", fileName);
@@ -28,20 +28,20 @@ public sealed class VerifiedMarkLevel2Tests
         FloorplanSpec spec = SpecParser.Parse(markdown);
         Assert.False(string.IsNullOrWhiteSpace(spec.Name));
 
-        ImmutableArray<Diagnostic> analyzerDiagnostics = RunSpecGenerator(fileName.Replace(".md", ".cs.md", StringComparison.Ordinal), markdown);
+        ImmutableArray<Diagnostic> analyzerDiagnostics = RunSpecGenerator(fileName.Replace(".v.md", ".cs.v.md", StringComparison.Ordinal), markdown);
         Assert.Empty(analyzerDiagnostics);
     }
 
     [Theory]
-    [InlineData("01_missing_title.md")]
-    [InlineData("02_result_param_shadow.md")]
-    [InlineData("03_unclosed_fence.md")]
-    [InlineData("04_behavior_and_tests_conflict.md")]
-    [InlineData("05_unsafe_file_fixture.md")]
-    [InlineData("06_behavior_and_interface_conflict.md")]
-    [InlineData("07_result_constant_shadow.md")]
-    [InlineData("08_unsafe_table_file_fixture.md")]
-    [InlineData("09_duplicate_constant.md")]
+    [InlineData("01_missing_title.v.md")]
+    [InlineData("02_result_param_shadow.v.md")]
+    [InlineData("03_unclosed_fence.v.md")]
+    [InlineData("04_behavior_and_tests_conflict.v.md")]
+    [InlineData("05_unsafe_file_fixture.v.md")]
+    [InlineData("06_behavior_and_interface_conflict.v.md")]
+    [InlineData("07_result_constant_shadow.v.md")]
+    [InlineData("08_unsafe_table_file_fixture.v.md")]
+    [InlineData("09_duplicate_constant.v.md")]
     public void OfficialInvalidConformanceFixturesFailInCoreAndAnalyzer(string fileName)
     {
         string path = Path.Combine(ConformanceRoot, "invalid", fileName);
@@ -49,14 +49,14 @@ public sealed class VerifiedMarkLevel2Tests
 
         Assert.Throws<SpecParseException>(() => SpecParser.Parse(markdown));
 
-        ImmutableArray<Diagnostic> analyzerDiagnostics = RunSpecGenerator(fileName.Replace(".md", ".cs.md", StringComparison.Ordinal), markdown);
+        ImmutableArray<Diagnostic> analyzerDiagnostics = RunSpecGenerator(fileName.Replace(".v.md", ".cs.v.md", StringComparison.Ordinal), markdown);
         Assert.Contains(analyzerDiagnostics, static d => d.Id == "FP0001");
     }
 
     [Fact]
     public void OfficialFixturesPopulateAllLevel2AstStructures()
     {
-        FloorplanSpec counter = SpecParser.Parse(File.ReadAllText(Path.Combine(ConformanceRoot, "valid", "02_invariants_and_fuzz.md")));
+        FloorplanSpec counter = SpecParser.Parse(File.ReadAllText(Path.Combine(ConformanceRoot, "valid", "02_invariants_and_fuzz.v.md")));
         Assert.Single(counter.Constants);
         Assert.Equal("MAX_COUNT", counter.Constants[0].Name);
         Assert.Equal("1000", counter.Constants[0].RawValue);
@@ -67,24 +67,24 @@ public sealed class VerifiedMarkLevel2Tests
         Assert.Equal(25, counter.Functions[0].FuzzProperties[0].Runs);
         Assert.Equal(2, counter.Functions[0].FuzzProperties[0].Generators.Count);
 
-        FloorplanSpec lifecycle = SpecParser.Parse(File.ReadAllText(Path.Combine(ConformanceRoot, "valid", "03_state_machine_and_sequence.md")));
+        FloorplanSpec lifecycle = SpecParser.Parse(File.ReadAllText(Path.Combine(ConformanceRoot, "valid", "03_state_machine_and_sequence.v.md")));
         Assert.Single(lifecycle.StateMachines);
         Assert.Equal("step_order", lifecycle.StateMachines[0].TargetMethod);
         Assert.Equal("is_terminal", lifecycle.StateMachines[0].TerminalCheckMethod);
         Assert.Single(lifecycle.Sequences);
         Assert.Equal("happy-path fulfillment", lifecycle.Sequences[0].Label);
 
-        FloorplanSpec negTest = SpecParser.Parse(File.ReadAllText(Path.Combine(ConformanceRoot, "valid", "04_negative_test_suite.md")));
+        FloorplanSpec negTest = SpecParser.Parse(File.ReadAllText(Path.Combine(ConformanceRoot, "valid", "04_negative_test_suite.v.md")));
         Assert.Equal(SpecDocumentKind.Tests, negTest.DocumentKind);
         Assert.NotNull(negTest.ExpectFailure);
         Assert.Equal("proof", negTest.ExpectFailure.Stage);
         Assert.Equal("can_refund", negTest.ExpectFailure.Contains);
 
-        FloorplanSpec iface = SpecParser.Parse(File.ReadAllText(Path.Combine(ConformanceRoot, "valid", "05_interface_and_scenarios.md")));
+        FloorplanSpec iface = SpecParser.Parse(File.ReadAllText(Path.Combine(ConformanceRoot, "valid", "05_interface_and_scenarios.v.md")));
         Assert.Equal(SpecDocumentKind.Interface, iface.DocumentKind);
         Assert.Single(iface.Functions);
 
-        FloorplanSpec svc = SpecParser.Parse(File.ReadAllText(Path.Combine(ConformanceRoot, "valid", "06_stateful_scenarios.md")));
+        FloorplanSpec svc = SpecParser.Parse(File.ReadAllText(Path.Combine(ConformanceRoot, "valid", "06_stateful_scenarios.v.md")));
         Assert.Single(svc.Functions[0].Scenarios);
         Assert.Equal(8, svc.Functions[0].Scenarios[0].Steps.Count);
     }
@@ -122,7 +122,7 @@ public sealed class VerifiedMarkLevel2Tests
 
         try
         {
-            File.WriteAllText(Path.Combine(tempDir, "CounterRules.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "CounterRules.cs.v.md"), """
                 # Demo/CounterRules
 
                 ## Permissions
@@ -161,7 +161,7 @@ public sealed class VerifiedMarkLevel2Tests
 
                 public readonly record struct Counter(int Value);
 
-                [FloorplanCore("CounterRules.cs.md")]
+                [FloorplanCore("CounterRules.cs.v.md")]
                 public static class CounterRules
                 {
                     public static Counter Increment(Counter c, int delta)
@@ -186,7 +186,7 @@ public sealed class VerifiedMarkLevel2Tests
 
                 public readonly record struct Counter(int Value);
 
-                [FloorplanCore("CounterRules.cs.md")]
+                [FloorplanCore("CounterRules.cs.v.md")]
                 public static class CounterRules
                 {
                     public static Counter Increment(Counter c, int delta)
@@ -215,7 +215,7 @@ public sealed class VerifiedMarkLevel2Tests
 
         try
         {
-            File.WriteAllText(Path.Combine(tempDir, "BadInv.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "BadInv.cs.v.md"), """
                 # Demo/BadInv
 
                 ## Permissions
@@ -235,7 +235,7 @@ public sealed class VerifiedMarkLevel2Tests
 
                 namespace Demo;
 
-                [FloorplanCore("BadInv.cs.md")]
+                [FloorplanCore("BadInv.cs.v.md")]
                 public static class BadInv
                 {
                     public static int Identity(int x) => x;
@@ -260,7 +260,7 @@ public sealed class VerifiedMarkLevel2Tests
 
         try
         {
-            File.WriteAllText(Path.Combine(tempDir, "OrderFsm.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "OrderFsm.cs.v.md"), """
                 # Demo/OrderFsm
 
                 ## Permissions
@@ -296,7 +296,7 @@ public sealed class VerifiedMarkLevel2Tests
                 public enum OrderEvent { Authorize, Cancel, Ship }
                 public readonly record struct StepOutcome(bool Accepted, OrderState Next);
 
-                [FloorplanCore("OrderFsm.cs.md")]
+                [FloorplanCore("OrderFsm.cs.v.md")]
                 public static class OrderFsm
                 {
                     public static StepOutcome Step(OrderState state, OrderEvent evt) => (state, evt) switch
@@ -326,7 +326,7 @@ public sealed class VerifiedMarkLevel2Tests
                 public enum OrderEvent { Authorize, Cancel, Ship }
                 public readonly record struct StepOutcome(bool Accepted, OrderState Next);
 
-                [FloorplanCore("OrderFsm.cs.md")]
+                [FloorplanCore("OrderFsm.cs.v.md")]
                 public static class OrderFsm
                 {
                     public static StepOutcome Step(OrderState state, OrderEvent evt) => (state, evt) switch
@@ -360,7 +360,7 @@ public sealed class VerifiedMarkLevel2Tests
         try
         {
             // C1: Miscased field 'value' (actual field 'Value') must NOT vacuously prove broken Reset!
-            File.WriteAllText(Path.Combine(tempDir, "Shadow.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "Shadow.cs.v.md"), """
                 # Demo/Shadow
 
                 ## Permissions
@@ -386,7 +386,7 @@ public sealed class VerifiedMarkLevel2Tests
 
                 public readonly record struct Counter(int Value);
 
-                [FloorplanCore("Shadow.cs.md")]
+                [FloorplanCore("Shadow.cs.v.md")]
                 public static class Shadow
                 {
                     public static Counter Reset(Counter c, int value) => new Counter(-999);
@@ -398,7 +398,7 @@ public sealed class VerifiedMarkLevel2Tests
             Assert.Contains(c1Report.Issues, static i => i.Stage == "invariants" && i.Message.Contains("unknown identifier 'value'", StringComparison.Ordinal));
 
             // C2: Constant 'Value = 5' must NOT shadow struct field 'Value', and constant 'x = 0' must NOT shadow parameter 'x'!
-            File.WriteAllText(Path.Combine(tempDir, "Shadow.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "Shadow.cs.v.md"), """
                 # Demo/Shadow
 
                 ## Permissions
@@ -426,7 +426,7 @@ public sealed class VerifiedMarkLevel2Tests
 
                 public readonly record struct Counter(int Value);
 
-                [FloorplanCore("Shadow.cs.md")]
+                [FloorplanCore("Shadow.cs.v.md")]
                 public static class Shadow
                 {
                     public static Counter Make(int x) => new Counter(-999);
@@ -452,7 +452,7 @@ public sealed class VerifiedMarkLevel2Tests
 
         try
         {
-            File.WriteAllText(Path.Combine(tempDir, "FuzzSuite.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "FuzzSuite.cs.v.md"), """
                 # Demo/FuzzSuite
 
                 ## Permissions
@@ -498,7 +498,7 @@ public sealed class VerifiedMarkLevel2Tests
                 public enum Color { Red = 0, Green = 1 }
                 public readonly record struct Box(int A, int B);
 
-                [FloorplanCore("FuzzSuite.cs.md")]
+                [FloorplanCore("FuzzSuite.cs.v.md")]
                 public static class FuzzSuite
                 {
                     public static int SafeDiv(int x, int y) => x / y;
@@ -515,7 +515,7 @@ public sealed class VerifiedMarkLevel2Tests
             Assert.True(passReport.Passed, string.Join("; ", passReport.Issues.Select(static i => $"[{i.Stage}] {i.Message}")));
 
             // Verify unhandled divide-by-zero in fuzz expression is cleanly caught as a 'fuzz' issue (never crashes CLI).
-            File.WriteAllText(Path.Combine(tempDir, "FuzzSuite.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "FuzzSuite.cs.v.md"), """
                 # Demo/FuzzSuite
 
                 ## Permissions
@@ -547,7 +547,7 @@ public sealed class VerifiedMarkLevel2Tests
         try
         {
             // H2: Contract-only ## Interface does not fail with missing [FloorplanCore] binding.
-            File.WriteAllText(Path.Combine(tempDir, "Gateway.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "Gateway.cs.v.md"), """
                 # Demo/Gateway
 
                 ## Permissions
@@ -560,7 +560,7 @@ public sealed class VerifiedMarkLevel2Tests
                 """);
 
             // H6 + H3: bv64 -MIN64 constant negation & nested struct invariant.
-            File.WriteAllText(Path.Combine(tempDir, "BvNested.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "BvNested.cs.v.md"), """
                 # Demo/BvNested
 
                 ## Permissions
@@ -589,7 +589,7 @@ public sealed class VerifiedMarkLevel2Tests
 
                 namespace Demo;
 
-                [FloorplanCore("BvNested.cs.md")]
+                [FloorplanCore("BvNested.cs.v.md")]
                 public static class BvNested
                 {
                     public readonly record struct NestedBox(long Count);
@@ -624,7 +624,7 @@ public sealed class VerifiedMarkLevel2Tests
         // H7: backtick-wrapped @file traversal in example table rejected in both parser & analyzer
         string unsafeTableSpec = "# T\n\n## Behavior\n\n### `Echo(x: string) -> string`\n| x | returns |\n| --- | --- |\n| `@file(\"../secret.txt\")` | \"ok\" |\n";
         Assert.Throws<SpecParseException>(() => SpecParser.Parse(unsafeTableSpec));
-        Assert.Contains(RunSpecGenerator("T.cs.md", unsafeTableSpec), static d => d.Id == "FP0001");
+        Assert.Contains(RunSpecGenerator("T.cs.v.md", unsafeTableSpec), static d => d.Id == "FP0001");
 
         // M5: Case fenced block preserves indentation
         string indentedCase = "# Indent\n\n## Behavior\n\n### `Fmt(s: string) -> string`\n#### Case: indented\n- `s`:\n```text\n  line1\n    line2\n```\n";

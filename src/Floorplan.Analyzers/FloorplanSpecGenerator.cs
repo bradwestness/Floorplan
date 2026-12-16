@@ -8,7 +8,7 @@ using Microsoft.CodeAnalysis.Text;
 namespace Floorplan.Analyzers;
 
 /// <summary>
-/// Incremental source generator that discovers <c>*.cs.md</c> specifications from <c>AdditionalFiles</c>
+/// Incremental source generator that discovers <c>*.cs.v.md</c> specifications from <c>AdditionalFiles</c>
 /// and emits deterministic spec metadata (<c>*.Floorplan.g.cs</c>), boundary precondition guards
 /// (<c>*.Guards.g.cs</c>) from <c>- Given</c> clauses, and xUnit <c>[Fact]</c> example tests
 /// (<c>*.Examples.g.cs</c>) when xUnit is referenced.
@@ -20,7 +20,7 @@ public sealed class FloorplanSpecGenerator : IIncrementalGenerator
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
         IncrementalValueProvider<ImmutableArray<SpecParseResult>> parsedSpecs = context.AdditionalTextsProvider
-            .Where(static file => file.Path.EndsWith(".cs.md", StringComparison.OrdinalIgnoreCase))
+            .Where(static file => file.Path.EndsWith(".cs.v.md", StringComparison.OrdinalIgnoreCase))
             .Select(static (file, cancellationToken) => SpecMarkdownParser.Parse(
                 file.Path,
                 file.GetText(cancellationToken)?.ToString()))

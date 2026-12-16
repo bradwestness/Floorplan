@@ -1,17 +1,17 @@
-# Spec Format (`*.cs.md`) & VerifiedMark Conformance
+# Spec Format (`*.cs.v.md`) & VerifiedMark Conformance
 
-Floorplan specifications are standard CommonMark files ending in `.cs.md` that implement the open **[VerifiedMark](https://verifiedmark.westness.cc/)** specification format:
+Floorplan specifications are standard CommonMark files ending in `.cs.v.md` that implement the open **[VerifiedMark](https://verifiedmark.westness.cc/)** specification format:
 
 - **[VerifiedMark Core `v0.1`](https://github.com/bradwestness/verifiedmark/blob/main/SPEC.md)** — Level 1 & Level 2 (`## Constants`, `## Invariants`, `#### State Machine`, `#### Fuzz`, `#### Case:`, `#### Scenario:`, `## Sequence:`, `## Interface`, `## Tests`, `## Expect Failure`)
-- **[VerifiedMark .NET / C# Profile (`verifiedmark-dotnet/0.1`)](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md)** — canonical `*.cs.md` grammar, .NET type-to-SMT mappings (`int`, `long`, `decimal`, `string`, `char`, `enum`, `readonly record struct`), path-sensitive `Overflow: checked` semantics, and C# state-machine verification signatures
+- **[VerifiedMark .NET / C# Profile (`verifiedmark-dotnet/0.1`)](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md)** — canonical `*.cs.v.md` grammar, .NET type-to-SMT mappings (`int`, `long`, `decimal`, `string`, `char`, `enum`, `readonly record struct`), path-sensitive `Overflow: checked` semantics, and C# state-machine verification signatures
 
 Rather than repeating the tool-agnostic standard here, defer to [`verifiedmark-dotnet/0.1`](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md) for normative syntax and SMT semantics. This page gives a quick Floorplan authoring example and documents **Floorplan's .NET bindings, Roslyn analyzers, IDE nesting, proof caching, and `dotnet fp` tooling**.
 
 ---
 
-## Quick Example (`*.cs.md` → `*.g.cs`)
+## Quick Example (`*.cs.v.md` → `*.g.cs`)
 
-Human-authored specification (`Orders/RefundRules.cs.md`):
+Human-authored specification (`Orders/RefundRules.cs.v.md`):
 
 ````markdown
 # Orders/RefundRules
@@ -60,7 +60,7 @@ using Floorplan;
 
 namespace Orders;
 
-[FloorplanCore("RefundRules.cs.md")]
+[FloorplanCore("RefundRules.cs.v.md")]
 public static class RefundRules
 {
     public static bool CanRefund(long amountCents, long capturedCents, long refundedCents)
@@ -83,18 +83,18 @@ Floorplan enforces `## Permissions` at compile time inside any standard .NET bui
 
 | Attribute | Role | Compile-Time Enforcement |
 | :--- | :--- | :--- |
-| `[FloorplanCore("Spec.cs.md")]` | Pure, Z3-verified domain rules (`Only: pure`) | `FP0002` forbids ambient I/O, filesystem, network, clock (`DateTime.Now`/`UtcNow`), `Guid.NewGuid`, and `Random.Shared` (including across `*.g.cs`); `FP0003` restricts signatures and fields to Z3-provable value types and other `[FloorplanCore]` types; `FP0004` restricts constructor injection. |
-| `[FloorplanCapability("Spec.cs.md")]` | Scoped host side-effect interface (database, HTTP, clock) | Declares audited host capability boundaries implemented by thin human-reviewed adapters. |
-| `[FloorplanShell("Spec.cs.md")]` | Imperative orchestration layer connecting cores and capabilities | `FP0004` restricts constructor dependencies strictly to `[FloorplanCore]`, `[FloorplanCapability]`, `[FloorplanShell]`, and `TimeProvider`. |
+| `[FloorplanCore("Spec.cs.v.md")]` | Pure, Z3-verified domain rules (`Only: pure`) | `FP0002` forbids ambient I/O, filesystem, network, clock (`DateTime.Now`/`UtcNow`), `Guid.NewGuid`, and `Random.Shared` (including across `*.g.cs`); `FP0003` restricts signatures and fields to Z3-provable value types and other `[FloorplanCore]` types; `FP0004` restricts constructor injection. |
+| `[FloorplanCapability("Spec.cs.v.md")]` | Scoped host side-effect interface (database, HTTP, clock) | Declares audited host capability boundaries implemented by thin human-reviewed adapters. |
+| `[FloorplanShell("Spec.cs.v.md")]` | Imperative orchestration layer connecting cores and capabilities | `FP0004` restricts constructor dependencies strictly to `[FloorplanCore]`, `[FloorplanCapability]`, `[FloorplanShell]`, and `TimeProvider`. |
 
-- `FP0001` validates `*.cs.md` syntax directly during IDE editing and `dotnet build`.
+- `FP0001` validates `*.cs.v.md` syntax directly during IDE editing and `dotnet build`.
 - Every Floorplan analyzer runs with `GeneratedCodeAnalysisFlags.Analyze | GeneratedCodeAnalysisFlags.ReportDiagnostics`, so `*.g.cs` implementations can never bypass capability or contract checks.
 
 ### Recommended Solution Layout (Two-Project Idiom)
 
 For real-world .NET applications, split verified business logic from framework bootstrapping:
 
-- **`MyApp.Core` (Verified Business-Logic Library):** Zero third-party NuGet dependencies beyond `Floorplan` + `Floorplan.Analyzers`. Contains pure value models, `[FloorplanCore]` specs (`*.cs.md` → `*.g.cs`), `[FloorplanCapability]` interfaces, and `[FloorplanShell]` orchestrators. Verify directly with `dotnet fp verify src/MyApp.Core`.
+- **`MyApp.Core` (Verified Business-Logic Library):** Zero third-party NuGet dependencies beyond `Floorplan` + `Floorplan.Analyzers`. Contains pure value models, `[FloorplanCore]` specs (`*.cs.v.md` → `*.g.cs`), `[FloorplanCapability]` interfaces, and `[FloorplanShell]` orchestrators. Verify directly with `dotnet fp verify src/MyApp.Core`.
 - **`MyApp.Web` / `MyApp.Host` (Thin Composition Root & Adapters):** Standard ASP.NET Core / Worker / Console project referencing `MyApp.Core` plus EF Core, Stripe, Azure SDKs, etc. Owns `Program.cs` DI registration, thin `Infrastructure/` implementations of `[FloorplanCapability]`, and HTTP/gRPC endpoints delegating straight to `[FloorplanShell]`.
 
 See the standalone reference solution in [`samples/MusicStore`](https://github.com/bradwestness/Floorplan/tree/main/samples/MusicStore) (`MusicStore.slnx`: `src/MusicStore.Core` + `src/MusicStore.Web` + `tests/MusicStore.Tests`).
@@ -105,11 +105,11 @@ See the standalone reference solution in [`samples/MusicStore`](https://github.c
 
 All generated and agent-authored Floorplan implementations use the `*.g.cs` (or `*.<suffix>.g.cs`) suffix:
 
-- **Auto-discovered specs & source generation (`buildTransitive/Floorplan.Analyzers.props`):** Automatically registers `**/*.cs.md` as MSBuild `AdditionalFiles` and runs `FloorplanSpecGenerator` to emit:
+- **Auto-discovered specs & source generation (`buildTransitive/Floorplan.Analyzers.props`):** Automatically registers `**/*.cs.v.md` as MSBuild `AdditionalFiles` and runs `FloorplanSpecGenerator` to emit:
   - Spec metadata (`*.Floorplan.g.cs`)
   - Boundary precondition guards (`*.Guards.g.cs` — companion `<Core>Guards` static classes with `Check*`, `Ensure*`, `Try*`, and guarded pass-through methods from `- Given` clauses, with checked overflow/divide-by-zero rejection and short-circuit-safe null checks; opt out with `<FloorplanGenerateGuards>false</FloorplanGenerateGuards>`)
   - Native xUnit `[Fact]` example tests (`*.Examples.g.cs`) automatically whenever xUnit is referenced (covering current and referenced `[FloorplanCore]` assemblies; opt out with `<FloorplanGenerateTests>false</FloorplanGenerateTests>`)
-- **Automatic IDE file nesting (`buildTransitive/Floorplan.Analyzers.targets`):** Automatically sets MSBuild `<DependentUpon>` so `*.g.cs` and `*.<suffix>.g.cs` nest underneath sibling `*.cs.md` files in Visual Studio, JetBrains Rider, and VS Code C# Dev Kit (opt out with `<FloorplanAutoNestGeneratedFiles>false</FloorplanAutoNestGeneratedFiles>`).
+- **Automatic IDE file nesting (`buildTransitive/Floorplan.Analyzers.targets`):** Automatically sets MSBuild `<DependentUpon>` so `*.g.cs` and `*.<suffix>.g.cs` nest underneath sibling `*.cs.v.md` files in Visual Studio, JetBrains Rider, and VS Code C# Dev Kit (opt out with `<FloorplanAutoNestGeneratedFiles>false</FloorplanAutoNestGeneratedFiles>`).
 - **VS Code & GitHub PR hygiene (`dotnet fp init`):** Configures `.gitattributes` (`*.g.cs linguist-generated=true`) so GitHub PR diffs collapse generated code automatically, patches `.vscode/settings.json` (`explorer.fileNesting.patterns`) for VS Code's file explorer, installs the version-locked `.agents/skills/floorplan/SKILL.md`, and adds a compact `AGENTS.md` pointer block.
 
 ---

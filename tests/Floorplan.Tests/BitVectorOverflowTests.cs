@@ -89,7 +89,7 @@ public sealed class BitVectorOverflowTests
         string tempDir = CreateTempDir();
         try
         {
-            File.WriteAllText(Path.Combine(tempDir, "BitOps32.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "BitOps32.cs.v.md"), """
                 # Crypto/BitOps32
 
                 ## Permissions
@@ -135,7 +135,7 @@ public sealed class BitVectorOverflowTests
 
                 namespace Crypto;
 
-                [FloorplanCore("BitOps32.cs.md")]
+                [FloorplanCore("BitOps32.cs.v.md")]
                 public static class BitOps32
                 {
                     public static int WrapInc(int x) => x + 1;
@@ -164,7 +164,7 @@ public sealed class BitVectorOverflowTests
             Assert.Contains("PASS", stdout.ToString(), StringComparison.Ordinal);
 
             // Now verify that a false mathematical claim (a > 0 && b > 0 => a + b > 0) IS refuted with a 32-bit wrapping counterexample!
-            File.WriteAllText(Path.Combine(tempDir, "WrapCounterexample.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "WrapCounterexample.cs.v.md"), """
                 # Crypto/WrapCounterexample
 
                 ## Permissions
@@ -190,7 +190,7 @@ public sealed class BitVectorOverflowTests
 
                 namespace Crypto;
 
-                [FloorplanCore("WrapCounterexample.cs.md")]
+                [FloorplanCore("WrapCounterexample.cs.v.md")]
                 public static class WrapCounterexample
                 {
                     public static int AddWrap(int a, int b) => a + b;
@@ -204,7 +204,7 @@ public sealed class BitVectorOverflowTests
 
             Assert.Equal(1, failCode);
             string errText = failErr.ToString();
-            Assert.Contains("WrapCounterexample.cs.md :: AddWrap", errText, StringComparison.Ordinal);
+            Assert.Contains("WrapCounterexample.cs.v.md :: AddWrap", errText, StringComparison.Ordinal);
             Assert.Contains("Signed division overflow check", errText, StringComparison.Ordinal);
             Assert.Contains("-2147483648", errText, StringComparison.Ordinal);
         }
@@ -220,7 +220,7 @@ public sealed class BitVectorOverflowTests
         string tempDir = CreateTempDir();
         try
         {
-            File.WriteAllText(Path.Combine(tempDir, "BitOps64.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "BitOps64.cs.v.md"), """
                 # Crypto/BitOps64
 
                 ## Permissions
@@ -254,7 +254,7 @@ public sealed class BitVectorOverflowTests
 
                 namespace Crypto;
 
-                [FloorplanCore("BitOps64.cs.md")]
+                [FloorplanCore("BitOps64.cs.v.md")]
                 public static class BitOps64
                 {
                     public static long WrapAdd64(long a, long b) => a + b;
@@ -271,7 +271,7 @@ public sealed class BitVectorOverflowTests
             Assert.True(exitCode == 0, $"Expected pass.\nSTDOUT:\n{stdout}\nSTDERR:\n{stderr}");
 
             // Width mismatch: int parameter under bv64 MUST fail cleanly with a diagnostic (never silently widen)
-            File.WriteAllText(Path.Combine(tempDir, "BadWidth.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "BadWidth.cs.v.md"), """
                 # Crypto/BadWidth
 
                 ## Permissions
@@ -292,7 +292,7 @@ public sealed class BitVectorOverflowTests
 
                 namespace Crypto;
 
-                [FloorplanCore("BadWidth.cs.md")]
+                [FloorplanCore("BadWidth.cs.v.md")]
                 public static class BadWidth
                 {
                     public static int BadInt(int x) => x + 1;
@@ -317,7 +317,7 @@ public sealed class BitVectorOverflowTests
         string tempDir = CreateTempDir();
         try
         {
-            File.WriteAllText(Path.Combine(tempDir, "CheckedInBv.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "CheckedInBv.cs.v.md"), """
                 # Crypto/CheckedInBv
 
                 ## Permissions
@@ -349,7 +349,7 @@ public sealed class BitVectorOverflowTests
 
                 namespace Crypto;
 
-                [FloorplanCore("CheckedInBv.cs.md")]
+                [FloorplanCore("CheckedInBv.cs.v.md")]
                 public static class CheckedInBv
                 {
                     public static int AddCheckedUnsafe(int a, int b) => checked(a + b);
@@ -365,8 +365,8 @@ public sealed class BitVectorOverflowTests
             Assert.Equal(1, code);
 
             string err = stderr.ToString();
-            Assert.Contains("CheckedInBv.cs.md :: AddCheckedUnsafe", err, StringComparison.Ordinal);
-            Assert.Contains("CheckedInBv.cs.md :: NegCheckedUnsafe", err, StringComparison.Ordinal);
+            Assert.Contains("CheckedInBv.cs.v.md :: AddCheckedUnsafe", err, StringComparison.Ordinal);
+            Assert.Contains("CheckedInBv.cs.v.md :: NegCheckedUnsafe", err, StringComparison.Ordinal);
             Assert.DoesNotContain("AddCheckedSafe", err, StringComparison.Ordinal);
             Assert.DoesNotContain("MulCheckedSafe", err, StringComparison.Ordinal);
 
@@ -374,7 +374,7 @@ public sealed class BitVectorOverflowTests
             string tempDir64 = CreateTempDir();
             try
             {
-                File.WriteAllText(Path.Combine(tempDir64, "ShiftChecked64.cs.md"), """
+                File.WriteAllText(Path.Combine(tempDir64, "ShiftChecked64.cs.v.md"), """
                     # Crypto/ShiftChecked64
 
                     ## Permissions
@@ -398,7 +398,7 @@ public sealed class BitVectorOverflowTests
 
                     namespace Crypto;
 
-                    [FloorplanCore("ShiftChecked64.cs.md")]
+                    [FloorplanCore("ShiftChecked64.cs.v.md")]
                     public static class ShiftChecked64
                     {
                         public static long ShiftCheckedUnsafe(long x, long n) => x << checked((int)n);
@@ -486,7 +486,7 @@ public sealed class BitVectorOverflowTests
         string tempDir = CreateTempDir();
         try
         {
-            File.WriteAllText(Path.Combine(tempDir, "UnsupportedMix.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "UnsupportedMix.cs.v.md"), """
                 # Crypto/UnsupportedMix
 
                 ## Permissions
@@ -522,7 +522,7 @@ public sealed class BitVectorOverflowTests
 
                 public enum Mode { A = 0, B = 1 }
 
-                [FloorplanCore("UnsupportedMix.cs.md")]
+                [FloorplanCore("UnsupportedMix.cs.v.md")]
                 public static class UnsupportedMix
                 {
                     public static int StrLen(string s) => s.Length;

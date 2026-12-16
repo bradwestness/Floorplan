@@ -5,7 +5,7 @@ using System.Text;
 namespace Floorplan.Analyzers.Generation;
 
 /// <summary>
-/// Value-equatable parse outcome for a <c>*.cs.md</c> specification consumed by the incremental source generator.
+/// Value-equatable parse outcome for a <c>*.cs.v.md</c> specification consumed by the incremental source generator.
 /// </summary>
 internal sealed class SpecParseResult : IEquatable<SpecParseResult>
 {
@@ -48,7 +48,7 @@ internal sealed class SpecParseResult : IEquatable<SpecParseResult>
 }
 
 /// <summary>
-/// Value-equatable parsed <c>*.cs.md</c> document model.
+/// Value-equatable parsed <c>*.cs.v.md</c> document model.
 /// </summary>
 internal sealed class SpecDocument : IEquatable<SpecDocument>
 {

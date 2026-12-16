@@ -5,7 +5,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>dotnet-fp</ToolCommandName>
-    <Description>CLI tool (dotnet fp) for Floorplan — parse and verify *.cs.md specifications against C# implementations with Roslyn and Z3.</Description>
+    <Description>CLI tool (dotnet fp) for Floorplan — parse and verify *.cs.v.md specifications against C# implementations with Roslyn and Z3.</Description>
     <PackageTags>cli;dotnet-tool;spec-driven;z3;formal-verification;floorplan</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
@@ -21,7 +21,7 @@
     <ProjectReference Include="..\Floorplan.Analyzers\Floorplan.Analyzers.csproj"
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false" />
-    <AdditionalFiles Include="**\*.cs.md" />
+    <AdditionalFiles Include="**\*.cs.v.md" />
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 

@@ -5,7 +5,7 @@ namespace Floorplan.Verification;
 internal readonly record struct ContractToken(ContractTokenKind Kind, string Text);
 
 /// <summary>
-/// Lexer for <c>*.cs.md</c> contract expressions.
+/// Lexer for <c>*.cs.v.md</c> contract expressions.
 /// </summary>
 internal static class ContractExprTokenizer
 {

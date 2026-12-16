@@ -115,7 +115,7 @@ public sealed class VerificationTests
 
         try
         {
-            File.WriteAllText(Path.Combine(tempDir, "Discount.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "Discount.cs.v.md"), """
                 # Billing/Discount
 
                 ## Permissions
@@ -139,7 +139,7 @@ public sealed class VerificationTests
 
                 namespace Billing;
 
-                [FloorplanCore("Discount.cs.md")]
+                [FloorplanCore("Discount.cs.v.md")]
                 public static class Discount
                 {
                     public static int ApplyDiscount(int price, int percent)
@@ -212,14 +212,14 @@ public sealed class VerificationTests
 
             public interface IUntrustedService { }
 
-            [FloorplanCapability("OrderStore.cs.md")]
+            [FloorplanCapability("OrderStore.cs.v.md")]
             public interface IOrderStore { }
 
             public readonly record struct Money(long Cents);
 
             public struct MutableStruct { public int X; }
 
-            [FloorplanCore("Core.cs.md")]
+            [FloorplanCore("Core.cs.v.md")]
             public sealed class BadCore
             {
                 private readonly List<int> _items = [];
@@ -231,7 +231,7 @@ public sealed class VerificationTests
                 public Money GoodReturn(Money m, ReadOnlySpan<int> span, int? opt) => m;
             }
 
-            [FloorplanShell("Shell.cs.md")]
+            [FloorplanShell("Shell.cs.v.md")]
             public sealed class MixedShell
             {
                 public MixedShell(IOrderStore okStore, TimeProvider clock, FakeDbContext badDb, IUntrustedService badSvc) { }
@@ -288,7 +288,7 @@ public sealed class VerificationTests
             Assert.Contains("[discover]", emptyErr.ToString(), StringComparison.Ordinal);
 
             // Rich expression-bodied, ternary, unary, nested-block, remainder, and boolean ops
-            File.WriteAllText(Path.Combine(tempDir, "MathCore.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "MathCore.cs.v.md"), """
                 # Sample/MathCore
 
                 ## Permissions
@@ -326,7 +326,7 @@ public sealed class VerificationTests
 
                 namespace Sample;
 
-                [FloorplanCore("MathCore.cs.md")]
+                [FloorplanCore("MathCore.cs.v.md")]
                 public static class MathCore
                 {
                     public static int Abs(int x) => x >= 0 ? x : -x;
@@ -372,11 +372,11 @@ public sealed class VerificationTests
         try
         {
             // 1) Unbound spec + broken spec
-            File.WriteAllText(Path.Combine(tempDir, "MissingImpl.cs.md"), "# Missing\n## Behavior\n### `Foo(x: int) -> int`\n");
-            File.WriteAllText(Path.Combine(tempDir, "InvalidSpec.cs.md"), "## Permissions\n- Only: `pure`\n");
+            File.WriteAllText(Path.Combine(tempDir, "MissingImpl.cs.v.md"), "# Missing\n## Behavior\n### `Foo(x: int) -> int`\n");
+            File.WriteAllText(Path.Combine(tempDir, "InvalidSpec.cs.v.md"), "## Permissions\n- Only: `pure`\n");
 
             // 2) Spec exercising signature mismatch, bad contract, unsupported loop, missing returns column, and FP0002
-            File.WriteAllText(Path.Combine(tempDir, "Faulty.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "Faulty.cs.v.md"), """
                 # Faulty
 
                 ## Behavior
@@ -409,7 +409,7 @@ public sealed class VerificationTests
 
                 namespace Sample;
 
-                [FloorplanCore("Faulty.cs.md")]
+                [FloorplanCore("Faulty.cs.v.md")]
                 public static class Faulty
                 {
                     public static int WrongArity(int a) => a;
@@ -472,8 +472,8 @@ public sealed class VerificationTests
         Assert.True(BudgetRules.IsCoveragePassing(0, 0, 0));
         Assert.False(BudgetRules.IsCoveragePassing(0, 0, 90));
 
-        var cap = new FloorplanCapabilityAttribute("Store.cs.md");
-        Assert.Equal("Store.cs.md", cap.SpecPath);
+        var cap = new FloorplanCapabilityAttribute("Store.cs.v.md");
+        Assert.Equal("Store.cs.v.md", cap.SpecPath);
     }
 
     private static string FindRepoRoot()

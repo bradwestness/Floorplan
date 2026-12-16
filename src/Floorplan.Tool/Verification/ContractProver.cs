@@ -7,7 +7,7 @@ using Microsoft.CodeAnalysis.Operations;
 namespace Floorplan.Tool.Verification;
 
 /// <summary>
-/// Checks spec-to-C# signature parity and discharges <c>*.cs.md</c> contract and checked-overflow obligations via Z3.
+/// Checks spec-to-C# signature parity and discharges <c>*.cs.v.md</c> contract and checked-overflow obligations via Z3.
 /// </summary>
 internal static class ContractProver
 {
