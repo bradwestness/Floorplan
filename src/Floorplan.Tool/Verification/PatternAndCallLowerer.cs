@@ -17,8 +17,15 @@ internal static class PatternAndCallLowerer
     public static LoweredValue LowerPropertyReference(
         IPropertyReferenceOperation propRef,
         Func<IOperation, LoweredValue> lowerExpr,
-        OverflowMode overflowMode = OverflowMode.Unbounded)
+        LoweringContext context,
+        string pathCondition)
     {
+        if (NullableSmtHelper.TryLowerPropertyReference(propRef, lowerExpr, context, pathCondition) is LoweredValue nullableProp)
+        {
+            return nullableProp;
+        }
+
+        OverflowMode overflowMode = context.OverflowMode;
         if (propRef.Property.ContainingType?.SpecialType == SpecialType.System_String
             && propRef.Property.Name == "Length"
             && propRef.Instance is not null)
@@ -51,6 +58,11 @@ internal static class PatternAndCallLowerer
         string pathCondition)
     {
         IMethodSymbol target = invocation.TargetMethod;
+        if (NullableSmtHelper.TryLowerInvocation(invocation, lowerExpr, context.OverflowMode) is LoweredValue nullableCall)
+        {
+            return nullableCall;
+        }
+
         if (target.ContainingType?.SpecialType == SpecialType.System_String)
         {
             return LowerStringInvocation(invocation, target, lowerExpr);

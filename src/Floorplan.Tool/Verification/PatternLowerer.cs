@@ -13,11 +13,12 @@ internal static class PatternLowerer
 {
     public static LoweredValue LowerSwitchExpression(
         ISwitchExpressionOperation switchExpr,
-        Func<IOperation, string, LoweredValue> lowerExprWithPath,
+        ImmutableDictionary<string, LoweredValue> env,
+        EnvExprLowerer lowerExprWithEnv,
         LoweringContext context,
         string pathCondition)
     {
-        LoweredValue scrutinee = lowerExprWithPath(switchExpr.Value, pathCondition);
+        LoweredValue scrutinee = lowerExprWithEnv(switchExpr.Value, env, pathCondition);
         ImmutableArray<ISwitchExpressionArmOperation> arms = switchExpr.Arms;
 
         if (arms.Length == 0)
@@ -31,10 +32,17 @@ internal static class PatternLowerer
 
         foreach (ISwitchExpressionArmOperation arm in arms)
         {
-            string cond = LowerPattern(arm.Pattern, scrutinee, op => lowerExprWithPath(op, remainingPath).RequireScalar(), context.OverflowMode);
+            var armBindings = new Dictionary<string, LoweredValue>(StringComparer.Ordinal);
+            string cond = LowerPattern(
+                arm.Pattern,
+                scrutinee,
+                op => lowerExprWithEnv(op, env, remainingPath).RequireScalar(),
+                context.OverflowMode,
+                armBindings);
+            ImmutableDictionary<string, LoweredValue> armEnv = armBindings.Count == 0 ? env : env.SetItems(armBindings);
             if (arm.Guard is not null)
             {
-                string guardSmt = lowerExprWithPath(arm.Guard, ScalarOpLowerer.ConjoinPath(remainingPath, cond)).RequireScalar();
+                string guardSmt = lowerExprWithEnv(arm.Guard, armEnv, ScalarOpLowerer.ConjoinPath(remainingPath, cond)).RequireScalar();
                 cond = $"(and {cond} {guardSmt})";
             }
             else if (string.Equals(cond, "true", StringComparison.Ordinal))
@@ -43,7 +51,7 @@ internal static class PatternLowerer
             }
 
             string armPath = ScalarOpLowerer.ConjoinPath(remainingPath, cond);
-            LoweredValue armVal = lowerExprWithPath(arm.Value, armPath);
+            LoweredValue armVal = lowerExprWithEnv(arm.Value, armEnv, armPath);
             loweredArms.Add((cond, armVal));
             remainingPath = ScalarOpLowerer.ConjoinPath(remainingPath, $"(not {cond})");
         }
@@ -68,8 +76,14 @@ internal static class PatternLowerer
         IPatternOperation pattern,
         LoweredValue scrutinee,
         Func<IOperation, string> lowerExpr,
-        OverflowMode overflowMode = OverflowMode.Unbounded)
+        OverflowMode overflowMode = OverflowMode.Unbounded,
+        Dictionary<string, LoweredValue>? patternBindings = null)
     {
+        if (NullablePatternLowerer.TryLowerNullablePattern(pattern, scrutinee, lowerExpr, overflowMode, patternBindings) is string nullablePattern)
+        {
+            return nullablePattern;
+        }
+
         return pattern switch
         {
             IDiscardPatternOperation => "true",
@@ -77,12 +91,32 @@ internal static class PatternLowerer
             IBinaryPatternOperation binPat when binPat.OperatorKind == BinaryOperatorKind.Or =>
                 $"(or {LowerPattern(binPat.LeftPattern, scrutinee, lowerExpr, overflowMode)} {LowerPattern(binPat.RightPattern, scrutinee, lowerExpr, overflowMode)})",
             IBinaryPatternOperation binPat when binPat.OperatorKind == BinaryOperatorKind.And =>
-                $"(and {LowerPattern(binPat.LeftPattern, scrutinee, lowerExpr, overflowMode)} {LowerPattern(binPat.RightPattern, scrutinee, lowerExpr, overflowMode)})",
+                LowerAndPattern(binPat, scrutinee, lowerExpr, overflowMode, patternBindings),
             INegatedPatternOperation negPat => $"(not {LowerPattern(negPat.Pattern, scrutinee, lowerExpr, overflowMode)})",
             IRelationalPatternOperation relPat => LowerRelationalPattern(relPat, scrutinee, lowerExpr, overflowMode),
             IRecursivePatternOperation recPat => LowerRecursivePattern(recPat, scrutinee, lowerExpr, overflowMode),
             _ => throw new NotSupportedException($"Pattern kind '{pattern.Kind}' is not supported in SMT."),
         };
+    }
+
+    private static string LowerAndPattern(
+        IBinaryPatternOperation binPat,
+        LoweredValue scrutinee,
+        Func<IOperation, string> lowerExpr,
+        OverflowMode overflowMode,
+        Dictionary<string, LoweredValue>? patternBindings)
+    {
+        string left = LowerPattern(binPat.LeftPattern, scrutinee, lowerExpr, overflowMode, patternBindings);
+        LoweredValue rightScrutinee = scrutinee;
+        if (NullableSmtHelper.TryGetProvableUnderlyingType(binPat.LeftPattern.InputType) is ITypeSymbol underlying
+            && SymbolEqualityComparer.Default.Equals(binPat.RightPattern.InputType, underlying))
+        {
+            (_, string val) = NullableSmtHelper.RequireNullableFields(scrutinee, "narrowed 'and' pattern");
+            rightScrutinee = LoweredValue.FromScalar(val);
+        }
+
+        string right = LowerPattern(binPat.RightPattern, rightScrutinee, lowerExpr, overflowMode, patternBindings);
+        return $"(and {left} {right})";
     }
 
     private static string LowerRecursivePattern(

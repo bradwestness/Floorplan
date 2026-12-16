@@ -249,6 +249,11 @@ internal static class GuardExprParser
                 return new GuardBoolLiteralExpr(false);
             }
 
+            if (Match(GuardTokenKind.Null))
+            {
+                return new GuardNullLiteralExpr();
+            }
+
             if (Match(GuardTokenKind.Identifier))
             {
                 return Match(GuardTokenKind.LParen)

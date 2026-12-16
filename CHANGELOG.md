@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pinned `Microsoft.CodeAnalysis.CSharp` to `5.0.0` (the `.NET 10` RTM Roslyn baseline) so `Floorplan.Analyzers` loads cleanly on all `.NET 10+` and `.NET 11+` SDKs and IDEs without `CS9057` version-mismatch errors.
 
 ### Added
+- **Full `Nullable<T>` SMT Lowering, Safety Proofs & Guard Generation:**
+  - Scalarized `Nullable<T>` (for provable value types `bool`, integers, `char`, `decimal`, and `enum`) into two SMT-LIB2 fields (`HasValue: Bool`, `Value: Sort(T)`) in `NullableSmtHelper` and `NullableOpLowerer`.
+  - Lowered `.HasValue`, `.Value` and explicit `(T)nullable` casts (emitting path-sensitive `Nullable<T>.Value access safety` Z3 obligations so unguarded dereferences are always caught), `.GetValueOrDefault()` / `.GetValueOrDefault(fallback)`, `new T?(v)`, `default(T?)`, `null`, implicit/lifted conversions, short-circuiting `??` coalescing, lifted unary/binary operators (including exact C# 3-valued `bool? &` / `bool? |` logic and bit-vector mode), and `Nullable<T>` pattern matching (`is null`, `is not null`, `is <const>`, `is <rel>`, `is T`, `is T v`, and exhaustive `switch` expressions).
+  - Added `null` contract literal support (`ContractTokenKind.Null` Z3-verified in `SpecSyntaxRules.ClassifyKeyword`, `NullLiteralExpr`, `SmtEncoder` nullable equality encoding) and `Nullable<T>` support in source-generated `- Given` boundary guards (`GuardExprLowerer` / `GuardTypeHelper`).
 - **Dogfooding & SMT / Example-Table Ergonomics:**
   - Lowered `decimal.Round` and `Math.Round(decimal, ...)` (`DecimalRoundLowerer`) with compile-time constant digits (`0..6`) and all five `MidpointRounding` modes (`ToEven`, `AwayFromZero`, `ToZero`, `ToNegativeInfinity`, `ToPositiveInfinity`) into exact SMT-LIB2 `Real`/`Int` expressions.
   - Added constant `char` argument lowering for `string.Contains(char, StringComparison.Ordinal)`, `string.StartsWith(char)`, and `string.EndsWith(char)` in `PatternAndCallLowerer`, while soundly rejecting non-constant `char` arguments and non-`Ordinal` `StringComparison` overloads in SMT.

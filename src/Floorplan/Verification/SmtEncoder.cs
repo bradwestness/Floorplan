@@ -46,16 +46,18 @@ public static class SmtEncoder
     /// <param name="realIdentifiers">Optional set of identifier names whose SMT sort is <c>Real</c> (<c>decimal</c>).</param>
     /// <param name="bitVecWidth">Optional bit-vector width (<c>32</c> or <c>64</c>) for two's-complement wrapping mode, or <c>0</c> for mathematical <c>Int</c>.</param>
     /// <param name="bitVecIdentifiers">Optional set of identifier names whose SMT sort is <c>(_ BitVec bitVecWidth)</c>.</param>
+    /// <param name="nullableUnderlyingTypes">Optional map of <c>Nullable&lt;T&gt;</c> identifier names to their canonical underlying type key (for strict equality sort checking).</param>
     /// <returns>Valid SMT-LIB2 expression text.</returns>
     public static string Encode(
         ContractExpr expr,
         Func<string, long?>? enumResolver = null,
         IReadOnlySet<string>? realIdentifiers = null,
         int bitVecWidth = 0,
-        IReadOnlySet<string>? bitVecIdentifiers = null)
+        IReadOnlySet<string>? bitVecIdentifiers = null,
+        IReadOnlyDictionary<string, string>? nullableUnderlyingTypes = null)
     {
         ArgumentNullException.ThrowIfNull(expr);
-        var ctx = new EncodeContext(enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers);
+        var ctx = new EncodeContext(enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers, nullableUnderlyingTypes);
         return EncodeNode(expr, ctx, expectBitVec: false);
     }
 
@@ -130,7 +132,8 @@ public static class SmtEncoder
         Func<string, long?>? EnumResolver,
         IReadOnlySet<string>? RealIdentifiers,
         int BitVecWidth,
-        IReadOnlySet<string>? BitVecIdentifiers);
+        IReadOnlySet<string>? BitVecIdentifiers,
+        IReadOnlyDictionary<string, string>? NullableUnderlyingTypes);
 
     private static string EncodeNode(ContractExpr expr, EncodeContext ctx, bool expectBitVec)
     {
@@ -177,6 +180,12 @@ public static class SmtEncoder
             return expectBitVec && ctx.BitVecWidth > 0
                 ? BitVecSmt.FormatLiteral(enumValue, ctx.BitVecWidth)
                 : FormatInt(enumValue);
+        }
+
+        if (ctx.NullableUnderlyingTypes is not null && ctx.NullableUnderlyingTypes.ContainsKey(name))
+        {
+            throw new NotSupportedException(
+                $"Nullable identifier '{name}' cannot be used directly as a scalar; use '{name}.HasValue', '{name}.Value', '{name} == null', or '{name} != null'.");
         }
 
         if (expectBitVec && ctx.BitVecIdentifiers is not null && !ctx.BitVecIdentifiers.Contains(name))
@@ -245,6 +254,11 @@ public static class SmtEncoder
 
     private static string EncodeBinary(BinaryContractExpr binary, EncodeContext ctx, bool expectBitVec)
     {
+        if (TryEncodeNullableEquality(binary, ctx) is string nullableEq)
+        {
+            return nullableEq;
+        }
+
         if (binary.Operator is ContractBinaryOp.And or ContractBinaryOp.Or or ContractBinaryOp.Implies)
         {
             string lBool = EncodeNode(binary.Left, ctx, expectBitVec: false);
@@ -297,6 +311,66 @@ public static class SmtEncoder
 
         string opName = SmtSortRules.BinaryOperatorSymbol(binary.Operator);
         return $"({opName} {left} {right})";
+    }
+
+    private static bool TryGetNullable(ContractExpr expr, EncodeContext ctx, out string name, out string underlyingType)
+    {
+        if (expr is IdentifierExpr id
+            && ctx.NullableUnderlyingTypes is not null
+            && ctx.NullableUnderlyingTypes.TryGetValue(id.Name, out string? found))
+        {
+            name = id.Name;
+            underlyingType = found;
+            return true;
+        }
+
+        name = string.Empty;
+        underlyingType = string.Empty;
+        return false;
+    }
+
+    private static string? TryEncodeNullableEquality(BinaryContractExpr binary, EncodeContext ctx)
+    {
+        bool leftIsNull = binary.Left is NullLiteralExpr;
+        bool rightIsNull = binary.Right is NullLiteralExpr;
+        bool leftIsNullable = TryGetNullable(binary.Left, ctx, out string leftName, out string leftType);
+        bool rightIsNullable = TryGetNullable(binary.Right, ctx, out string rightName, out string rightType);
+
+        if (!leftIsNull && !rightIsNull && !leftIsNullable && !rightIsNullable)
+        {
+            return null;
+        }
+
+        if (binary.Operator is not (ContractBinaryOp.Equal or ContractBinaryOp.NotEqual))
+        {
+            throw new NotSupportedException(
+                $"Operator '{binary.Operator}' is not supported directly on 'null' or Nullable<T>; use '.HasValue' and '.Value'.");
+        }
+
+        bool isEq = binary.Operator == ContractBinaryOp.Equal;
+        if (leftIsNull && rightIsNull)
+        {
+            return isEq ? "true" : "false";
+        }
+
+        if (leftIsNullable && rightIsNull)
+        {
+            return isEq ? $"(not {leftName}.HasValue)" : $"{leftName}.HasValue";
+        }
+
+        if (rightIsNullable && leftIsNull)
+        {
+            return isEq ? $"(not {rightName}.HasValue)" : $"{rightName}.HasValue";
+        }
+
+        if (leftIsNullable && rightIsNullable && string.Equals(leftType, rightType, StringComparison.Ordinal))
+        {
+            string eq = $"(or (and (not {leftName}.HasValue) (not {rightName}.HasValue)) (and {leftName}.HasValue {rightName}.HasValue (= {leftName}.Value {rightName}.Value)))";
+            return isEq ? eq : $"(not {eq})";
+        }
+
+        throw new NotSupportedException(
+            "Nullable<T> equality only supports comparing against 'null' or another Nullable<T> of the same underlying type; use '.HasValue' and '.Value' for scalar comparisons.");
     }
 
     private static bool IsBitVecArithmeticOrBitwiseOp(ContractBinaryOp op)

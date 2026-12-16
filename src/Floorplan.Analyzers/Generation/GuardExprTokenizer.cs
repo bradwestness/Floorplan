@@ -31,6 +31,7 @@ internal enum GuardTokenKind
     Implies,
     True,
     False,
+    Null,
     End,
 }
 
@@ -246,6 +247,7 @@ internal static class GuardExprTokenizer
             "implies" => GuardTokenKind.Implies,
             "true" => GuardTokenKind.True,
             "false" => GuardTokenKind.False,
+            "null" => GuardTokenKind.Null,
             _ => GuardTokenKind.Identifier,
         };
         return new GuardToken(kind, word);

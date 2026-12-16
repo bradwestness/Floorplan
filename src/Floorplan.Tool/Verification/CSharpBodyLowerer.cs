@@ -99,14 +99,21 @@ internal static class CSharpBodyLowerer
         LoweringContext context,
         string pathCondition)
     {
-        string condition = LowerExpression(conditional.Condition, env, context, pathCondition).RequireScalar();
+        string condition = NullablePatternLowerer.LowerConditionWithBindings(
+            conditional.Condition,
+            env,
+            (op, e, p) => LowerExpression(op, e, context, p),
+            context.OverflowMode,
+            pathCondition,
+            out ImmutableDictionary<string, LoweredValue> trueEnv,
+            out ImmutableDictionary<string, LoweredValue> falseEnv);
         string truePath = ScalarOpLowerer.ConjoinPath(pathCondition, condition);
         string falsePath = ScalarOpLowerer.ConjoinPath(pathCondition, $"(not {condition})");
 
-        LoweredValue whenTrue = LowerBranch(conditional.WhenTrue, outerStatements, nextIndex, env, context, truePath);
+        LoweredValue whenTrue = LowerBranch(conditional.WhenTrue, outerStatements, nextIndex, trueEnv, context, truePath);
         LoweredValue whenFalse = conditional.WhenFalse is not null
-            ? LowerBranch(conditional.WhenFalse, outerStatements, nextIndex, env, context, falsePath)
-            : LowerStatements(outerStatements, nextIndex, env, context, falsePath);
+            ? LowerBranch(conditional.WhenFalse, outerStatements, nextIndex, falseEnv, context, falsePath)
+            : LowerStatements(outerStatements, nextIndex, falseEnv, context, falsePath);
 
         return StructSmtHelper.MergeConditional(condition, whenTrue, whenFalse);
     }
@@ -189,25 +196,41 @@ internal static class CSharpBodyLowerer
         LoweringContext context,
         string pathCondition)
     {
-        if (StructSmtHelper.TryLowerCompositeExpression(expr, op => LowerExpression(op, env, context, pathCondition), context.OverflowMode) is LoweredValue composite)
+        if (expr is IBinaryOperation { OperatorKind: BinaryOperatorKind.ConditionalAnd or BinaryOperatorKind.ConditionalOr })
+        {
+            string condSmt = NullablePatternLowerer.LowerConditionWithBindings(
+                expr,
+                env,
+                (op, e, p) => LowerExpression(op, e, context, p),
+                context.OverflowMode,
+                pathCondition,
+                out _,
+                out _);
+            return LoweredValue.FromScalar(condSmt);
+        }
+
+        if (StructSmtHelper.TryLowerCompositeExpression(expr, (op, p) => LowerExpression(op, env, context, p), pathCondition, context.OverflowMode) is LoweredValue composite)
         {
             return composite;
         }
 
+        if (ScalarOpLowerer.TryLowerScalarExpression(expr, (op, p) => LowerExpression(op, env, context, p), context, pathCondition) is LoweredValue scalar)
+        {
+            return scalar;
+        }
+
         return expr switch
         {
-            IConversionOperation conv => ScalarOpLowerer.LowerConversion(conv, op => LowerExpression(op, env, context, pathCondition), context.OverflowMode),
             IParenthesizedOperation paren => LowerExpression(paren.Operand, env, context, pathCondition),
-            ILiteralOperation lit => LoweredValue.FromScalar(ScalarOpLowerer.LowerLiteralValue(lit.ConstantValue.Value, lit.Type, context.OverflowMode)),
-            IFieldReferenceOperation fieldRef => ScalarOpLowerer.LowerFieldReference(fieldRef, op => LowerExpression(op, env, context, pathCondition), context.OverflowMode),
             IParameterReferenceOperation paramRef => env[paramRef.Parameter.Name],
-            ILocalReferenceOperation localRef => env[localRef.Local.Name],
-            IUnaryOperation unary => ScalarOpLowerer.LowerUnary(unary, op => LowerExpression(op, env, context, pathCondition), context, pathCondition),
-            IBinaryOperation binary => ScalarOpLowerer.LowerBinary(binary, (op, p) => LowerExpression(op, env, context, p), context, pathCondition),
+            ILocalReferenceOperation localRef => env.TryGetValue(localRef.Local.Name, out LoweredValue? localVal)
+                ? localVal
+                : throw new NotSupportedException($"Local variable '{localRef.Local.Name}' is not bound in this flow scope in SMT."),
             IPropertyReferenceOperation propRef => PatternAndCallLowerer.LowerPropertyReference(
                 propRef,
                 op => LowerExpression(op, env, context, pathCondition),
-                context.OverflowMode),
+                context,
+                pathCondition),
             IInvocationOperation invocation => PatternAndCallLowerer.LowerInvocation(
                 invocation,
                 op => LowerExpression(op, env, context, pathCondition),
@@ -215,7 +238,8 @@ internal static class CSharpBodyLowerer
                 pathCondition),
             ISwitchExpressionOperation switchExpr => PatternLowerer.LowerSwitchExpression(
                 switchExpr,
-                (op, p) => LowerExpression(op, env, context, p),
+                env,
+                (op, armEnv, p) => LowerExpression(op, armEnv, context, p),
                 context,
                 pathCondition),
             IIsPatternOperation isPattern => LoweredValue.FromScalar(PatternLowerer.LowerPattern(
@@ -224,7 +248,13 @@ internal static class CSharpBodyLowerer
                 op => LowerExpression(op, env, context, pathCondition).RequireScalar(),
                 context.OverflowMode)),
             IConditionalOperation { WhenFalse: { } falseBranch } ternary =>
-                ScalarOpLowerer.LowerTernary(ternary, falseBranch, (op, p) => LowerExpression(op, env, context, p), pathCondition),
+                NullablePatternLowerer.LowerTernary(
+                    ternary,
+                    falseBranch,
+                    env,
+                    (op, e, p) => LowerExpression(op, e, context, p),
+                    context.OverflowMode,
+                    pathCondition),
             _ => throw new NotSupportedException($"Expression kind '{expr.Kind}' is not yet supported by the Floorplan Z3 lowerer."),
         };
     }

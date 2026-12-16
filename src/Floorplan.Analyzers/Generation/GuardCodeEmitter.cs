@@ -238,6 +238,10 @@ internal static class GuardCodeEmitter
         sb.AppendLine("        {");
         sb.AppendLine("            return false;");
         sb.AppendLine("        }");
+        sb.AppendLine("        catch (global::System.InvalidOperationException)");
+        sb.AppendLine("        {");
+        sb.AppendLine("            return false;");
+        sb.AppendLine("        }");
         sb.AppendLine("    }");
     }
 
@@ -273,6 +277,10 @@ internal static class GuardCodeEmitter
             sb.AppendLine($"            throw new global::System.ArgumentException({message}, __fpEx);");
             sb.AppendLine("        }");
             sb.AppendLine("        catch (global::System.NullReferenceException __fpEx)");
+            sb.AppendLine("        {");
+            sb.AppendLine($"            throw new global::System.ArgumentException({message}, __fpEx);");
+            sb.AppendLine("        }");
+            sb.AppendLine("        catch (global::System.InvalidOperationException __fpEx)");
             sb.AppendLine("        {");
             sb.AppendLine($"            throw new global::System.ArgumentException({message}, __fpEx);");
             sb.AppendLine("        }");

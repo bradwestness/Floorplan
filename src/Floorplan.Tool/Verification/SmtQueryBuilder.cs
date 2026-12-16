@@ -77,6 +77,25 @@ internal static class SmtQueryBuilder
         return bitVecs;
     }
 
+    public static Dictionary<string, string> CollectNullableUnderlyingTypes(IMethodSymbol method)
+    {
+        var nullables = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (NullableSmtHelper.TryGetProvableUnderlyingType(method.ReturnType) is ITypeSymbol retUnderlying)
+        {
+            nullables["result"] = retUnderlying.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+        }
+
+        foreach (IParameterSymbol param in method.Parameters)
+        {
+            if (NullableSmtHelper.TryGetProvableUnderlyingType(param.Type) is ITypeSymbol paramUnderlying)
+            {
+                nullables[param.Name] = paramUnderlying.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+            }
+        }
+
+        return nullables;
+    }
+
     public static Func<string, long?> BuildEnumResolver(IMethodSymbol method)
     {
         var enumValues = new Dictionary<string, long>(StringComparer.Ordinal);
@@ -97,7 +116,7 @@ internal static class SmtQueryBuilder
         OverflowMode overflowMode,
         List<string> boundAssumptions)
     {
-        if (StructSmtHelper.IsProvableReadOnlyStruct(type))
+        if (StructSmtHelper.IsScalarizedType(type))
         {
             foreach (StructMemberInfo member in StructSmtHelper.GetScalarMembers(type))
             {
@@ -130,7 +149,7 @@ internal static class SmtQueryBuilder
         LoweredValue loweredBody,
         OverflowMode overflowMode)
     {
-        if (StructSmtHelper.IsProvableReadOnlyStruct(returnType))
+        if (StructSmtHelper.IsScalarizedType(returnType))
         {
             foreach (StructMemberInfo member in StructSmtHelper.GetScalarMembers(returnType))
             {
@@ -161,7 +180,7 @@ internal static class SmtQueryBuilder
             return;
         }
 
-        if (StructSmtHelper.IsProvableReadOnlyStruct(type))
+        if (StructSmtHelper.IsScalarizedType(type))
         {
             foreach (StructMemberInfo member in StructSmtHelper.GetScalarMembers(type))
             {
@@ -185,7 +204,7 @@ internal static class SmtQueryBuilder
             return;
         }
 
-        if (StructSmtHelper.IsProvableReadOnlyStruct(type))
+        if (StructSmtHelper.IsScalarizedType(type))
         {
             foreach (StructMemberInfo member in StructSmtHelper.GetScalarMembers(type))
             {
@@ -199,7 +218,7 @@ internal static class SmtQueryBuilder
 
     private static void CollectEnumMembers(ITypeSymbol type, Dictionary<string, long> values)
     {
-        if (StructSmtHelper.IsProvableReadOnlyStruct(type))
+        if (StructSmtHelper.IsScalarizedType(type))
         {
             foreach (StructMemberInfo member in StructSmtHelper.GetScalarMembers(type))
             {
