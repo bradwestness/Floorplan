@@ -13,10 +13,10 @@ internal static class FloorplanGuide
 
     public const string AgentsSnippet = """
         <!-- floorplan:start -->
-        ## Floorplan (`*.cs.md` → `*.g.cs`)
+        ## Floorplan (`*.cs.v.md` → `*.g.cs`)
 
         This repository uses **Floorplan** (`dotnet fp`) for spec-first, mechanically verified C# development:
-        - Humans author and review **`*.cs.md`** specifications.
+        - Humans author and review **`*.cs.v.md`** specifications.
         - Agents author and update **`*.g.cs`** implementations (collapsed in PR diffs via `.gitattributes`, still strictly checked by Floorplan Roslyn analyzers).
         - Before authoring or modifying any Floorplan slice, read `.agents/skills/floorplan/SKILL.md` or run `dotnet fp guide`.
         - Verify specs and implementations with `dotnet fp check .`, `dotnet build`, and `dotnet test`.
@@ -24,9 +24,9 @@ internal static class FloorplanGuide
         """;
 
     public const string SpecSection = """
-        # Floorplan Spec Format (`*.cs.md`)
+        # Floorplan Spec Format (`*.cs.v.md`)
 
-        Floorplan `*.cs.md` specifications implement VerifiedMark Core v0.1 (Level 2) and the canonical .NET / C# Profile (`verifiedmark-dotnet/0.1`):
+        Floorplan `*.cs.v.md` specifications implement VerifiedMark Core v0.1 (Level 2) and the canonical .NET / C# Profile (`verifiedmark-dotnet/0.1`):
 
         ```markdown
         # Orders/RefundRules
@@ -66,14 +66,14 @@ internal static class FloorplanGuide
     public const string CoreSection = """
         # Verified Cores, Shells & `*.g.cs` Conventions
 
-        - **Recommended Two-Project Layout:** Keep verified `[FloorplanCore]` specs (`*.cs.md` / `*.g.cs`), pure value models, `[FloorplanCapability]` interfaces, and `[FloorplanShell]` orchestrators in a dedicated zero-SDK business-logic library (e.g., `MyApp.Core`), and keep DI bootstrapping, HTTP/worker endpoints, and third-party SDK adapters (`Infrastructure/`) in a thin host project (`MyApp.Web` / `MyApp.Host`). Run `dotnet fp verify src/MyApp.Core` cleanly without pulling web/ORM SDKs into verification.
-        - Put generated and agent-authored Floorplan implementations in **`*.g.cs`** files so `.gitattributes` (`*.g.cs linguist-generated=true`) collapses them in human PR diffs, and `Floorplan.Analyzers` automatically nests them underneath sibling `*.cs.md` specs in Visual Studio, Rider, and VS Code via MSBuild `<DependentUpon>` (plus `.vscode/settings.json` from `dotnet fp init`).
-        - Mark pure business-rule classes/structs with `[FloorplanCore("RelativeSpec.cs.md")]` (Z3-provable value types & other `[FloorplanCore]` types only). `Floorplan.Analyzers` automatically generates companion `<Core>Guards` boundary precondition helpers (`Check*`, `Ensure*`, `Try*`, guarded pass-throughs) from `- Given` clauses, and generates native xUnit `[Fact]` tests from inline Markdown example tables whenever xUnit is referenced.
-        - Mark SDK adapter interfaces with `[FloorplanCapability("RelativeSpec.cs.md")]` (implemented by thin human-reviewed `.cs` adapters in `Infrastructure/`).
-        - Mark capability-confined orchestration handlers with `[FloorplanShell("RelativeSpec.cs.md")]` (may inject only `[FloorplanCore]`, `[FloorplanCapability]`, `[FloorplanShell]`, or `TimeProvider`).
+        - **Recommended Two-Project Layout:** Keep verified `[FloorplanCore]` specs (`*.cs.v.md` / `*.g.cs`), pure value models, `[FloorplanCapability]` interfaces, and `[FloorplanShell]` orchestrators in a dedicated zero-SDK business-logic library (e.g., `MyApp.Core`), and keep DI bootstrapping, HTTP/worker endpoints, and third-party SDK adapters (`Infrastructure/`) in a thin host project (`MyApp.Web` / `MyApp.Host`). Run `dotnet fp verify src/MyApp.Core` cleanly without pulling web/ORM SDKs into verification.
+        - Put generated and agent-authored Floorplan implementations in **`*.g.cs`** files so `.gitattributes` (`*.g.cs linguist-generated=true`) collapses them in human PR diffs, and `Floorplan.Analyzers` automatically nests them underneath sibling `*.cs.v.md` specs in Visual Studio, Rider, and VS Code via MSBuild `<DependentUpon>` (plus `.vscode/settings.json` from `dotnet fp init`).
+        - Mark pure business-rule classes/structs with `[FloorplanCore("RelativeSpec.cs.v.md")]` (Z3-provable value types & other `[FloorplanCore]` types only). `Floorplan.Analyzers` automatically generates companion `<Core>Guards` boundary precondition helpers (`Check*`, `Ensure*`, `Try*`, guarded pass-throughs) from `- Given` clauses, and generates native xUnit `[Fact]` tests from inline Markdown example tables whenever xUnit is referenced.
+        - Mark SDK adapter interfaces with `[FloorplanCapability("RelativeSpec.cs.v.md")]` (implemented by thin human-reviewed `.cs` adapters in `Infrastructure/`).
+        - Mark capability-confined orchestration handlers with `[FloorplanShell("RelativeSpec.cs.v.md")]` (may inject only `[FloorplanCore]`, `[FloorplanCapability]`, `[FloorplanShell]`, or `TimeProvider`).
         - Floorplan Roslyn analyzers run with `GeneratedCodeAnalysisFlags.Analyze | ReportDiagnostics`, so `*.g.cs` files are always enforced at compile time.
         - Diagnostics:
-          - `FP0001`: Invalid or empty `*.cs.md` specification.
+          - `FP0001`: Invalid or empty `*.cs.v.md` specification.
           - `FP0002`: Ambient capability escape (`DateTime.Now`/`UtcNow`, `Console`, `File`, `Directory`, `Environment`, `HttpClient`, `Guid.NewGuid`, `Random.Shared`) inside `[FloorplanCore]`.
           - `FP0003`: Non-Z3-provable datatype inside `[FloorplanCore]` (use primitives, enums, `readonly record struct`, `ReadOnlySpan<T>`, or other `[FloorplanCore]` types).
           - `FP0004`: Non-Floorplan dependency injected into `[FloorplanCore]` or `[FloorplanShell]` (wrap SDKs like EF `DbContext` or `HttpClient` behind a `[FloorplanCapability]` interface).
@@ -82,7 +82,7 @@ internal static class FloorplanGuide
     public const string WorkflowSection = """
         # Agent Workflow (`dotnet fp`)
 
-        1. Confirm or update the governing `*.cs.md` specification first.
+        1. Confirm or update the governing `*.cs.v.md` specification first.
         2. Implement or update the corresponding `*.g.cs` file (`[FloorplanCore]` / `[FloorplanShell]`).
         3. Run `dotnet fp verify [dir]` (with optional `--json`, `--overflow`, `--no-cache`, `--cache-dir <dir>`, or `--no-download`) to run Roslyn boundary analyzers (`FP0002`–`FP0004`), Z3 formal proofs (persisted in `.floorplan-cache/`), Mermaid `stateDiagram-v2` FSM verification, and inline Markdown example tables. If `z3` is not on `PATH` (or `FLOORPLAN_Z3`), `dotnet fp` automatically provisions a pinned, SHA-256-verified Z3 binary into `~/.floorplan/tools/z3/` (or run `dotnet fp setup` ahead of time).
         4. Run `dotnet build` and `dotnet test` to verify full compilation and tests.
@@ -116,14 +116,14 @@ internal static class FloorplanGuide
 
     public const string SampleImplementation = """
         // <auto-generated/>
-        // Managed by Floorplan from RefundRules.cs.md
+        // Managed by Floorplan from RefundRules.cs.v.md
         #nullable enable
 
         using Floorplan;
 
         namespace FloorplanSample;
 
-        [FloorplanCore("RefundRules.cs.md")]
+        [FloorplanCore("RefundRules.cs.v.md")]
         public static class RefundRules
         {
             public static bool CanRefund(long amountCents, long capturedCents, long refundedCents)
@@ -146,7 +146,7 @@ internal static class FloorplanGuide
             ---
             name: floorplan
             description: >-
-              Author and verify Floorplan VerifiedMark (*.cs.md, verifiedmark-dotnet/0.1)
+              Author and verify Floorplan VerifiedMark (*.cs.v.md, verifiedmark-dotnet/0.1)
               specifications and agent-managed *.g.cs implementations in .NET projects using
               dotnet fp and Floorplan Roslyn analyzers.
             ---

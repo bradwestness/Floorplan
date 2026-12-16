@@ -27,7 +27,7 @@ internal static class InitCommand
 
         if (includeSample)
         {
-            WriteStatus(stdout, "sample-spec", EnsureSampleFile(fullDir, "FloorplanSample/RefundRules.cs.md", FloorplanGuide.SampleSpec));
+            WriteStatus(stdout, "sample-spec", EnsureSampleFile(fullDir, "FloorplanSample/RefundRules.cs.v.md", FloorplanGuide.SampleSpec));
             WriteStatus(stdout, "sample-impl", EnsureSampleFile(fullDir, "FloorplanSample/RefundRules.g.cs", FloorplanGuide.SampleImplementation));
         }
 
@@ -149,7 +149,7 @@ internal static class InitCommand
             case VsCodeSettingsMerger.MergeOutcome.Unchanged:
                 return ("UNCHANGED", relativePath);
             case VsCodeSettingsMerger.MergeOutcome.Exists:
-                return ("EXISTS", $"{relativePath} (pass --sync to refresh *.cs.md nesting)");
+                return ("EXISTS", $"{relativePath} (pass --sync to refresh *.cs.v.md nesting)");
             case VsCodeSettingsMerger.MergeOutcome.SkippedUnexpectedPatternsType:
                 return ("SKIPPED", $"{relativePath} (unexpected '{VsCodeSettingsMerger.NestingPatternsKey}' value)");
             default:

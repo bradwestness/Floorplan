@@ -79,7 +79,7 @@ public sealed class ProofCacheAndFsmTests
         string customCacheDir = CreateTempDir();
         try
         {
-            File.WriteAllText(Path.Combine(tempDir, "Positive.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "Positive.cs.v.md"), """
                 # Demo/Positive
 
                 ## Permissions
@@ -96,7 +96,7 @@ public sealed class ProofCacheAndFsmTests
 
                 namespace Demo;
 
-                [FloorplanCore("Positive.cs.md")]
+                [FloorplanCore("Positive.cs.v.md")]
                 public static class Positive
                 {
                     public static bool IsPositive(int x) => x > 0;
@@ -264,7 +264,7 @@ public sealed class ProofCacheAndFsmTests
                 }
                 """);
 
-            File.WriteAllText(Path.Combine(tempDir, "OrderLifecycle.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "OrderLifecycle.cs.v.md"), """
                 # Orders/OrderLifecycle
 
                 ## Permissions
@@ -295,7 +295,7 @@ public sealed class ProofCacheAndFsmTests
 
                 namespace Orders;
 
-                [FloorplanCore("OrderLifecycle.cs.md")]
+                [FloorplanCore("OrderLifecycle.cs.v.md")]
                 public static class OrderLifecycle
                 {
                     public static bool CanTransition(OrderState from, OrderState to) => (from, to) switch
@@ -341,7 +341,7 @@ public sealed class ProofCacheAndFsmTests
                 """);
 
             // Cyclic state machine (no [*] terminal) with explicit `- Verify:` directive
-            File.WriteAllText(Path.Combine(tempDir, "TrafficLight.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "TrafficLight.cs.v.md"), """
                 # Signals/TrafficLight
 
                 ## Permissions
@@ -365,7 +365,7 @@ public sealed class ProofCacheAndFsmTests
 
                 namespace Signals;
 
-                [FloorplanCore("TrafficLight.cs.md")]
+                [FloorplanCore("TrafficLight.cs.v.md")]
                 public static class TrafficLight
                 {
                     public static bool CanAdvance(LightColor from, LightColor to) => (from, to) switch
@@ -415,7 +415,7 @@ public sealed class ProofCacheAndFsmTests
         string tempDir = CreateTempDir();
         try
         {
-            File.WriteAllText(Path.Combine(tempDir, "BuggyFsm.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "BuggyFsm.cs.v.md"), """
                 # Orders/BuggyFsm
 
                 ## States
@@ -440,7 +440,7 @@ public sealed class ProofCacheAndFsmTests
 
                 public readonly record struct BuggyOutcome(bool Accepted, BuggyState NextState);
 
-                [FloorplanCore("BuggyFsm.cs.md")]
+                [FloorplanCore("BuggyFsm.cs.v.md")]
                 public static class BuggyFsm
                 {
                     // Soundness bug: allows skipping Submitted (Draft -> Paid)
@@ -495,7 +495,7 @@ public sealed class ProofCacheAndFsmTests
         try
         {
             // 1) Structural bugs: nondeterminism, unreachable state, dead-end state, trap cycle (and unbound spec)
-            File.WriteAllText(Path.Combine(tempDir, "BrokenGraph.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "BrokenGraph.cs.v.md"), """
                 # Graph/BrokenGraph
 
                 ## States
@@ -514,7 +514,7 @@ public sealed class ProofCacheAndFsmTests
                 """);
 
             // 2) Enum & binding mismatches: missing enum member, extra enum member, duplicate values, unlabeled edge, unknown event
-            File.WriteAllText(Path.Combine(tempDir, "EnumMismatch.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "EnumMismatch.cs.v.md"), """
                 # Graph/EnumMismatch
 
                 ## States
@@ -537,14 +537,14 @@ public sealed class ProofCacheAndFsmTests
 
                 public enum MismatchedEvent { RealEv = 0 }
 
-                [FloorplanCore("EnumMismatch.cs.md")]
+                [FloorplanCore("EnumMismatch.cs.v.md")]
                 public static class EnumMismatch
                 {
                     public static MismatchedState BadTransition(MismatchedState s, MismatchedEvent e) => s;
                 }
                 """);
 
-            File.WriteAllText(Path.Combine(tempDir, "BindingIssues.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "BindingIssues.cs.v.md"), """
                 # Graph/BindingIssues
 
                 ## States
@@ -574,7 +574,7 @@ public sealed class ProofCacheAndFsmTests
 
                 public enum SingleEv { Tick = 0 }
 
-                [FloorplanCore("BindingIssues.cs.md")]
+                [FloorplanCore("BindingIssues.cs.v.md")]
                 public static class BindingIssues
                 {
                     public static int NotAnFsm(int x) => x;
@@ -609,7 +609,7 @@ public sealed class ProofCacheAndFsmTests
         string tempDir = CreateTempDir();
         try
         {
-            File.WriteAllText(Path.Combine(tempDir, "EventErrors.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "EventErrors.cs.v.md"), """
                 # Graph/EventErrors
 
                 ## States
@@ -633,14 +633,14 @@ public sealed class ProofCacheAndFsmTests
 
                 public enum DoorEvent { Close }
 
-                [FloorplanCore("EventErrors.cs.md")]
+                [FloorplanCore("EventErrors.cs.v.md")]
                 public static class EventErrors
                 {
                     public static DoorState Apply(DoorState s, DoorEvent e) => s;
                 }
                 """);
 
-            File.WriteAllText(Path.Combine(tempDir, "BadSig.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "BadSig.cs.v.md"), """
                 # Graph/BadSig
 
                 ## States
@@ -666,7 +666,7 @@ public sealed class ProofCacheAndFsmTests
 
                 namespace Graph;
 
-                [FloorplanCore("BadSig.cs.md")]
+                [FloorplanCore("BadSig.cs.v.md")]
                 public static class BadSig
                 {
                     public static int WrongSig(int a, int b) => a + b;

@@ -13,7 +13,7 @@ internal enum FunctionSubSection
 }
 
 /// <summary>
-/// Mutable parser state accumulated while scanning a <c>*.cs.md</c> specification.
+/// Mutable parser state accumulated while scanning a <c>*.cs.v.md</c> specification.
 /// </summary>
 internal sealed class SpecParseState
 {

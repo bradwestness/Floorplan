@@ -8,7 +8,7 @@ namespace Floorplan.Analyzers;
 public static class DiagnosticDescriptors
 {
     /// <summary>
-    /// Diagnostic reported when a <c>*.cs.md</c> Floorplan specification contains invalid syntax.
+    /// Diagnostic reported when a <c>*.cs.v.md</c> Floorplan specification contains invalid syntax.
     /// </summary>
     public static readonly DiagnosticDescriptor InvalidSpec = new(
         id: "FP0001",

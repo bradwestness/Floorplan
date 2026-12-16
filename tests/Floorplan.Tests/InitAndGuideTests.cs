@@ -32,20 +32,20 @@ public sealed class InitAndGuideTests
                 Assert.True(settingsDoc.RootElement.GetProperty("explorer.fileNesting.enabled").GetBoolean());
                 Assert.Equal(
                     "${capture}.g.cs, ${capture}.*.g.cs",
-                    settingsDoc.RootElement.GetProperty("explorer.fileNesting.patterns").GetProperty("*.cs.md").GetString());
+                    settingsDoc.RootElement.GetProperty("explorer.fileNesting.patterns").GetProperty("*.cs.v.md").GetString());
             }
 
             string skillPath = Path.Combine(tempDir, ".agents", "skills", "floorplan", "SKILL.md");
             Assert.True(File.Exists(skillPath));
             string skill = File.ReadAllText(skillPath);
             Assert.Contains("name: floorplan", skill, StringComparison.Ordinal);
-            Assert.Contains("*.cs.md", skill, StringComparison.Ordinal);
+            Assert.Contains("*.cs.v.md", skill, StringComparison.Ordinal);
 
             string agents = File.ReadAllText(Path.Combine(tempDir, "AGENTS.md"));
             Assert.Contains("<!-- floorplan:start -->", agents, StringComparison.Ordinal);
             Assert.Contains("<!-- floorplan:end -->", agents, StringComparison.Ordinal);
 
-            string sampleSpecPath = Path.Combine(tempDir, "FloorplanSample", "RefundRules.cs.md");
+            string sampleSpecPath = Path.Combine(tempDir, "FloorplanSample", "RefundRules.cs.v.md");
             string sampleImplPath = Path.Combine(tempDir, "FloorplanSample", "RefundRules.g.cs");
             Assert.True(File.Exists(sampleSpecPath));
             Assert.True(File.Exists(sampleImplPath));
@@ -206,7 +206,7 @@ public sealed class InitAndGuideTests
                 Assert.True(merged.RootElement.GetProperty("explorer.fileNesting.enabled").GetBoolean());
                 JsonElement patterns = merged.RootElement.GetProperty("explorer.fileNesting.patterns");
                 Assert.Equal("${capture}.razor.cs", patterns.GetProperty("*.razor").GetString());
-                Assert.Equal("${capture}.g.cs, ${capture}.*.g.cs", patterns.GetProperty("*.cs.md").GetString());
+                Assert.Equal("${capture}.g.cs, ${capture}.*.g.cs", patterns.GetProperty("*.cs.v.md").GetString());
             }
 
             // Re-running init on the merged JSONC file is idempotent and leaves comments intact
@@ -216,12 +216,12 @@ public sealed class InitAndGuideTests
             Assert.Contains("UNCHANGED .vscode/settings.json", rerunOut.ToString(), StringComparison.Ordinal);
             Assert.Equal(mergedRaw, File.ReadAllText(settingsPath));
 
-            // 2) Custom *.cs.md pattern preserved without --sync, refreshed with --sync
+            // 2) Custom *.cs.v.md pattern preserved without --sync, refreshed with --sync
             File.WriteAllText(settingsPath, """
                 {
                   "explorer.fileNesting.enabled": true,
                   "explorer.fileNesting.patterns": {
-                    "*.cs.md": "${capture}.g.cs"
+                    "*.cs.v.md": "${capture}.g.cs"
                   }
                 }
                 """);
@@ -276,22 +276,22 @@ public sealed class InitAndGuideTests
 
             string sliceDir = Path.Combine(tempDir, "Orders");
             Directory.CreateDirectory(sliceDir);
-            File.WriteAllText(Path.Combine(sliceDir, "RefundRules.cs.md"), "# Orders/RefundRules\n");
+            File.WriteAllText(Path.Combine(sliceDir, "RefundRules.cs.v.md"), "# Orders/RefundRules\n");
             File.WriteAllText(Path.Combine(sliceDir, "RefundRules.g.cs"), "namespace Orders;\n");
             File.WriteAllText(Path.Combine(sliceDir, "RefundRules.Guards.g.cs"), "namespace Orders;\n");
             File.WriteAllText(Path.Combine(sliceDir, "Unrelated.g.cs"), "namespace Orders;\n");
-            File.WriteAllText(Path.Combine(sliceDir, "CustomNested.cs.md"), "# Orders/CustomNested\n");
+            File.WriteAllText(Path.Combine(sliceDir, "CustomNested.cs.v.md"), "# Orders/CustomNested\n");
             File.WriteAllText(Path.Combine(sliceDir, "CustomNested.g.cs"), "namespace Orders;\n");
-            File.WriteAllText(Path.Combine(sliceDir, "Option`1.cs.md"), "# Orders/Option`1\n");
+            File.WriteAllText(Path.Combine(sliceDir, "Option`1.cs.v.md"), "# Orders/Option`1\n");
             File.WriteAllText(Path.Combine(sliceDir, "Option`1.g.cs"), "namespace Orders;\n");
             File.WriteAllText(Path.Combine(sliceDir, "Option`1.Guards.g.cs"), "namespace Orders;\n");
-            File.WriteAllText(Path.Combine(sliceDir, "Order's.cs.md"), "# Orders/Order's\n");
+            File.WriteAllText(Path.Combine(sliceDir, "Order's.cs.v.md"), "# Orders/Order's\n");
             File.WriteAllText(Path.Combine(sliceDir, "Order's.g.cs"), "namespace Orders;\n");
             File.WriteAllText(Path.Combine(sliceDir, "Order's.Guards.g.cs"), "namespace Orders;\n");
 
             string apostropheDir = Path.Combine(tempDir, "Sub'Dir");
             Directory.CreateDirectory(apostropheDir);
-            File.WriteAllText(Path.Combine(apostropheDir, "Foo (1), Bar.cs.md"), "# Sub/Foo\n");
+            File.WriteAllText(Path.Combine(apostropheDir, "Foo (1), Bar.cs.v.md"), "# Sub/Foo\n");
             File.WriteAllText(Path.Combine(apostropheDir, "Foo (1), Bar.g.cs"), "namespace Sub;\n");
 
             string csprojPath = Path.Combine(tempDir, "NestingCheck.csproj");
@@ -310,15 +310,15 @@ public sealed class InitAndGuideTests
                 """);
 
             Dictionary<string, string> enabledMap = EvaluateCompileDependentUpon(csprojPath, disableAutoNest: false);
-            Assert.Equal("RefundRules.cs.md", enabledMap["Orders/RefundRules.g.cs"]);
-            Assert.Equal("RefundRules.cs.md", enabledMap["Orders/RefundRules.Guards.g.cs"]);
+            Assert.Equal("RefundRules.cs.v.md", enabledMap["Orders/RefundRules.g.cs"]);
+            Assert.Equal("RefundRules.cs.v.md", enabledMap["Orders/RefundRules.Guards.g.cs"]);
             Assert.Equal(string.Empty, enabledMap["Orders/Unrelated.g.cs"]);
             Assert.Equal("ManualParent.cs", enabledMap["Orders/CustomNested.g.cs"]);
-            Assert.Equal("Option`1.cs.md", enabledMap["Orders/Option`1.g.cs"]);
-            Assert.Equal("Option`1.cs.md", enabledMap["Orders/Option`1.Guards.g.cs"]);
-            Assert.Equal("Order's.cs.md", enabledMap["Orders/Order's.g.cs"]);
-            Assert.Equal("Order's.cs.md", enabledMap["Orders/Order's.Guards.g.cs"]);
-            Assert.Equal("Foo (1), Bar.cs.md", enabledMap["Sub'Dir/Foo (1), Bar.g.cs"]);
+            Assert.Equal("Option`1.cs.v.md", enabledMap["Orders/Option`1.g.cs"]);
+            Assert.Equal("Option`1.cs.v.md", enabledMap["Orders/Option`1.Guards.g.cs"]);
+            Assert.Equal("Order's.cs.v.md", enabledMap["Orders/Order's.g.cs"]);
+            Assert.Equal("Order's.cs.v.md", enabledMap["Orders/Order's.Guards.g.cs"]);
+            Assert.Equal("Foo (1), Bar.cs.v.md", enabledMap["Sub'Dir/Foo (1), Bar.g.cs"]);
 
             Dictionary<string, string> disabledMap = EvaluateCompileDependentUpon(csprojPath, disableAutoNest: true);
             Assert.Equal(string.Empty, disabledMap["Orders/RefundRules.g.cs"]);
@@ -388,7 +388,7 @@ public sealed class InitAndGuideTests
             Assert.True(parsed.RootElement.GetProperty("explorer.fileNesting.enabled").GetBoolean());
             Assert.Equal(
                 "${capture}.g.cs, ${capture}.*.g.cs",
-                parsed.RootElement.GetProperty("explorer.fileNesting.patterns").GetProperty("*.cs.md").GetString());
+                parsed.RootElement.GetProperty("explorer.fileNesting.patterns").GetProperty("*.cs.v.md").GetString());
             Assert.Equal(4, parsed.RootElement.GetProperty("editor.tabSize").GetInt32());
         }
         finally
@@ -415,7 +415,7 @@ public sealed class InitAndGuideTests
             Assert.True(doc.RootElement.GetProperty("explorer.fileNesting.enabled").GetBoolean());
             Assert.Equal(
                 FloorplanGuide.VsCodeFileNestingValue,
-                doc.RootElement.GetProperty("explorer.fileNesting.patterns").GetProperty("*.cs.md").GetString());
+                doc.RootElement.GetProperty("explorer.fileNesting.patterns").GetProperty("*.cs.v.md").GetString());
         }
 
         // 2) Existing CRLF file keeps pure CRLF on every line (no mixed CRLF/LF)
@@ -430,7 +430,7 @@ public sealed class InitAndGuideTests
             Assert.True(doc.RootElement.GetProperty("explorer.fileNesting.enabled").GetBoolean());
             Assert.Equal(
                 FloorplanGuide.VsCodeFileNestingValue,
-                doc.RootElement.GetProperty("explorer.fileNesting.patterns").GetProperty("*.cs.md").GetString());
+                doc.RootElement.GetProperty("explorer.fileNesting.patterns").GetProperty("*.cs.v.md").GetString());
         }
 
         // 3) Inline empty & compact single-line objects with nested patterns
@@ -443,7 +443,7 @@ public sealed class InitAndGuideTests
             Assert.True(doc.RootElement.GetProperty("explorer.fileNesting.enabled").GetBoolean());
             Assert.Equal(
                 FloorplanGuide.VsCodeFileNestingValue,
-                doc.RootElement.GetProperty("explorer.fileNesting.patterns").GetProperty("*.cs.md").GetString());
+                doc.RootElement.GetProperty("explorer.fileNesting.patterns").GetProperty("*.cs.v.md").GetString());
         }
 
         // 4) Tab-indented and 4-space-indented files preserve indentation style
@@ -461,8 +461,8 @@ public sealed class InitAndGuideTests
               "explorer.fileNesting.enabled": false,
               "explorer.fileNesting.patterns": 42,
               "explorer.fileNesting.patterns": {
-                "*.cs.md": "old",
-                "*.cs.md": [1, 2]
+                "*.cs.v.md": "old",
+                "*.cs.v.md": [1, 2]
               }
             }
             """;
@@ -477,7 +477,7 @@ public sealed class InitAndGuideTests
             Assert.False(doc.RootElement.GetProperty("explorer.fileNesting.enabled").GetBoolean());
             Assert.Equal(
                 FloorplanGuide.VsCodeFileNestingValue,
-                doc.RootElement.GetProperty("explorer.fileNesting.patterns").GetProperty("*.cs.md").GetString());
+                doc.RootElement.GetProperty("explorer.fileNesting.patterns").GetProperty("*.cs.v.md").GetString());
         }
 
         const string dupPatternsInvalidWins = "{\"explorer.fileNesting.patterns\": {}, \"explorer.fileNesting.patterns\": 42}";
@@ -508,14 +508,14 @@ public sealed class InitAndGuideTests
     [Fact]
     public async Task Init_VsCodeSettings_HandlesUnpairedUtf16SurrogateEscapesWithoutCrashing()
     {
-        // Unpaired surrogates in root property names, pattern keys, or the *.cs.md value
+        // Unpaired surrogates in root property names, pattern keys, or the *.cs.v.md value
         // must cleanly yield SkippedInvalidJson instead of throwing InvalidOperationException.
         foreach (string malformed in new[]
                  {
                      "{\"\\uD800\": true}",
                      "{\"\\uDC00\": true}",
                      "{\"explorer.fileNesting.patterns\": {\"\\uD800\": \"x\"}}",
-                     "{\"explorer.fileNesting.patterns\": {\"*.cs.md\": \"\\uD800\"}}",
+                     "{\"explorer.fileNesting.patterns\": {\"*.cs.v.md\": \"\\uD800\"}}",
                  })
         {
             Assert.Equal(
@@ -530,7 +530,7 @@ public sealed class InitAndGuideTests
         Assert.Equal(VsCodeSettingsMerger.MergeOutcome.Updated, merged.Outcome);
         Assert.NotNull(merged.UpdatedContent);
         Assert.Contains("\"*.foo\": \"\\uD800\"", merged.UpdatedContent, StringComparison.Ordinal);
-        Assert.Contains("\"*.cs.md\": \"${capture}.g.cs, ${capture}.*.g.cs\"", merged.UpdatedContent, StringComparison.Ordinal);
+        Assert.Contains("\"*.cs.v.md\": \"${capture}.g.cs, ${capture}.*.g.cs\"", merged.UpdatedContent, StringComparison.Ordinal);
         Assert.Contains("\"explorer.fileNesting.enabled\": true", merged.UpdatedContent, StringComparison.Ordinal);
 
         // End-to-end `dotnet fp init` skips malformed settings without crashing and still writes skill & AGENTS.md.

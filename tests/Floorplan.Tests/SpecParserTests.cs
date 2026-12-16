@@ -130,10 +130,10 @@ public sealed class SpecParserTests
     [Fact]
     public void Attributes_ExposeConfiguredSpecPath()
     {
-        var core = new FloorplanCoreAttribute("Orders/RefundRules.cs.md");
-        var shell = new FloorplanShellAttribute("Orders/RefundHandler.cs.md");
+        var core = new FloorplanCoreAttribute("Orders/RefundRules.cs.v.md");
+        var shell = new FloorplanShellAttribute("Orders/RefundHandler.cs.v.md");
 
-        Assert.Equal("Orders/RefundRules.cs.md", core.SpecPath);
-        Assert.Equal("Orders/RefundHandler.cs.md", shell.SpecPath);
+        Assert.Equal("Orders/RefundRules.cs.v.md", core.SpecPath);
+        Assert.Equal("Orders/RefundHandler.cs.v.md", shell.SpecPath);
     }
 }

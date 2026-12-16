@@ -32,7 +32,7 @@ public sealed class CliTests
 
         try
         {
-            string goodSpec = Path.Combine(tempDir, "RefundRules.cs.md");
+            string goodSpec = Path.Combine(tempDir, "RefundRules.cs.v.md");
             File.WriteAllText(goodSpec, """
                 # RefundRules
 
@@ -60,7 +60,7 @@ public sealed class CliTests
             Assert.Equal(0, await Program.RunAsync(["check", tempDir], checkDirOut, checkDirErr));
             Assert.Contains("OK", checkDirOut.ToString(), StringComparison.Ordinal);
 
-            string badSpec = Path.Combine(tempDir, "Broken.cs.md");
+            string badSpec = Path.Combine(tempDir, "Broken.cs.v.md");
             File.WriteAllText(badSpec, "## Permissions\n- Only: `pure`\n");
 
             using var badParseOut = new StringWriter();
@@ -76,7 +76,7 @@ public sealed class CliTests
             using var missingOut = new StringWriter();
             using var missingErr = new StringWriter();
             Assert.Equal(2, await Program.RunAsync(["parse"], missingOut, missingErr));
-            Assert.Equal(1, await Program.RunAsync(["parse", Path.Combine(tempDir, "nope.cs.md")], missingOut, missingErr));
+            Assert.Equal(1, await Program.RunAsync(["parse", Path.Combine(tempDir, "nope.cs.v.md")], missingOut, missingErr));
             Assert.Equal(1, await Program.RunAsync(["check", Path.Combine(tempDir, "nope-dir")], missingOut, missingErr));
         }
         finally
@@ -93,7 +93,7 @@ public sealed class CliTests
 
         try
         {
-            File.WriteAllText(Path.Combine(tempDir, "DiscountRules.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "DiscountRules.cs.v.md"), """
                 # Demo/DiscountRules
 
                 ## Permissions
@@ -116,7 +116,7 @@ public sealed class CliTests
 
                 namespace Demo;
 
-                [FloorplanCore("DiscountRules.cs.md")]
+                [FloorplanCore("DiscountRules.cs.v.md")]
                 public static class DiscountRules
                 {
                     public static int Apply(int price, int discount) => price - discount;
@@ -165,7 +165,7 @@ public sealed class CliTests
 
         try
         {
-            File.WriteAllText(Path.Combine(tempDir, "BrokenGuardRules.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "BrokenGuardRules.cs.v.md"), """
                 # Demo/BrokenGuardRules
 
                 ## Permissions
@@ -183,7 +183,7 @@ public sealed class CliTests
 
                 namespace Demo;
 
-                [FloorplanCore("BrokenGuardRules.cs.md")]
+                [FloorplanCore("BrokenGuardRules.cs.v.md")]
                 public static class BrokenGuardRules
                 {
                     public static bool Check(int x) => x > 0;

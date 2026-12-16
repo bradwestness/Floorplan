@@ -1,7 +1,7 @@
 namespace Floorplan.Spec;
 
 /// <summary>
-/// Top-level Markdown section classification inside a <c>*.cs.md</c> specification.
+/// Top-level Markdown section classification inside a <c>*.cs.v.md</c> specification.
 /// </summary>
 public enum SpecSectionKind
 {
@@ -61,7 +61,7 @@ public enum OverflowMode
 }
 
 /// <summary>
-/// Parsed representation of an Executable Markdown (<c>*.cs.md</c>) Floorplan specification.
+/// Parsed representation of an Executable Markdown (<c>*.cs.v.md</c>) Floorplan specification.
 /// </summary>
 /// <param name="Name">Logical module or feature name declared in the top-level heading.</param>
 /// <param name="Summary">Optional narrative description beneath the top-level heading.</param>
@@ -180,7 +180,7 @@ public enum SpecContractKind
 }
 
 /// <summary>
-/// A contract clause extracted from a <c>*.cs.md</c> specification.
+/// A contract clause extracted from a <c>*.cs.v.md</c> specification.
 /// </summary>
 /// <param name="Kind">Whether the clause is a precondition, postcondition, or conditional postcondition.</param>
 /// <param name="Expression">Primary contract expression (or postcondition for <see cref="SpecContractKind.WhenThen"/>).</param>
@@ -197,7 +197,7 @@ public sealed record SpecExampleTable(
     IReadOnlyList<IReadOnlyList<string>> Rows);
 
 /// <summary>
-/// Exception thrown when a <c>*.cs.md</c> specification cannot be parsed.
+/// Exception thrown when a <c>*.cs.v.md</c> specification cannot be parsed.
 /// </summary>
 public sealed class SpecParseException : Exception
 {

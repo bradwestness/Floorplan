@@ -23,7 +23,7 @@ body:
     id: repro
     attributes:
       label: Minimal Reproduction
-      description: Paste the minimal *.cs.md spec and/or C# snippet that reproduces the issue.
+      description: Paste the minimal *.cs.v.md spec and/or C# snippet that reproduces the issue.
       render: markdown
     validations:
       required: true

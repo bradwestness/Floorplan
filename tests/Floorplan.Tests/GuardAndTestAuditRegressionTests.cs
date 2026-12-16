@@ -20,7 +20,7 @@ public sealed class GuardAndTestAuditRegressionTests
 
             namespace EscapingDemo;
 
-            [FloorplanCore("Escape.cs.md")]
+            [FloorplanCore("Escape.cs.v.md")]
             public static class EscapeRules
             {
                 public static bool Check(int x) => x > 0;
@@ -36,7 +36,7 @@ public sealed class GuardAndTestAuditRegressionTests
             + "| --- | --- |\n"
             + "| 1 | true |\n";
 
-        (GeneratorDriverRunResult result, CSharpCompilation outputComp) = RunGenerator(code, [("Escape.cs.md", spec)], includeXunit: true);
+        (GeneratorDriverRunResult result, CSharpCompilation outputComp) = RunGenerator(code, [("Escape.cs.v.md", spec)], includeXunit: true);
 
         Assert.Empty(result.Diagnostics);
         Assert.Empty(outputComp.GetDiagnostics().Where(static d => d.Severity == DiagnosticSeverity.Error));
@@ -55,7 +55,7 @@ public sealed class GuardAndTestAuditRegressionTests
 
             public sealed record Customer(string Name);
 
-            [FloorplanCore("NullRules.cs.md")]
+            [FloorplanCore("NullRules.cs.v.md")]
             public static class NullRules
             {
                 public static string? ApplyCoupon(bool hasCoupon, string? coupon, Customer customer, int[] items, int ex, int amount)
@@ -83,7 +83,7 @@ public sealed class GuardAndTestAuditRegressionTests
             - Given `s.Length > 0 and s != "\u0000"`
             """;
 
-        (GeneratorDriverRunResult result, CSharpCompilation outputComp) = RunGenerator(code, [("NullRules.cs.md", spec)], includeXunit: false);
+        (GeneratorDriverRunResult result, CSharpCompilation outputComp) = RunGenerator(code, [("NullRules.cs.v.md", spec)], includeXunit: false);
 
         Assert.Empty(result.Diagnostics);
         Assert.Empty(outputComp.GetDiagnostics().Where(static d => d.Severity == DiagnosticSeverity.Error));
@@ -149,7 +149,7 @@ public sealed class GuardAndTestAuditRegressionTests
 
             public readonly record struct CharToken(char Sep, int Count);
 
-            [FloorplanCore("Rich.cs.md")]
+            [FloorplanCore("Rich.cs.v.md")]
             public static class RichRules
             {
                 public static string Describe(InitBox box, Pair pair, CharToken tok, Status status)
@@ -207,7 +207,7 @@ public sealed class GuardAndTestAuditRegressionTests
             + "| --- | --- | --- |\r"
             + "| 2 | 3 | 5 |\r";
 
-        (GeneratorDriverRunResult result, CSharpCompilation outputComp) = RunGenerator(code, [("Rich.cs.md", spec)], includeXunit: true);
+        (GeneratorDriverRunResult result, CSharpCompilation outputComp) = RunGenerator(code, [("Rich.cs.v.md", spec)], includeXunit: true);
 
         Assert.Empty(result.Diagnostics);
         Assert.Empty(outputComp.GetDiagnostics().Where(static d => d.Severity == DiagnosticSeverity.Error));
@@ -238,7 +238,7 @@ public sealed class GuardAndTestAuditRegressionTests
 
             namespace A.B
             {
-                [FloorplanCore("One.cs.md")]
+                [FloorplanCore("One.cs.v.md")]
                 public static class Rules
                 {
                     public static int Foo(int x) => x;
@@ -249,7 +249,7 @@ public sealed class GuardAndTestAuditRegressionTests
 
             namespace A_B
             {
-                [FloorplanCore("Two.cs.md")]
+                [FloorplanCore("Two.cs.v.md")]
                 public static class Rules
                 {
                     public static int Foo(int x) => x;
@@ -258,7 +258,7 @@ public sealed class GuardAndTestAuditRegressionTests
 
             namespace Generics
             {
-                [FloorplanCore("Generic.cs.md")]
+                [FloorplanCore("Generic.cs.v.md")]
                 public static class Box<T>
                 {
                     public static int Size(int n) => n;
@@ -304,10 +304,10 @@ public sealed class GuardAndTestAuditRegressionTests
         (GeneratorDriverRunResult result, CSharpCompilation outputComp) = RunGenerator(
             code,
             [
-                ("A/One.cs.md", specOne),
-                ("A\\One.cs.md", specOne), // duplicate normalized path deduplicated
-                ("B/Two.cs.md", specTwo),
-                ("G/Generic.cs.md", genericSpec),
+                ("A/One.cs.v.md", specOne),
+                ("A\\One.cs.v.md", specOne), // duplicate normalized path deduplicated
+                ("B/Two.cs.v.md", specTwo),
+                ("G/Generic.cs.v.md", genericSpec),
             ],
             includeXunit: true);
 
@@ -332,7 +332,7 @@ public sealed class GuardAndTestAuditRegressionTests
             public readonly struct SecretBox { private readonly int _hidden; public SecretBox(int v) => _hidden = v; }
             public readonly record struct Item(int A, int B);
 
-            [FloorplanCore("Invalid.cs.md")]
+            [FloorplanCore("Invalid.cs.v.md")]
             public static class InvalidRules
             {
                 public static int NonBool(int x) => x;
@@ -386,7 +386,7 @@ public sealed class GuardAndTestAuditRegressionTests
             + "~~~\n"
             + "unclosed tilde fence\n";
 
-        (GeneratorDriverRunResult result, _) = RunGenerator(code, [("Invalid.cs.md", spec)], includeXunit: true);
+        (GeneratorDriverRunResult result, _) = RunGenerator(code, [("Invalid.cs.v.md", spec)], includeXunit: true);
 
         Assert.All(result.Diagnostics, static d => Assert.Equal("FP0001", d.Id));
         Assert.True(result.Diagnostics.Length >= 15, $"Expected at least 15 FP0001 diagnostics, got {result.Diagnostics.Length}.");
@@ -400,7 +400,7 @@ public sealed class GuardAndTestAuditRegressionTests
 
             namespace IncDemo;
 
-            [FloorplanCore("Inc.cs.md")]
+            [FloorplanCore("Inc.cs.v.md")]
             public static class IncRules
             {
                 public static bool Positive(int x) => x > 0;
@@ -431,7 +431,7 @@ public sealed class GuardAndTestAuditRegressionTests
             """;
 
         CSharpCompilation comp = CreateCompilation(code, includeXunit: true);
-        AdditionalText fileV1 = new InMemoryAdditionalText("Inc.cs.md", specV1);
+        AdditionalText fileV1 = new InMemoryAdditionalText("Inc.cs.v.md", specV1);
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             generators: [new FloorplanSpecGenerator().AsSourceGenerator()],
             additionalTexts: [fileV1],
@@ -441,7 +441,7 @@ public sealed class GuardAndTestAuditRegressionTests
         GeneratorDriver sameDriver = driver.RunGenerators(comp);
         Assert.Empty(sameDriver.GetRunResult().Diagnostics);
 
-        AdditionalText fileV2 = new InMemoryAdditionalText("Inc.cs.md", specV2);
+        AdditionalText fileV2 = new InMemoryAdditionalText("Inc.cs.v.md", specV2);
         GeneratorDriver updatedDriver = sameDriver.ReplaceAdditionalText(fileV1, fileV2).RunGenerators(comp);
         GeneratorDriverRunResult updatedResult = updatedDriver.GetRunResult();
         Assert.Empty(updatedResult.Diagnostics);
@@ -462,7 +462,7 @@ public sealed class GuardAndTestAuditRegressionTests
             | 2 | true |
             | 0 | false |
             """;
-        AdditionalText fileV3 = new InMemoryAdditionalText("Inc.cs.md", specV3);
+        AdditionalText fileV3 = new InMemoryAdditionalText("Inc.cs.v.md", specV3);
         GeneratorDriver cellUpdated = updatedDriver.ReplaceAdditionalText(fileV2, fileV3).RunGenerators(comp);
         Assert.Empty(cellUpdated.GetRunResult().Diagnostics);
 
@@ -477,7 +477,7 @@ public sealed class GuardAndTestAuditRegressionTests
             | 2 | true |
             | 0 | false |
             """;
-        AdditionalText fileV4 = new InMemoryAdditionalText("Inc.cs.md", specV4);
+        AdditionalText fileV4 = new InMemoryAdditionalText("Inc.cs.v.md", specV4);
         GeneratorDriver paramUpdated = cellUpdated.ReplaceAdditionalText(fileV3, fileV4).RunGenerators(comp);
         Assert.Empty(paramUpdated.GetRunResult().Diagnostics);
 
@@ -492,7 +492,7 @@ public sealed class GuardAndTestAuditRegressionTests
             | 2 | true |
             | 0 | false |
             """;
-        AdditionalText fileV5 = new InMemoryAdditionalText("Inc.cs.md", specV5);
+        AdditionalText fileV5 = new InMemoryAdditionalText("Inc.cs.v.md", specV5);
         GeneratorDriver titleUpdated = paramUpdated.ReplaceAdditionalText(fileV4, fileV5).RunGenerators(comp);
         Assert.Empty(titleUpdated.GetRunResult().Diagnostics);
     }
@@ -509,7 +509,7 @@ public sealed class GuardAndTestAuditRegressionTests
             public interface IOrderBase { int BaseId { get; } }
             public struct FieldStruct { public int X; }
 
-            [FloorplanCore("Domain/Calc.cs.md")]
+            [FloorplanCore("Domain/Calc.cs.v.md")]
             public static class CalcRules
             {
                 public static int Pick(int amount) => amount * 2;
@@ -557,7 +557,7 @@ public sealed class GuardAndTestAuditRegressionTests
 
         GeneratorDriver refDriver = CSharpGeneratorDriver.Create(
             generators: [new FloorplanSpecGenerator().AsSourceGenerator()],
-            additionalTexts: [new InMemoryAdditionalText("src/../Domain/Calc.cs.md", libSpec)]);
+            additionalTexts: [new InMemoryAdditionalText("src/../Domain/Calc.cs.v.md", libSpec)]);
 
         refDriver = refDriver.RunGeneratorsAndUpdateCompilation(testComp, out Compilation updatedTestComp, out _);
         GeneratorDriverRunResult refResult = refDriver.GetRunResult();
@@ -576,7 +576,7 @@ public sealed class GuardAndTestAuditRegressionTests
 
             namespace EscapeChecks;
 
-            [FloorplanCore("Local.cs.md")]
+            [FloorplanCore("Local.cs.v.md")]
             public static class LocalRules
             {
                 public static void Validate(string s, decimal d, char c) { }
@@ -601,7 +601,7 @@ public sealed class GuardAndTestAuditRegressionTests
 
         (GeneratorDriverRunResult localResult, CSharpCompilation localComp) = RunGenerator(
             localCode,
-            [("Local.cs.md", localSpec)],
+            [("Local.cs.v.md", localSpec)],
             includeXunit: true);
 
         Assert.Empty(localResult.Diagnostics);
@@ -631,7 +631,7 @@ public sealed class GuardAndTestAuditRegressionTests
             | 1 | 1.0 | "\u12" | 'a' | true |
             """;
 
-        (GeneratorDriverRunResult errResult, _) = RunGenerator(localCode, [("Local.cs.md", errorSpec)], includeXunit: true);
+        (GeneratorDriverRunResult errResult, _) = RunGenerator(localCode, [("Local.cs.v.md", errorSpec)], includeXunit: true);
         Assert.True(errResult.Diagnostics.Length >= 3);
         Assert.All(errResult.Diagnostics, static d => Assert.Equal("FP0001", d.Id));
 
@@ -646,7 +646,7 @@ public sealed class GuardAndTestAuditRegressionTests
             public interface IEntity : IIdentifiable { }
             public readonly record struct Pair(int A, int B);
 
-            [FloorplanCore("Edge.cs.md")]
+            [FloorplanCore("Edge.cs.v.md")]
             public static class EdgeRules
             {
                 public static bool Check(IEntity e, Kind k, Pair p, object o) => e.Id >= 0 && k == Kind.Alpha && p.A >= 0 && o is not null;
@@ -661,7 +661,7 @@ public sealed class GuardAndTestAuditRegressionTests
             - Given `e.Id >= 0 and Kind.Alpha == k and -(p.A) <= 0`
             """;
 
-        (GeneratorDriverRunResult edgeGood, CSharpCompilation edgeComp) = RunGenerator(edgeCode, [("Edge.cs.md", edgeGoodSpec)], includeXunit: false);
+        (GeneratorDriverRunResult edgeGood, CSharpCompilation edgeComp) = RunGenerator(edgeCode, [("Edge.cs.v.md", edgeGoodSpec)], includeXunit: false);
         Assert.Empty(edgeGood.Diagnostics);
         Assert.Empty(edgeComp.GetDiagnostics().Where(static d => d.Severity == DiagnosticSeverity.Error));
 
@@ -677,7 +677,7 @@ public sealed class GuardAndTestAuditRegressionTests
             | x | Alpha | Pair { Missing: 1 } | x | true |
             """;
 
-        (GeneratorDriverRunResult edgeBad, _) = RunGenerator(edgeCode, [("Edge.cs.md", edgeBadSpec)], includeXunit: true);
+        (GeneratorDriverRunResult edgeBad, _) = RunGenerator(edgeCode, [("Edge.cs.v.md", edgeBadSpec)], includeXunit: true);
         Assert.True(edgeBad.Diagnostics.Length >= 3);
         Assert.All(edgeBad.Diagnostics, static d => Assert.Equal("FP0001", d.Id));
 

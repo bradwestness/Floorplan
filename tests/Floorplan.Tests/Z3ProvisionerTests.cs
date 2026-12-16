@@ -347,8 +347,8 @@ public sealed class Z3ProvisionerTests
             // VerifyCommand with --no-download and no Z3 emits [solver] failure in both human and JSON modes
             string specDir = Path.Combine(tempDir, "spec");
             Directory.CreateDirectory(specDir);
-            File.WriteAllText(Path.Combine(specDir, "Tiny.cs.md"), "# Demo/Tiny\n## Behavior\n### `Id(x: int) -> int`\n- Returns `result == x`\n");
-            File.WriteAllText(Path.Combine(specDir, "Tiny.g.cs"), "using Floorplan;\nnamespace Demo;\n[FloorplanCore(\"Tiny.cs.md\")]\npublic static class Tiny { public static int Id(int x) => x; }\n");
+            File.WriteAllText(Path.Combine(specDir, "Tiny.cs.v.md"), "# Demo/Tiny\n## Behavior\n### `Id(x: int) -> int`\n- Returns `result == x`\n");
+            File.WriteAllText(Path.Combine(specDir, "Tiny.g.cs"), "using Floorplan;\nnamespace Demo;\n[FloorplanCore(\"Tiny.cs.v.md\")]\npublic static class Tiny { public static int Id(int x) => x; }\n");
 
             var trulyEmptyEnv = new Z3ProvisionEnvironment(
                 OSPlatform.Linux,

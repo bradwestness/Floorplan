@@ -7,7 +7,7 @@ using Microsoft.CodeAnalysis.Text;
 namespace Floorplan.Analyzers.Generation;
 
 /// <summary>
-/// Emits xUnit <c>[Fact]</c> test classes from inline Markdown example tables in <c>*.cs.md</c>
+/// Emits xUnit <c>[Fact]</c> test classes from inline Markdown example tables in <c>*.cs.v.md</c>
 /// when xUnit is referenced by the compilation.
 /// </summary>
 internal static class ExampleTestEmitter

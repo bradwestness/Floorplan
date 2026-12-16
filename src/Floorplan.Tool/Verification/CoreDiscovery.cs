@@ -5,7 +5,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace Floorplan.Tool.Verification;
 
 /// <summary>
-/// A discovered <c>[FloorplanCore]</c> class bound to its governing <c>*.cs.md</c> file name.
+/// A discovered <c>[FloorplanCore]</c> class bound to its governing <c>*.cs.v.md</c> file name.
 /// </summary>
 internal sealed record CoreBinding(INamedTypeSymbol Type, SemanticModel Model, ClassDeclarationSyntax Syntax);
 

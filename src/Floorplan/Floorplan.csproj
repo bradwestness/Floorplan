@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
-    <Description>Agent-first Executable Markdown (*.cs.md) specifications, capability contracts, and Z3 verification core for .NET.</Description>
+    <Description>Agent-first Executable Markdown (*.cs.v.md) specifications, capability contracts, and Z3 verification core for .NET.</Description>
     <PackageTags>spec-driven;formal-verification;z3;markdown;contracts;floorplan</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
@@ -11,7 +11,7 @@
     <ProjectReference Include="..\Floorplan.Analyzers\Floorplan.Analyzers.csproj"
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false" />
-    <AdditionalFiles Include="**\*.cs.md" />
+    <AdditionalFiles Include="**\*.cs.v.md" />
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 

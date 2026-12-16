@@ -1,11 +1,11 @@
 # Floorplan Wiki
 
-Welcome to **Floorplan** (`dotnet fp`)—a .NET / C# implementation of **[VerifiedMark](https://verifiedmark.westness.cc/)** (`verifiedmark-core/0.1` + [`verifiedmark-dotnet/0.1`](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md)) combining `*.cs.md` specifications, Roslyn capability confinement, and Z3 formal verification.
+Welcome to **Floorplan** (`dotnet fp`)—a .NET / C# implementation of **[VerifiedMark](https://verifiedmark.westness.cc/)** (`verifiedmark-core/0.1` + [`verifiedmark-dotnet/0.1`](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md)) combining `*.cs.v.md` specifications, Roslyn capability confinement, and Z3 formal verification.
 
 ## Philosophy: Review the Floorplan, Not the Wiring
 
-- **Humans own `*.cs.md`:** Concise, GitHub-rendered VerifiedMark specifications declaring capabilities (`## Permissions`), verification bounds (`## Limits`), formal contracts (`Given` / `When` / `Returns`), Mermaid state machines (`## States`), and executable example tables.
-- **Agents own `*.g.cs`:** Generated and agent-authored C# implementations nested under sibling `*.cs.md` specs in your IDE and collapsed in GitHub PR diffs via `*.g.cs linguist-generated=true`.
+- **Humans own `*.cs.v.md`:** Concise, GitHub-rendered VerifiedMark specifications declaring capabilities (`## Permissions`), verification bounds (`## Limits`), formal contracts (`Given` / `When` / `Returns`), Mermaid state machines (`## States`), and executable example tables.
+- **Agents own `*.g.cs`:** Generated and agent-authored C# implementations nested under sibling `*.cs.v.md` specs in your IDE and collapsed in GitHub PR diffs via `*.g.cs linguist-generated=true`.
 - **Mechanical verification replaces manual code review:** Roslyn 3-tier boundary analyzers (`FP0001`–`FP0004`), disk-cached Z3 formal proofs on `[FloorplanCore]` types, and concrete Markdown example execution (`dotnet fp verify`) verify that implementations match their specs.
 
 ## Quick Onboarding
@@ -17,6 +17,6 @@ Welcome to **Floorplan** (`dotnet fp`)—a .NET / C# implementation of **[Verifi
 
 ## Documentation
 
-- [Spec Format (`*.cs.md`) & VerifiedMark Conformance](Spec-Format) — Quick example, recommended two-project layout (`MyApp.Core` + `MyApp.Web`), Roslyn analyzers, MSBuild/IDE nesting, proof caching, and `dotnet fp` bindings.
+- [Spec Format (`*.cs.v.md`) & VerifiedMark Conformance](Spec-Format) — Quick example, recommended two-project layout (`MyApp.Core` + `MyApp.Web`), Roslyn analyzers, MSBuild/IDE nesting, proof caching, and `dotnet fp` bindings.
 - [MusicStore Reference Sample](https://github.com/bradwestness/Floorplan/tree/main/samples/MusicStore) — Standalone `MusicStore.slnx` solution pairing a zero-SDK verified core library (`MusicStore.Core`) with a thin ASP.NET Core Minimal API host (`MusicStore.Web`) and auto-generated xUnit example tests (`MusicStore.Tests`).
 - [VerifiedMark Core `v0.1`](https://github.com/bradwestness/verifiedmark/blob/main/SPEC.md) & [.NET / C# Profile (`verifiedmark-dotnet/0.1`)](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md) — Canonical upstream specification grammar and SMT semantics.

@@ -1,6 +1,6 @@
 # Floorplan/Spec/SpecSyntaxRules
 
-Z3-proved classification and bounds predicates used by Floorplan's `*.cs.md` parser, contract tokenizer, and workspace discovery.
+Z3-proved classification and bounds predicates used by Floorplan's `*.cs.v.md` parser, contract tokenizer, and workspace discovery.
 
 ## Permissions
 - Only: `pure`
@@ -9,7 +9,7 @@ Z3-proved classification and bounds predicates used by Floorplan's `*.cs.md` par
 
 ### `ClassifySectionHeading(heading: string) -> SpecSectionKind`
 
-Classifies a level-2 Markdown heading inside a VerifiedMark `*.cs.md` document.
+Classifies a level-2 Markdown heading inside a VerifiedMark `*.cs.v.md` document.
 
 - When `heading == "Permissions"`, returns `result == SpecSectionKind.Permissions`
 - When `heading == "Constants"`, returns `result == SpecSectionKind.Constants`

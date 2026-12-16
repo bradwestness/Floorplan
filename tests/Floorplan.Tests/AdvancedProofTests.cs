@@ -20,7 +20,7 @@ public sealed class AdvancedProofTests
                 public readonly record struct CheckoutSummary(decimal Tax, decimal Total);
                 """);
 
-            File.WriteAllText(Path.Combine(tempDir, "TaxRules.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "TaxRules.cs.v.md"), """
                 # Commerce/TaxRules
 
                 ## Permissions
@@ -45,14 +45,14 @@ public sealed class AdvancedProofTests
 
                 namespace Commerce;
 
-                [FloorplanCore("TaxRules.cs.md")]
+                [FloorplanCore("TaxRules.cs.v.md")]
                 public static class TaxRules
                 {
                     public static decimal ComputeTax(decimal subtotal, decimal rate) => subtotal * rate;
                 }
                 """);
 
-            File.WriteAllText(Path.Combine(tempDir, "CheckoutRules.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "CheckoutRules.cs.v.md"), """
                 # Commerce/CheckoutRules
 
                 ## Permissions
@@ -91,7 +91,7 @@ public sealed class AdvancedProofTests
 
                 namespace Commerce;
 
-                [FloorplanCore("CheckoutRules.cs.md")]
+                [FloorplanCore("CheckoutRules.cs.v.md")]
                 public static class CheckoutRules
                 {
                     public static CheckoutSummary Summarize(OrderSnapshot order, decimal taxRate)
@@ -144,7 +144,7 @@ public sealed class AdvancedProofTests
         try
         {
             // 1) Unsafe unchecked addition + division + negation under `Overflow: checked`
-            File.WriteAllText(Path.Combine(tempDir, "UnsafeMath.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "UnsafeMath.cs.v.md"), """
                 # Math/UnsafeMath
 
                 ## Limits
@@ -167,7 +167,7 @@ public sealed class AdvancedProofTests
 
                 namespace MathDemo;
 
-                [FloorplanCore("UnsafeMath.cs.md")]
+                [FloorplanCore("UnsafeMath.cs.v.md")]
                 public static class UnsafeMath
                 {
                     public static int AddUnbounded(int a, int b) => a + b;
@@ -194,7 +194,7 @@ public sealed class AdvancedProofTests
         string safeDir = CreateTempDir();
         try
         {
-            File.WriteAllText(Path.Combine(safeDir, "SafeMath.cs.md"), """
+            File.WriteAllText(Path.Combine(safeDir, "SafeMath.cs.v.md"), """
                 # Math/SafeMath
 
                 ## Behavior
@@ -228,7 +228,7 @@ public sealed class AdvancedProofTests
 
                 namespace MathDemo;
 
-                [FloorplanCore("SafeMath.cs.md")]
+                [FloorplanCore("SafeMath.cs.v.md")]
                 public static class SafeMath
                 {
                     public static int SafeAdd(int a, int b) => a + b;
@@ -273,7 +273,7 @@ public sealed class AdvancedProofTests
         string tempDir = CreateTempDir();
         try
         {
-            File.WriteAllText(Path.Combine(tempDir, "Rec.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "Rec.cs.v.md"), """
                 # Sample/Rec
 
                 ## Behavior
@@ -287,7 +287,7 @@ public sealed class AdvancedProofTests
 
                 namespace Sample;
 
-                [FloorplanCore("Rec.cs.md")]
+                [FloorplanCore("Rec.cs.v.md")]
                 public static class Rec
                 {
                     public static int Loop(int n) => n <= 0 ? 0 : Loop(n - 1);

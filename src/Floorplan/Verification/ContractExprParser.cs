@@ -111,7 +111,7 @@ public enum ContractTokenKind
 }
 
 /// <summary>
-/// Parses <c>*.cs.md</c> contract expressions (supporting arithmetic, bitwise/shift ops,
+/// Parses <c>*.cs.v.md</c> contract expressions (supporting arithmetic, bitwise/shift ops,
 /// comparisons, chained comparisons, boolean operators, <c>implies</c>, hex/decimal/string literals,
 /// built-in calls, parentheses, and identifiers).
 /// </summary>

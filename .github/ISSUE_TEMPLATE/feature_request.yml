@@ -1,5 +1,5 @@
 name: Feature Request
-description: Propose a new *.cs.md spec construct, Roslyn analyzer rule, Z3 proof capability, or CLI command
+description: Propose a new *.cs.v.md spec construct, Roslyn analyzer rule, Z3 proof capability, or CLI command
 labels: ["enhancement"]
 body:
   - type: textarea
@@ -13,7 +13,7 @@ body:
     id: proposal
     attributes:
       label: Proposed Spec Syntax, API, or Diagnostic
-      description: Sketch an example *.cs.md spec, C# usage, or expected FP* diagnostic.
+      description: Sketch an example *.cs.v.md spec, C# usage, or expected FP* diagnostic.
       render: markdown
     validations:
       required: true

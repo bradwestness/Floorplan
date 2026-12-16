@@ -56,7 +56,7 @@ public sealed class GuardAndTestGeneratorTests
 
             public readonly record struct OrderInfo(decimal Subtotal, string Code, OrderState State);
 
-            [FloorplanCore("OrderGuards.cs.md")]
+            [FloorplanCore("OrderGuards.cs.v.md")]
             public static class OrderRules
             {
                 public static bool CheckOrder(OrderInfo order, int a, int b, long limit, char tag, bool @class)
@@ -93,7 +93,7 @@ public sealed class GuardAndTestGeneratorTests
 
         (GeneratorDriverRunResult result, CSharpCompilation outputCompilation) = RunGenerator(
             code,
-            [("Commerce/OrderGuards.cs.md", spec)],
+            [("Commerce/OrderGuards.cs.v.md", spec)],
             includeXunit: false);
 
         Assert.Empty(result.Diagnostics);
@@ -151,7 +151,7 @@ public sealed class GuardAndTestGeneratorTests
 
             internal readonly record struct Ratio(int Num, int Den);
 
-            [FloorplanCore("RatioRules.cs.md")]
+            [FloorplanCore("RatioRules.cs.v.md")]
             public static class RatioRules
             {
                 internal static int Divide(Ratio r) => r.Num / r.Den;
@@ -169,7 +169,7 @@ public sealed class GuardAndTestGeneratorTests
 
         (GeneratorDriverRunResult enabledResult, CSharpCompilation enabledComp) = RunGenerator(
             code,
-            [("RatioRules.cs.md", spec)],
+            [("RatioRules.cs.v.md", spec)],
             includeXunit: false);
 
         Assert.Empty(enabledResult.Diagnostics);
@@ -202,7 +202,7 @@ public sealed class GuardAndTestGeneratorTests
         // Opt out via FloorplanGenerateGuards=false
         (GeneratorDriverRunResult disabledResult, _) = RunGenerator(
             code,
-            [("RatioRules.cs.md", spec)],
+            [("RatioRules.cs.v.md", spec)],
             includeXunit: false,
             globalOptions: new Dictionary<string, string>(StringComparer.Ordinal)
             {
@@ -229,7 +229,7 @@ public sealed class GuardAndTestGeneratorTests
 
             public readonly record struct Summary(decimal Total, bool Discounted);
 
-            [FloorplanCore("Pricing.cs.md")]
+            [FloorplanCore("Pricing.cs.v.md")]
             public static class Pricing
             {
                 public static Summary Quote(Cart cart, long bonus, char code, string tag)
@@ -266,7 +266,7 @@ public sealed class GuardAndTestGeneratorTests
 
         (GeneratorDriverRunResult result, CSharpCompilation outputComp) = RunGenerator(
             code,
-            [("Pricing.cs.md", spec)],
+            [("Pricing.cs.v.md", spec)],
             includeXunit: true);
 
         Assert.Empty(result.Diagnostics);
@@ -300,7 +300,7 @@ public sealed class GuardAndTestGeneratorTests
         }
 
         // No xUnit reference => no Examples.g.cs emitted
-        (GeneratorDriverRunResult noXunit, _) = RunGenerator(code, [("Pricing.cs.md", spec)], includeXunit: false);
+        (GeneratorDriverRunResult noXunit, _) = RunGenerator(code, [("Pricing.cs.v.md", spec)], includeXunit: false);
         Assert.DoesNotContain(
             noXunit.Results.SelectMany(static r => r.GeneratedSources),
             static s => s.HintName.EndsWith(".Examples.g.cs", StringComparison.Ordinal));
@@ -308,7 +308,7 @@ public sealed class GuardAndTestGeneratorTests
         // Explicit opt-out via FloorplanGenerateTests=false
         (GeneratorDriverRunResult optedOut, _) = RunGenerator(
             code,
-            [("Pricing.cs.md", spec)],
+            [("Pricing.cs.v.md", spec)],
             includeXunit: true,
             globalOptions: new Dictionary<string, string>(StringComparer.Ordinal)
             {
@@ -331,7 +331,7 @@ public sealed class GuardAndTestGeneratorTests
 
             public readonly record struct Box(int Size);
 
-            [FloorplanCore("Broken.cs.md")]
+            [FloorplanCore("Broken.cs.v.md")]
             public static class Broken
             {
                 public static bool BadSyntax(int x) => x > 0;
@@ -376,8 +376,8 @@ public sealed class GuardAndTestGeneratorTests
         (GeneratorDriverRunResult badResult, _) = RunGenerator(
             code,
             [
-                ("A/Broken.cs.md", brokenSpec),
-                ("B/DupTitle.cs.md", "# BadSpecs/Broken\n\n## Permissions\n- Only: `pure`\n"),
+                ("A/Broken.cs.v.md", brokenSpec),
+                ("B/DupTitle.cs.v.md", "# BadSpecs/Broken\n\n## Permissions\n- Only: `pure`\n"),
             ],
             includeXunit: true);
 

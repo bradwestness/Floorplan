@@ -22,7 +22,7 @@ public sealed class NullableLoweringTests
 
         try
         {
-            File.WriteAllText(Path.Combine(tempDir, "NullableCore.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "NullableCore.cs.v.md"), """
                 # Demo/NullableCore
 
                 ## Permissions
@@ -76,7 +76,7 @@ public sealed class NullableLoweringTests
 
                 public enum NullableStatus { Draft, Confirmed }
 
-                [FloorplanCore("NullableCore.cs.md")]
+                [FloorplanCore("NullableCore.cs.v.md")]
                 public static class NullableCore
                 {
                     public static int ClampWithCap(int qty, int? cap)
@@ -151,7 +151,7 @@ public sealed class NullableLoweringTests
 
         try
         {
-            File.WriteAllText(Path.Combine(tempDir, "UnsafeNullable.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "UnsafeNullable.cs.v.md"), """
                 # Demo/UnsafeNullable
 
                 ## Permissions
@@ -171,7 +171,7 @@ public sealed class NullableLoweringTests
 
                 namespace Demo;
 
-                [FloorplanCore("UnsafeNullable.cs.md")]
+                [FloorplanCore("UnsafeNullable.cs.v.md")]
                 public static class UnsafeNullable
                 {
                     public static int BadProp(int? x) => x.Value;
@@ -198,7 +198,7 @@ public sealed class NullableLoweringTests
 
         try
         {
-            File.WriteAllText(Path.Combine(tempDir, "LiftedOps.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "LiftedOps.cs.v.md"), """
                 # Demo/LiftedOps
 
                 ## Permissions
@@ -243,7 +243,7 @@ public sealed class NullableLoweringTests
 
                 namespace Demo;
 
-                [FloorplanCore("LiftedOps.cs.md")]
+                [FloorplanCore("LiftedOps.cs.v.md")]
                 public static class LiftedOps
                 {
                     public static int? LiftedDiv(int? a, int? b) => a / b;
@@ -255,7 +255,7 @@ public sealed class NullableLoweringTests
                 }
                 """);
 
-            File.WriteAllText(Path.Combine(tempDir, "LiftedBitVec.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "LiftedBitVec.cs.v.md"), """
                 # Demo/LiftedBitVec
 
                 ## Permissions
@@ -276,7 +276,7 @@ public sealed class NullableLoweringTests
 
                 namespace Demo;
 
-                [FloorplanCore("LiftedBitVec.cs.md")]
+                [FloorplanCore("LiftedBitVec.cs.v.md")]
                 public static class LiftedBitVec
                 {
                     public static int? MaskOrNull(int? a, int? b) => (~a) & b;
@@ -302,7 +302,7 @@ public sealed class NullableLoweringTests
 
         try
         {
-            File.WriteAllText(Path.Combine(tempDir, "NullablePatterns.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "NullablePatterns.cs.v.md"), """
                 # Demo/NullablePatterns
 
                 ## Permissions
@@ -332,7 +332,7 @@ public sealed class NullableLoweringTests
 
                 namespace Demo;
 
-                [FloorplanCore("NullablePatterns.cs.md")]
+                [FloorplanCore("NullablePatterns.cs.v.md")]
                 public static class NullablePatterns
                 {
                     public static int SwitchExhaustive(int? x) => x switch
@@ -371,7 +371,7 @@ public sealed class NullableLoweringTests
             Assert.True(passReport.Passed, string.Join("; ", passReport.Issues.Select(static i => $"[{i.Stage}] {i.Target}: {i.Message}")));
 
             // Switch missing null case must fail switch exhaustiveness obligation!
-            File.WriteAllText(Path.Combine(tempDir, "NullablePatterns.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "NullablePatterns.cs.v.md"), """
                 # Demo/NullablePatterns
 
                 ## Permissions
@@ -388,7 +388,7 @@ public sealed class NullableLoweringTests
 
                 namespace Demo;
 
-                [FloorplanCore("NullablePatterns.cs.md")]
+                [FloorplanCore("NullablePatterns.cs.v.md")]
                 public static class NullablePatterns
                 {
                     public static int MissingNullSwitch(int? x) => x switch
@@ -432,7 +432,7 @@ public sealed class NullableLoweringTests
 
             namespace Demo;
 
-            [FloorplanCore("NullableGuards.cs.md")]
+            [FloorplanCore("NullableGuards.cs.v.md")]
             public static class NullableGuards
             {
                 public static int Clamp(int qty, int? cap, int? other) => cap.HasValue && qty > cap.Value ? cap.Value : qty;
@@ -454,7 +454,7 @@ public sealed class NullableLoweringTests
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             generators: [new FloorplanSpecGenerator().AsSourceGenerator()],
-            additionalTexts: [new MemoryAdditionalText("NullableGuards.cs.md", validSpec)]);
+            additionalTexts: [new MemoryAdditionalText("NullableGuards.cs.v.md", validSpec)]);
 
         driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation updatedCompilation, out ImmutableArray<Diagnostic> diags);
         Assert.Empty(diags);
@@ -509,7 +509,7 @@ public sealed class NullableLoweringTests
 
         GeneratorDriver badDriver1 = CSharpGeneratorDriver.Create(
             generators: [new FloorplanSpecGenerator().AsSourceGenerator()],
-            additionalTexts: [new MemoryAdditionalText("NullableGuards.cs.md", invalidCapSpec)]);
+            additionalTexts: [new MemoryAdditionalText("NullableGuards.cs.v.md", invalidCapSpec)]);
         badDriver1.RunGeneratorsAndUpdateCompilation(compilation, out _, out ImmutableArray<Diagnostic> badDiags1);
         Assert.Contains(badDiags1, static d => d.Id == "FP0001");
 
@@ -524,7 +524,7 @@ public sealed class NullableLoweringTests
 
         GeneratorDriver badDriver2 = CSharpGeneratorDriver.Create(
             generators: [new FloorplanSpecGenerator().AsSourceGenerator()],
-            additionalTexts: [new MemoryAdditionalText("NullableGuards.cs.md", invalidQtySpec)]);
+            additionalTexts: [new MemoryAdditionalText("NullableGuards.cs.v.md", invalidQtySpec)]);
         badDriver2.RunGeneratorsAndUpdateCompilation(compilation, out _, out ImmutableArray<Diagnostic> badDiags2);
         Assert.Contains(badDiags2, static d => d.Id == "FP0001");
 
@@ -543,7 +543,7 @@ public sealed class NullableLoweringTests
 
             namespace Demo;
 
-            [FloorplanCore("UnguardedValueGuard.cs.md")]
+            [FloorplanCore("UnguardedValueGuard.cs.v.md")]
             public static class UnguardedValueGuard
             {
                 public static int CheckVal(int? cap) => cap.GetValueOrDefault();
@@ -558,7 +558,7 @@ public sealed class NullableLoweringTests
 
         GeneratorDriver unguardedDriver = CSharpGeneratorDriver.Create(
             generators: [new FloorplanSpecGenerator().AsSourceGenerator()],
-            additionalTexts: [new MemoryAdditionalText("UnguardedValueGuard.cs.md", unguardedValueSpec)]);
+            additionalTexts: [new MemoryAdditionalText("UnguardedValueGuard.cs.v.md", unguardedValueSpec)]);
         unguardedDriver.RunGeneratorsAndUpdateCompilation(unguardedComp, out Compilation updatedUnguarded, out ImmutableArray<Diagnostic> unguardedDiags);
         Assert.Empty(unguardedDiags);
 
@@ -594,7 +594,7 @@ public sealed class NullableLoweringTests
         try
         {
             // Positive proofs: H6 (int? ?? decimal), H7 (narrowed and-patterns), M12 (bv64 lifted shift), L13 (expr && / is not int v flow), C2 ((decimal?)5).
-            File.WriteAllText(Path.Combine(tempDir, "AuditPass.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "AuditPass.cs.v.md"), """
                 # Demo/AuditPass
 
                 ## Permissions
@@ -643,7 +643,7 @@ public sealed class NullableLoweringTests
 
                 namespace Demo;
 
-                [FloorplanCore("AuditPass.cs.md")]
+                [FloorplanCore("AuditPass.cs.v.md")]
                 public static class AuditPass
                 {
                     public static decimal CoalesceIntToDecimal(int? a, decimal fallback) => a ?? fallback;
@@ -670,7 +670,7 @@ public sealed class NullableLoweringTests
                 }
                 """);
 
-            File.WriteAllText(Path.Combine(tempDir, "AuditShift64.cs.md"), """
+            File.WriteAllText(Path.Combine(tempDir, "AuditShift64.cs.v.md"), """
                 # Demo/AuditShift64
 
                 ## Permissions
@@ -699,7 +699,7 @@ public sealed class NullableLoweringTests
 
                 namespace Demo;
 
-                [FloorplanCore("AuditShift64.cs.md")]
+                [FloorplanCore("AuditShift64.cs.v.md")]
                 public static class AuditShift64
                 {
                     public static long? ShiftLeftOne(long? x) => x << 1;
@@ -716,7 +716,7 @@ public sealed class NullableLoweringTests
             string negDir = Path.Combine(tempDir, "neg");
             Directory.CreateDirectory(negDir);
 
-            File.WriteAllText(Path.Combine(negDir, "AuditReject.cs.md"), """
+            File.WriteAllText(Path.Combine(negDir, "AuditReject.cs.v.md"), """
                 # Demo/AuditReject
 
                 ## Permissions
@@ -759,7 +759,7 @@ public sealed class NullableLoweringTests
 
                 public readonly record struct FlagStruct(bool HasValue);
 
-                [FloorplanCore("AuditReject.cs.md")]
+                [FloorplanCore("AuditReject.cs.v.md")]
                 public static class AuditReject
                 {
                     public static int? C1UnwrapDefault() => (int)default(int?);
@@ -779,7 +779,7 @@ public sealed class NullableLoweringTests
                 }
                 """);
 
-            File.WriteAllText(Path.Combine(negDir, "AuditBvReject.cs.md"), """
+            File.WriteAllText(Path.Combine(negDir, "AuditBvReject.cs.v.md"), """
                 # Demo/AuditBvReject
 
                 ## Permissions
@@ -801,7 +801,7 @@ public sealed class NullableLoweringTests
 
                 public enum BvKind { Zero = 0, One = 1 }
 
-                [FloorplanCore("AuditBvReject.cs.md")]
+                [FloorplanCore("AuditBvReject.cs.v.md")]
                 public static class AuditBvReject
                 {
                     public static BvKind? M11EnumArith(BvKind? e, int? x) => e + x;

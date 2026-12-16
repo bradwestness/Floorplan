@@ -1,5 +1,5 @@
 <Project>
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.targets', '$(MSBuildThisFileDirectory)../'))" />
-  <!-- Self-host Floorplan's *.g.cs -> *.cs.md IDE file nesting across src/ projects -->
+  <!-- Self-host Floorplan's *.g.cs -> *.cs.v.md IDE file nesting across src/ projects -->
   <Import Project="$(MSBuildThisFileDirectory)Floorplan.Analyzers\buildTransitive\Floorplan.Analyzers.targets" />
 </Project>

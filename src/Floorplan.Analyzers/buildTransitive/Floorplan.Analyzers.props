@@ -3,6 +3,6 @@
     <CompilerVisibleProperty Include="FloorplanAnalyzersEnabled" />
     <CompilerVisibleProperty Include="FloorplanGenerateGuards" />
     <CompilerVisibleProperty Include="FloorplanGenerateTests" />
-    <AdditionalFiles Include="**\*.cs.md" Exclude="$(DefaultItemExcludes);$(DefaultExcludesInProjectFolder)" />
+    <AdditionalFiles Include="**\*.cs.v.md" Exclude="$(DefaultItemExcludes);$(DefaultExcludesInProjectFolder)" />
   </ItemGroup>
 </Project>
