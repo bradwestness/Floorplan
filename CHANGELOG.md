@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-16
+
 ### Changed
 - **Adopted VerifiedMark `*.cs.v.md` Specification Suffix:** Migrated all Floorplan specifications, Roslyn `AdditionalFiles` globs, MSBuild `<DependentUpon>` IDE nesting rules, `dotnet fp init` `.vscode/settings.json` nesting patterns, `dotnet fp verify` / `check` discovery, self-verified specs, `samples/MusicStore`, and vendored `verifiedmark/conformance/` fixtures (`*.v.md`) to the canonical VerifiedMark `*.v.md` / `*.cs.v.md` extension convention.
 - Enabled `.NET 11` runtime async (`<Features>runtime-async=on</Features>`) across all `net11.0` targets via root `Directory.Build.targets` (chained from `src/Directory.Build.targets` and `samples/Directory.Build.targets`).
