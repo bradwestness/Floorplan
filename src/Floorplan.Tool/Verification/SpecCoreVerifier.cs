@@ -102,7 +102,7 @@ internal static class SpecCoreVerifier
         if (fn.Examples is not null && fn.Examples.Rows.Count > 0)
         {
             exampleRows += fn.Examples.Rows.Count;
-            foreach (string failure in ExampleTableRunner.RunExamples(compilation, typeFullName, fn))
+            foreach (string failure in ExampleTableRunner.RunExamples(compilation, typeFullName, fn, spec.Constants))
             {
                 issues.Add(new VerifyIssue("examples", specFileName, fn.Name, failure));
             }

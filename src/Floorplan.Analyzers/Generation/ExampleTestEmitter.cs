@@ -101,6 +101,12 @@ internal static class ExampleTestEmitter
         var usedTestNames = new HashSet<string>(StringComparer.Ordinal);
         string coreFullName = coreType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
 
+        var constantMap = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (KeyValuePair<string, string> pair in spec.Constants)
+        {
+            constantMap[pair.Key] = pair.Value;
+        }
+
         foreach (SpecFunctionModel fn in spec.Functions)
         {
             if (fn.ExampleTables.Length == 0)
@@ -117,7 +123,7 @@ internal static class ExampleTestEmitter
             int rowCounter = 0;
             foreach (SpecExampleTableModel table in fn.ExampleTables)
             {
-                AppendTableRows(context, spec.Name, specFilePath, coreFullName, table, method, ref rowCounter, usedTestNames, results);
+                AppendTableRows(context, spec.Name, specFilePath, coreFullName, table, method, constantMap, ref rowCounter, usedTestNames, results);
             }
         }
 
@@ -131,6 +137,7 @@ internal static class ExampleTestEmitter
         string coreFullName,
         SpecExampleTableModel table,
         IMethodSymbol method,
+        Dictionary<string, string> constants,
         ref int rowCounter,
         HashSet<string> usedTestNames,
         List<EmittedExampleRow> results)
@@ -159,7 +166,7 @@ internal static class ExampleTestEmitter
         {
             rowCounter++;
             ImmutableArray<string> row = table.Rows[rowIndex];
-            if (TryBuildRow(specName, coreFullName, method, paramCols, returnsCol, row, rowCounter, usedTestNames, out EmittedExampleRow? emitted, out string? error)
+            if (TryBuildRow(specName, coreFullName, method, paramCols, returnsCol, row, rowCounter, constants, usedTestNames, out EmittedExampleRow? emitted, out string? error)
                 && emitted is not null)
             {
                 results.Add(emitted);
@@ -179,6 +186,7 @@ internal static class ExampleTestEmitter
         int returnsCol,
         ImmutableArray<string> row,
         int oneBasedRow,
+        Dictionary<string, string> constants,
         HashSet<string> usedTestNames,
         out EmittedExampleRow? emitted,
         out string? error)
@@ -186,14 +194,14 @@ internal static class ExampleTestEmitter
         var argExprs = new string[method.Parameters.Length];
         for (int i = 0; i < method.Parameters.Length; i++)
         {
-            if (!ExampleLiteralEmitter.TryEmitLiteral(row[paramCols[i]], method.Parameters[i].Type, out argExprs[i], out error))
+            if (!ExampleLiteralEmitter.TryEmitLiteral(row[paramCols[i]], method.Parameters[i].Type, out argExprs[i], out error, constants))
             {
                 emitted = null;
                 return false;
             }
         }
 
-        if (!ExampleLiteralEmitter.TryEmitLiteral(row[returnsCol], method.ReturnType, out string expectedExpr, out error))
+        if (!ExampleLiteralEmitter.TryEmitLiteral(row[returnsCol], method.ReturnType, out string expectedExpr, out error, constants))
         {
             emitted = null;
             return false;

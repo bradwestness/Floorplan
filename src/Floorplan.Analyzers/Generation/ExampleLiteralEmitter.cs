@@ -11,9 +11,14 @@ namespace Floorplan.Analyzers.Generation;
 /// </summary>
 internal static class ExampleLiteralEmitter
 {
-    public static bool TryEmitLiteral(string raw, ITypeSymbol targetType, out string expression, out string? error)
+    public static bool TryEmitLiteral(
+        string raw,
+        ITypeSymbol targetType,
+        out string expression,
+        out string? error,
+        IReadOnlyDictionary<string, string>? constants = null)
     {
-        string trimmed = raw.Trim();
+        string trimmed = UnwrapOuterBackticks(raw.Trim());
         error = null;
 
         if (targetType.IsRefLikeType)
@@ -32,7 +37,14 @@ internal static class ExampleLiteralEmitter
                 return true;
             }
 
-            return TryEmitLiteral(trimmed, nullableNamed.TypeArguments[0], out expression, out error);
+            return TryEmitLiteral(trimmed, nullableNamed.TypeArguments[0], out expression, out error, constants);
+        }
+
+        if (constants is not null
+            && targetType.TypeKind != TypeKind.Enum
+            && constants.TryGetValue(trimmed, out string? constRaw))
+        {
+            trimmed = constRaw.Trim();
         }
 
         if (targetType.SpecialType == SpecialType.System_String)
@@ -52,7 +64,7 @@ internal static class ExampleLiteralEmitter
 
         if (targetType.IsValueType && targetType is INamedTypeSymbol structType)
         {
-            return StructLiteralEmitter.TryEmitStruct(trimmed, structType, out expression, out error);
+            return StructLiteralEmitter.TryEmitStruct(trimmed, structType, out expression, out error, constants);
         }
 
         expression = string.Empty;
@@ -77,7 +89,7 @@ internal static class ExampleLiteralEmitter
                 return false;
 
             case SpecialType.System_Int32:
-                if (int.TryParse(num, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int i))
+                if (TryParseInt32(num, out int i))
                 {
                     expression = i == int.MinValue ? "int.MinValue" : i.ToString(CultureInfo.InvariantCulture);
                     return true;
@@ -91,7 +103,7 @@ internal static class ExampleLiteralEmitter
                     num = num.Substring(0, num.Length - 1);
                 }
 
-                if (long.TryParse(num, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long l))
+                if (TryParseInt64(num, out long l))
                 {
                     expression = l == long.MinValue ? "long.MinValue" : l.ToString(CultureInfo.InvariantCulture) + "L";
                     return true;
@@ -133,47 +145,47 @@ internal static class ExampleLiteralEmitter
         switch (specialType)
         {
             case SpecialType.System_Byte:
-                if (byte.TryParse(num, NumberStyles.None, CultureInfo.InvariantCulture, out byte u8))
+                if (TryParseUInt64(num, out ulong rawU8) && rawU8 <= byte.MaxValue)
                 {
-                    expression = $"(byte){u8.ToString(CultureInfo.InvariantCulture)}";
+                    expression = $"(byte){rawU8.ToString(CultureInfo.InvariantCulture)}";
                     return true;
                 }
 
                 return false;
             case SpecialType.System_SByte:
-                if (sbyte.TryParse(num, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out sbyte i8))
+                if (TryParseInt64(num, out long rawI8) && rawI8 is >= sbyte.MinValue and <= sbyte.MaxValue)
                 {
-                    expression = $"(sbyte)({i8.ToString(CultureInfo.InvariantCulture)})";
+                    expression = $"(sbyte)({rawI8.ToString(CultureInfo.InvariantCulture)})";
                     return true;
                 }
 
                 return false;
             case SpecialType.System_Int16:
-                if (short.TryParse(num, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out short i16))
+                if (TryParseInt64(num, out long rawI16) && rawI16 is >= short.MinValue and <= short.MaxValue)
                 {
-                    expression = $"(short)({i16.ToString(CultureInfo.InvariantCulture)})";
+                    expression = $"(short)({rawI16.ToString(CultureInfo.InvariantCulture)})";
                     return true;
                 }
 
                 return false;
             case SpecialType.System_UInt16:
-                if (ushort.TryParse(num, NumberStyles.None, CultureInfo.InvariantCulture, out ushort u16))
+                if (TryParseUInt64(num, out ulong rawU16) && rawU16 <= ushort.MaxValue)
                 {
-                    expression = $"(ushort){u16.ToString(CultureInfo.InvariantCulture)}";
+                    expression = $"(ushort){rawU16.ToString(CultureInfo.InvariantCulture)}";
                     return true;
                 }
 
                 return false;
             case SpecialType.System_UInt32:
-                if (uint.TryParse(num, NumberStyles.None, CultureInfo.InvariantCulture, out uint u32))
+                if (TryParseUInt64(num, out ulong rawU32) && rawU32 <= uint.MaxValue)
                 {
-                    expression = u32.ToString(CultureInfo.InvariantCulture) + "u";
+                    expression = rawU32.ToString(CultureInfo.InvariantCulture) + "u";
                     return true;
                 }
 
                 return false;
             case SpecialType.System_UInt64:
-                if (ulong.TryParse(num, NumberStyles.None, CultureInfo.InvariantCulture, out ulong u64))
+                if (TryParseUInt64(num, out ulong u64))
                 {
                     expression = u64.ToString(CultureInfo.InvariantCulture) + "ul";
                     return true;
@@ -183,6 +195,50 @@ internal static class ExampleLiteralEmitter
             default:
                 return false;
         }
+    }
+
+    private static string UnwrapOuterBackticks(string trimmed)
+    {
+        if (trimmed.Length >= 2 && trimmed[0] == '`' && trimmed[trimmed.Length - 1] == '`')
+        {
+            string inner = trimmed.Substring(1, trimmed.Length - 2);
+            if (inner.IndexOf('`') < 0)
+            {
+                return inner.Trim();
+            }
+        }
+
+        return trimmed;
+    }
+
+    private static bool TryParseInt32(string num, out int value)
+    {
+        if (num.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+        {
+            return int.TryParse(num.Substring(2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out value);
+        }
+
+        return int.TryParse(num, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out value);
+    }
+
+    private static bool TryParseInt64(string num, out long value)
+    {
+        if (num.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+        {
+            return long.TryParse(num.Substring(2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out value);
+        }
+
+        return long.TryParse(num, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out value);
+    }
+
+    private static bool TryParseUInt64(string num, out ulong value)
+    {
+        if (num.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+        {
+            return ulong.TryParse(num.Substring(2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out value);
+        }
+
+        return ulong.TryParse(num, NumberStyles.None, CultureInfo.InvariantCulture, out value);
     }
 
     private static bool TryParseChar(string trimmed, out char value)

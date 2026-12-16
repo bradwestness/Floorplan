@@ -96,7 +96,8 @@ public static class SmtEncoder
     }
 
     /// <summary>
-    /// Formats a C# string as a valid SMT-LIB2 string literal (escaping quotes as <c>""</c>).
+    /// Formats a C# string as a valid SMT-LIB2 string literal (escaping quotes as <c>""</c>,
+    /// backslashes as <c>\u{5c}</c>, and non-printable/non-ASCII characters as <c>\u{...}</c>).
     /// </summary>
     /// <param name="value">String literal value.</param>
     /// <returns>SMT-LIB2 quoted string literal.</returns>
@@ -111,7 +112,7 @@ public static class SmtEncoder
             {
                 sb.Append("\"\"");
             }
-            else if (ch is < ' ' or > '~')
+            else if (ch == '\\' || ch is < ' ' or > '~')
             {
                 sb.Append("\\u{").Append(((int)ch).ToString("x", CultureInfo.InvariantCulture)).Append('}');
             }

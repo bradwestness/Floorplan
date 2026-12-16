@@ -8,7 +8,12 @@ namespace Floorplan.Analyzers.Generation;
 /// </summary>
 internal static class StructLiteralEmitter
 {
-    public static bool TryEmitStruct(string trimmed, INamedTypeSymbol structType, out string expression, out string? error)
+    public static bool TryEmitStruct(
+        string trimmed,
+        INamedTypeSymbol structType,
+        out string expression,
+        out string? error,
+        IReadOnlyDictionary<string, string>? constants = null)
     {
         if (string.Equals(trimmed, "default", StringComparison.Ordinal))
         {
@@ -26,8 +31,8 @@ internal static class StructLiteralEmitter
             {
                 string inner = trimmed.Substring(delimiterIndex + 1, trimmed.Length - delimiterIndex - 2);
                 return open == '('
-                    ? TryEmitPositionalStruct(structType, SplitTopLevelArgs(inner), out expression, out error)
-                    : TryEmitNamedStruct(structType, inner, out expression, out error);
+                    ? TryEmitPositionalStruct(structType, SplitTopLevelArgs(inner), constants, out expression, out error)
+                    : TryEmitNamedStruct(structType, inner, constants, out expression, out error);
             }
         }
 
@@ -58,6 +63,7 @@ internal static class StructLiteralEmitter
     private static bool TryEmitPositionalStruct(
         INamedTypeSymbol structType,
         List<string> parts,
+        IReadOnlyDictionary<string, string>? constants,
         out string expression,
         out string? error)
     {
@@ -75,7 +81,7 @@ internal static class StructLiteralEmitter
             bool allMatched = true;
             for (int i = 0; i < parts.Count; i++)
             {
-                if (!ExampleLiteralEmitter.TryEmitLiteral(parts[i], ctor.Parameters[i].Type, out args[i], out lastError))
+                if (!ExampleLiteralEmitter.TryEmitLiteral(parts[i], ctor.Parameters[i].Type, out args[i], out lastError, constants))
                 {
                     allMatched = false;
                     break;
@@ -98,6 +104,7 @@ internal static class StructLiteralEmitter
     private static bool TryEmitNamedStruct(
         INamedTypeSymbol structType,
         string inner,
+        IReadOnlyDictionary<string, string>? constants,
         out string expression,
         out string? error)
     {
@@ -108,13 +115,13 @@ internal static class StructLiteralEmitter
         }
 
         string fullType = structType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-        if (TryEmitNamedConstructor(structType, fullType, namedValues, out expression, out string? ctorError))
+        if (TryEmitNamedConstructor(structType, fullType, namedValues, constants, out expression, out string? ctorError))
         {
             error = null;
             return true;
         }
 
-        if (TryEmitObjectInitializer(structType, fullType, namedValues, out expression, out error))
+        if (TryEmitObjectInitializer(structType, fullType, namedValues, constants, out expression, out error))
         {
             return true;
         }
@@ -154,6 +161,7 @@ internal static class StructLiteralEmitter
         INamedTypeSymbol structType,
         string fullType,
         Dictionary<string, string> namedValues,
+        IReadOnlyDictionary<string, string>? constants,
         out string expression,
         out string? error)
     {
@@ -171,7 +179,7 @@ internal static class StructLiteralEmitter
             {
                 IParameterSymbol param = ctor.Parameters[i];
                 if (!namedValues.TryGetValue(param.Name, out string? rawField)
-                    || !ExampleLiteralEmitter.TryEmitLiteral(rawField, param.Type, out args[i], out error))
+                    || !ExampleLiteralEmitter.TryEmitLiteral(rawField, param.Type, out args[i], out error, constants))
                 {
                     allMatched = false;
                     break;
@@ -194,6 +202,7 @@ internal static class StructLiteralEmitter
         INamedTypeSymbol structType,
         string fullType,
         Dictionary<string, string> namedValues,
+        IReadOnlyDictionary<string, string>? constants,
         out string expression,
         out string? error)
     {
@@ -208,7 +217,7 @@ internal static class StructLiteralEmitter
                 return false;
             }
 
-            if (!ExampleLiteralEmitter.TryEmitLiteral(kvp.Value, memberType, out string valExpr, out error))
+            if (!ExampleLiteralEmitter.TryEmitLiteral(kvp.Value, memberType, out string valExpr, out error, constants))
             {
                 expression = string.Empty;
                 return false;
