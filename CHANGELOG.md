@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-17
+
 ### Added
 - **Static HTML API & Specification Doc Generator (`dotnet fp doc`):**
   - Added Z3-proved `CliCommand.Doc` routing in `CliRoutingRules.cs.v.md` → `CliRoutingRules.g.cs` and wired `dotnet fp doc [path] [--output <dir>] [--title <title>] [--logo <path>] [--open] [--watch]`.
