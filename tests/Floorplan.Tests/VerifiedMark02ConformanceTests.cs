@@ -274,8 +274,10 @@ public sealed class VerifiedMark02ConformanceTests
             Directory.CreateDirectory(sub);
 
             File.WriteAllText(Path.Combine(shared, "Leaf.cs.v.md"), "# Shared/Leaf\n\n## Permissions\n- Only: `pure`\n\n## Interface\n### `Id(x: int) -> int`\n- Returns `result == x`\n");
-            File.WriteAllText(Path.Combine(shared, "Foreign.rs.v.md"), "# Shared/Foreign\n\n## Interface\n### `Id(x: int) -> int`\n");
-            File.WriteAllText(Path.Combine(shared, "Foreign.rs.v.md.verified.json"), """{"schema_version":"verifiedmark-report/0.2","passed":true}""");
+            string foreignSpecPath = Path.Combine(shared, "Foreign.rs.v.md");
+            File.WriteAllText(foreignSpecPath, "# Shared/Foreign\n\n## Interface\n### `Id(x: int) -> int`\n");
+            string foreignDigest = "sha256:" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(foreignSpecPath)));
+            File.WriteAllText(Path.Combine(shared, "Foreign.rs.v.md.verified.json"), $"{{\"schema_version\":\"verifiedmark-report/0.2\",\"passed\":true,\"digests\":{{\"Foreign.rs.v.md\":\"{foreignDigest}\"}}}}");
 
             File.WriteAllText(Path.Combine(sub, "Consumer.cs.v.md"), """
                 # Sub/Consumer
@@ -1195,6 +1197,56 @@ public sealed class VerifiedMark02ConformanceTests
         finally
         {
             Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task ForeignSidecarDigestValidationAndReportSerialization()
+    {
+        string root = CreateTempDir();
+        try
+        {
+            string shared = Path.Combine(root, "shared");
+            Directory.CreateDirectory(shared);
+            string spec = Path.Combine(shared, "Ext.rs.v.md");
+            File.WriteAllText(spec, "# Ext\n\n## Interface\n### `Ping() -> bool`\n");
+            string digest = "sha256:" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(spec)));
+            string wrongDigest = "sha256:" + new string('0', 64);
+
+            File.WriteAllText(Path.Combine(root, "Ws.slnx"), "");
+            File.WriteAllText(Path.Combine(root, "Consumer.cs.v.md"), "# Consumer\n\n## Imports\n- `shared/Ext.rs.v.md`\n\n## Interface\n### `Run() -> bool`\n");
+            string sidecar = spec + ".verified.json";
+
+            // Relative-path key succeeds.
+            File.WriteAllText(sidecar, $"{{\"schema_version\":\"verifiedmark-report/0.2\",\"passed\":true,\"digests\":{{\"shared/Ext.rs.v.md\":\"{digest}\"}}}}");
+            Assert.True((await CoreProofRunner.VerifyDirectoryAsync(root, new Z3Solver())).Passed);
+
+            // Missing digests, mismatched digest, non-sha256, and non-string fail closed.
+            foreach (string badJson in new[]
+            {
+                """{"schema_version":"verifiedmark-report/0.2","passed":true}""",
+                """{"schema_version":"verifiedmark-report/0.2","passed":true,"digests":{}}""",
+                $"{{\"schema_version\":\"verifiedmark-report/0.2\",\"passed\":true,\"digests\":{{\"Ext.rs.v.md\":\"{wrongDigest}\"}}}}",
+                $"{{\"schema_version\":\"verifiedmark-report/0.2\",\"passed\":true,\"digests\":{{\"Ext.rs.v.md\":\"blake3:{new string('0', 64)}\"}}}}",
+                """{"schema_version":"verifiedmark-report/0.2","passed":true,"digests":{"Ext.rs.v.md":123}}""",
+            })
+            {
+                File.WriteAllText(sidecar, badJson);
+                Assert.False((await CoreProofRunner.VerifyDirectoryAsync(root, new Z3Solver())).Passed, badJson);
+            }
+
+            // Serializer emits digests sorted by key.
+            var report = new VerifyReport(true, 2, 2, 0, [], Digests: new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["b.cs.v.md"] = digest,
+                ["a.cs.v.md"] = digest,
+            });
+            string json = VerifiedMarkReportFormatter.SerializeReport(report, indented: false);
+            Assert.Contains("\"digests\":{\"a.cs.v.md\":", json, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
         }
     }
 

@@ -59,6 +59,7 @@ public sealed class VerifiedMarkLevel2Tests
     [InlineData("20_removed_then_in_behavior.v.md")]
     [InlineData("21_removed_permission_alias.v.md")]
     [InlineData("22_removed_overflow_alias.v.md")]
+    [InlineData("23_removed_capability_alias.v.md")]
     public void OfficialInvalidConformanceFixturesFailInCoreAndAnalyzer(string fileName)
     {
         string path = Path.Combine(ConformanceRoot, "invalid", fileName);
