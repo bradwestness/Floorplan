@@ -319,7 +319,7 @@ public sealed class McpInitAndTemplatesTests
             Assert.Contains("src/my-shop.Web/my-shop.Web.csproj", slnx, StringComparison.Ordinal);
             Assert.Contains("tests/my-shop.Tests/my-shop.Tests.csproj", slnx, StringComparison.Ordinal);
             Assert.True(File.Exists(Path.Combine(webDir, ".mcp.json")));
-            Assert.Contains("dotnet fp verify src/my-shop.Core --overflow", File.ReadAllText(Path.Combine(webDir, "AGENTS.md")), StringComparison.Ordinal);
+            Assert.Contains("dotnet fp verify . --overflow", File.ReadAllText(Path.Combine(webDir, "AGENTS.md")), StringComparison.Ordinal);
             Assert.Contains("namespace my_shop.Core.Domain;", File.ReadAllText(Path.Combine(webDir, "src", "my-shop.Core", "Domain", "PricingRules.g.cs")), StringComparison.Ordinal);
 
             string shellDir = Path.Combine(webDir, "src", "my-shop.Core", "Shell");
@@ -337,7 +337,7 @@ public sealed class McpInitAndTemplatesTests
             Assert.True(libReport.ProofsProved >= 8);
             Assert.Equal(7, libReport.ExampleRowsChecked);
 
-            VerifyReport webCoreReport = await CoreProofRunner.VerifyDirectoryAsync(Path.Combine(webDir, "src", "my-shop.Core"), solver, forceOverflowCheck: true);
+            VerifyReport webCoreReport = await CoreProofRunner.VerifyDirectoryAsync(webDir, solver, forceOverflowCheck: true);
             Assert.True(webCoreReport.Passed, string.Join("\n", webCoreReport.Issues.Select(static i => $"{i.Stage} {i.Target}: {i.Message}")));
             Assert.Equal(3, webCoreReport.SpecsChecked);
             Assert.True(webCoreReport.ProofsProved >= 4);

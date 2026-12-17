@@ -134,10 +134,7 @@ public static class Program
             return [];
         }
 
-        return Directory
-            .EnumerateFiles(target, "*.cs.v.md", SearchOption.AllDirectories)
-            .OrderBy(static p => p, StringComparer.Ordinal)
-            .ToList();
+        return SpecDiscovery.DiscoverSpecFiles(target);
     }
 
     private static int PrintVersion(TextWriter stdout)
