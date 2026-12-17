@@ -2,6 +2,8 @@
 
 The [`samples/MusicStore`](https://github.com/bradwestness/Floorplan/tree/main/samples/MusicStore) solution (`MusicStore.slnx`) is a complete, standalone .NET 10+ reference application built with Floorplan from top to bottom. It demonstrates how to structure a real web application so **business logic is mathematically verified, side effects are statically confined, and human pull-request review stays focused on concise `*.cs.v.md` specifications**.
 
+> Browse the live generated API & Specification documentation for this sample at **[floorplan.westness.cc/examples/musicstore](https://floorplan.westness.cc/examples/musicstore/)** (built with `dotnet fp doc ./samples/MusicStore/src`).
+
 At a glance, `MusicStore.Core` compiles with zero third-party SDK dependencies and verifies automatically via `dotnet fp verify`:
 
 - **5** VerifiedMark specifications (`*.cs.v.md` → `*.g.cs`)

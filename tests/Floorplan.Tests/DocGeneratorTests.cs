@@ -210,6 +210,7 @@ public sealed class DocGeneratorTests
             Assert.Contains("prefers-color-scheme: light", css, StringComparison.Ordinal);
             Assert.Contains("scrollbar-width: thin", css, StringComparison.Ordinal);
             Assert.Contains("::-webkit-scrollbar", css, StringComparison.Ordinal);
+            Assert.Contains("pre.mermaid", css, StringComparison.Ordinal);
 
             string js = File.ReadAllText(jsFile);
             Assert.Contains("localStorage.getItem(THEME_KEY)", js, StringComparison.Ordinal);
@@ -225,6 +226,9 @@ public sealed class DocGeneratorTests
             Assert.Contains("<code>dotnet fp doc</code>", indexHtml, StringComparison.Ordinal);
             Assert.Contains("spec-billing-orderrules.html", indexHtml, StringComparison.Ordinal);
             Assert.Contains("Billing.OrderRules.html", indexHtml, StringComparison.Ordinal);
+            Assert.Contains("<details open><summary><svg class=\"sidebar-chevron\"", indexHtml, StringComparison.Ordinal);
+            Assert.Contains("<span>Billing</span></summary>", indexHtml, StringComparison.Ordinal);
+            Assert.Contains("title=\"Billing/OrderRules\">OrderRules</a>", indexHtml, StringComparison.Ordinal);
             Assert.DoesNotContain("mermaid.esm.min.mjs", indexHtml, StringComparison.Ordinal);
 
             // Spec page: contracts, constants, invariants, Mermaid stateDiagram & sequenceDiagram, examples, fuzz, cases, bound type link!
@@ -249,7 +253,7 @@ public sealed class DocGeneratorTests
             Assert.Contains("Simulate (5 seeds, seed_start: 10)", shellSpecHtml, StringComparison.Ordinal);
             Assert.Contains("http fail_rate = 0.5", shellSpecHtml, StringComparison.Ordinal);
 
-            // Type page: merged partial members, <inheritdoc/>, <see cref> linked to Money, syntax highlighting, governing spec link!
+            // Type page: merged partial members, <inheritdoc/>, <see cref> linked to Money, syntax highlighting, governing spec link & bound Mermaid FSM!
             string typeHtml = File.ReadAllText(Path.Combine(outputDir, "Billing.OrderRules.html"));
             Assert.Contains("href=\"spec-billing-orderrules.html\"", typeHtml, StringComparison.Ordinal);
             Assert.Contains("href=\"Billing.Money.html\"", typeHtml, StringComparison.Ordinal);
@@ -258,6 +262,8 @@ public sealed class DocGeneratorTests
             Assert.Contains("ApplyDiscount", typeHtml, StringComparison.Ordinal);
             Assert.Contains("ArgumentOutOfRangeException", typeHtml, StringComparison.Ordinal);
             Assert.Contains("tok-kw", typeHtml, StringComparison.Ordinal);
+            Assert.Contains("stateDiagram-v2", typeHtml, StringComparison.Ordinal);
+            Assert.Contains("mermaid.esm.min.mjs", typeHtml, StringComparison.Ordinal);
 
             // Search index includes specs, behaviors, types, and members.
             using JsonDocument searchDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(outputDir, "search.json")));
@@ -344,6 +350,37 @@ public sealed class DocGeneratorTests
                 Assert.True(File.Exists(Path.Combine(dogfoodOut, "Floorplan.Spec.FloorplanSpec.html")));
                 Assert.True(File.Exists(Path.Combine(dogfoodOut, "Floorplan.Tool.CliRoutingRules.html")));
                 Assert.True(File.Exists(Path.Combine(dogfoodOut, "spec-floorplan-tool-cliroutingrules.html")));
+
+                string dogfoodIndex = File.ReadAllText(Path.Combine(dogfoodOut, "index.html"));
+                Assert.Contains("<span>Floorplan.Tool</span></summary>", dogfoodIndex, StringComparison.Ordinal);
+                Assert.Contains("<span>Floorplan.Verification</span></summary>", dogfoodIndex, StringComparison.Ordinal);
+            }
+
+            // Dogfood against samples/MusicStore/src (published at /examples/musicstore/)!
+            string musicStoreSrc = Path.Combine(repoRoot, "samples", "MusicStore", "src");
+            string musicStoreOut = Path.Combine(temp, "musicstore-site");
+            using (var o = new StringWriter())
+            using (var e = new StringWriter())
+            {
+                int code = await Program.RunAsync(
+                    ["doc", musicStoreSrc, "--output", musicStoreOut, "--title", "MusicStore API & Spec Reference", "--logo", repoIcon],
+                    o,
+                    e);
+                Assert.Equal(0, code);
+
+                string msIndex = File.ReadAllText(Path.Combine(musicStoreOut, "index.html"));
+                Assert.Contains("<span>MusicStore.Catalog</span></summary>", msIndex, StringComparison.Ordinal);
+                Assert.Contains("<span>MusicStore.Orders</span></summary>", msIndex, StringComparison.Ordinal);
+                Assert.Contains("<span>MusicStore.Security</span></summary>", msIndex, StringComparison.Ordinal);
+                Assert.Contains("<span>MusicStore.Shell</span></summary>", msIndex, StringComparison.Ordinal);
+
+                string lifecycleSpec = File.ReadAllText(Path.Combine(musicStoreOut, "spec-musicstore-orders-orderlifecycle.html"));
+                Assert.Contains("stateDiagram-v2", lifecycleSpec, StringComparison.Ordinal);
+                Assert.Contains("mermaid.esm.min.mjs", lifecycleSpec, StringComparison.Ordinal);
+
+                string lifecycleType = File.ReadAllText(Path.Combine(musicStoreOut, "MusicStore.Core.Orders.OrderLifecycle.html"));
+                Assert.Contains("stateDiagram-v2", lifecycleType, StringComparison.Ordinal);
+                Assert.Contains("mermaid.esm.min.mjs", lifecycleType, StringComparison.Ordinal);
             }
         }
         finally
@@ -392,6 +429,24 @@ public sealed class DocGeneratorTests
                 - Only: `pure`
                 ## Behavior
                 ### `Run(x: int) -> int`
+                - Returns `result == x`
+                """);
+            File.WriteAllText(Path.Combine(root, "GlobalRules.cs.v.md"), """
+                # GlobalRules
+                Top-level spec without namespace.
+                ## Permissions
+                - Only: `pure`
+                ## Behavior
+                ### `Id(x: int) -> int`
+                - Returns `result == x`
+                """);
+            File.WriteAllText(Path.Combine(root, "DotRules.cs.v.md"), """
+                # Acme.Core.DotRules
+                Dot-separated spec namespace.
+                ## Permissions
+                - Only: `pure`
+                ## Behavior
+                ### `Id(x: int) -> int`
                 - Returns `result == x`
                 """);
 
@@ -464,6 +519,9 @@ public sealed class DocGeneratorTests
             // `index.html` is STILL the overview landing page (not clobbered by `public sealed class index`).
             string indexHtml = File.ReadAllText(Path.Combine(outputDir, "index.html"));
             Assert.Contains("<h1>Edge Docs</h1>", indexHtml, StringComparison.Ordinal);
+            Assert.Contains("<span>(global)</span></summary>", indexHtml, StringComparison.Ordinal);
+            Assert.Contains("<span>Acme.Core</span></summary>", indexHtml, StringComparison.Ordinal);
+            Assert.Contains("title=\"Acme.Core.DotRules\">DotRules</a>", indexHtml, StringComparison.Ordinal);
 
             // Duplicate Rules.cs.v.md linked to their own respective specs!
             string ordersTypeHtml = File.ReadAllText(Path.Combine(outputDir, "Demo.Orders.OrdersRules.html"));

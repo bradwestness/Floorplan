@@ -40,9 +40,19 @@ internal static class DocRenderer
             WriteSafeFile(fullOutputDir, specPage.PageFileName, specHtml);
         }
 
+        var specsByPage = new Dictionary<string, SpecPageDoc>(StringComparer.OrdinalIgnoreCase);
+        foreach (SpecPageDoc specPage in model.Specs)
+        {
+            specsByPage.TryAdd(specPage.PageFileName, specPage);
+        }
+
         foreach (ApiTypeDoc type in model.Types)
         {
-            string typeHtml = RenderTypeHtml(model, type, assets);
+            SpecPageDoc? boundSpec = type.BoundSpecPageFileName is string specPageName
+                && specsByPage.TryGetValue(specPageName, out SpecPageDoc? foundSpec)
+                ? foundSpec
+                : null;
+            string typeHtml = RenderTypeHtml(model, type, boundSpec, assets);
             WriteSafeFile(fullOutputDir, type.FileName, LinkCrossReferences(typeHtml, typeLinks));
         }
 
@@ -212,7 +222,7 @@ internal static class DocRenderer
         return DocLayoutRenderer.WrapLayout(model, $"{specPage.Spec.Name} - {model.Title}", desc, specPage.PageFileName, assets, bodyHtml, hasMermaid);
     }
 
-    private static string RenderTypeHtml(DocSiteModel model, ApiTypeDoc type, DocPageAssets assets)
+    private static string RenderTypeHtml(DocSiteModel model, ApiTypeDoc type, SpecPageDoc? boundSpec, DocPageAssets assets)
     {
         var body = new StringBuilder();
         body.Append("<p class=\"crumb\"><a href=\"index.html\">Overview</a> / ")
@@ -238,12 +248,19 @@ internal static class DocRenderer
         }
 
         RenderXmlDocDetails(body, type.XmlDoc, isTypeLevel: true);
+
+        bool hasMermaid = boundSpec is not null && boundSpec.Spec.StateMachines.Count > 0;
+        if (hasMermaid && boundSpec is not null)
+        {
+            SpecDocRenderer.RenderStateMachines(body, boundSpec.Spec.StateMachines);
+        }
+
         RenderMemberSections(body, type.Members);
 
         string desc = !string.IsNullOrWhiteSpace(type.XmlDoc.SummaryPlain)
             ? type.XmlDoc.SummaryPlain
             : $"{type.Kind} {type.Name} in {model.Title}.";
-        return DocLayoutRenderer.WrapLayout(model, $"{type.Name} - {model.Title}", desc, type.FileName, assets, body.ToString(), includeMermaid: false);
+        return DocLayoutRenderer.WrapLayout(model, $"{type.Name} - {model.Title}", desc, type.FileName, assets, body.ToString(), includeMermaid: hasMermaid);
     }
 
     private static void RenderMemberSections(StringBuilder body, IReadOnlyList<ApiMemberDoc> members)

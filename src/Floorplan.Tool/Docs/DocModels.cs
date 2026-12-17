@@ -80,7 +80,36 @@ internal sealed record SpecPageDoc(
     string RelativePath,
     string PageFileName,
     FloorplanSpec Spec,
-    IReadOnlyList<string> BoundTypeFullNames);
+    IReadOnlyList<string> BoundTypeFullNames)
+{
+    public string Namespace => SplitSpecName(Spec.Name).Namespace;
+
+    public string ShortName => SplitSpecName(Spec.Name).ShortName;
+
+    private static (string Namespace, string ShortName) SplitSpecName(string rawName)
+    {
+        string trimmed = rawName.Trim().Trim('/');
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            return ("(global)", rawName);
+        }
+
+        int slash = trimmed.LastIndexOf('/');
+        if (slash > 0 && slash < trimmed.Length - 1)
+        {
+            string ns = trimmed[..slash].Replace('/', '.');
+            return (ns, trimmed[(slash + 1)..]);
+        }
+
+        int dot = trimmed.LastIndexOf('.');
+        if (dot > 0 && dot < trimmed.Length - 1)
+        {
+            return (trimmed[..dot], trimmed[(dot + 1)..]);
+        }
+
+        return ("(global)", trimmed);
+    }
+}
 
 /// <summary>
 /// Complete extracted model for generating a static Floorplan HTML documentation site.
