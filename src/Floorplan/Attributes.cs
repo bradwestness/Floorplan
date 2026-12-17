@@ -1,17 +1,19 @@
 namespace Floorplan;
 
 /// <summary>
-/// Marks a pure, value-oriented domain class or struct verified against a <c>*.cs.v.md</c> Floorplan specification.
-/// Ambient I/O, system clocks, randomness, and undeclared capabilities are forbidden inside marked types.
+/// Marks a class or struct governed by a <c>*.cs.v.md</c> Floorplan specification.
+/// The specification's <c>## Permissions</c> section determines whether the type is verified
+/// as a pure Z3-provable module (<c>- Only: pure</c>) or a capability-confined service
+/// (<c>- Only:</c> / <c>- Allow:</c> / <c>- Deny:</c> capabilities).
 /// </summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct, Inherited = false)]
-public sealed class FloorplanCoreAttribute : Attribute
+public sealed class FloorplanSpecAttribute : Attribute
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="FloorplanCoreAttribute"/> class.
+    /// Initializes a new instance of the <see cref="FloorplanSpecAttribute"/> class.
     /// </summary>
     /// <param name="specPath">Optional relative path to the governing <c>*.cs.v.md</c> specification.</param>
-    public FloorplanCoreAttribute(string? specPath = null)
+    public FloorplanSpecAttribute(string? specPath = null)
     {
         SpecPath = specPath;
     }
@@ -24,7 +26,7 @@ public sealed class FloorplanCoreAttribute : Attribute
 
 /// <summary>
 /// Marks a capability interface governed by a <c>*.cs.v.md</c> contract that bridges
-/// Floorplan shells to external .NET SDKs (such as EF Core, HTTP APIs, or storage).
+/// Floorplan-verified code to external .NET SDKs (such as EF Core, HTTP APIs, or storage).
 /// </summary>
 [AttributeUsage(AttributeTargets.Interface, Inherited = false)]
 public sealed class FloorplanCapabilityAttribute : Attribute
@@ -49,28 +51,6 @@ public sealed class FloorplanCapabilityAttribute : Attribute
     /// per-slice <c>## Permissions</c> analyzers (<c>FP0005</c>/<c>FP0006</c>).
     /// </summary>
     public string? Capability { get; init; }
-}
-
-/// <summary>
-/// Marks a capability-confined orchestration shell whose injected dependencies and side effects
-/// are governed by a <c>*.cs.v.md</c> Floorplan specification.
-/// </summary>
-[AttributeUsage(AttributeTargets.Class, Inherited = false)]
-public sealed class FloorplanShellAttribute : Attribute
-{
-    /// <summary>
-    /// Initializes a new instance of the <see cref="FloorplanShellAttribute"/> class.
-    /// </summary>
-    /// <param name="specPath">Optional relative path to the governing <c>*.cs.v.md</c> specification.</param>
-    public FloorplanShellAttribute(string? specPath = null)
-    {
-        SpecPath = specPath;
-    }
-
-    /// <summary>
-    /// Gets the optional relative path to the governing <c>*.cs.v.md</c> specification.
-    /// </summary>
-    public string? SpecPath { get; }
 }
 
 /// <summary>

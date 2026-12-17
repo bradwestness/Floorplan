@@ -73,7 +73,7 @@ public sealed class MultiCoreProjectGraphTests
 
                 namespace Acme.Domain;
 
-                [FloorplanCore("MoneyRules.cs.v.md")]
+                [FloorplanSpec("MoneyRules.cs.v.md")]
                 public static class MoneyRules
                 {
                     public static Money AddPositive(Money a, Money b)
@@ -129,7 +129,7 @@ public sealed class MultiCoreProjectGraphTests
 
                 namespace Acme.Billing;
 
-                [FloorplanCore("InvoiceRules.cs.v.md")]
+                [FloorplanSpec("InvoiceRules.cs.v.md")]
                 public static class InvoiceRules
                 {
                     public static Money ComputeTotal(Money subtotal, Money tax, bool waiveTax)
@@ -189,7 +189,7 @@ public sealed class MultiCoreProjectGraphTests
 
                 namespace Acme.App;
 
-                [FloorplanShell("CheckoutShell.cs.v.md")]
+                [FloorplanSpec("CheckoutShell.cs.v.md")]
                 public sealed class CheckoutShell(IFloorplanKeyValueStore db)
                 {
                     public long RecordInvoice(string id, long subtotalCents, long taxCents, bool waiveTax)
@@ -277,7 +277,7 @@ public sealed class MultiCoreProjectGraphTests
 
                 namespace Demo.Math;
 
-                [FloorplanCore("MathRules.cs.v.md")]
+                [FloorplanSpec("MathRules.cs.v.md")]
                 public static class MathRules
                 {
                     public static int AddUnbounded(int x, int y) => x + y;
@@ -314,7 +314,7 @@ public sealed class MultiCoreProjectGraphTests
 
                 namespace Demo.Caller;
 
-                [FloorplanCore("CallerRules.cs.v.md")]
+                [FloorplanSpec("CallerRules.cs.v.md")]
                 public static class CallerRules
                 {
                     public static int SumChecked(int x, int y) => MathRules.AddUnbounded(x, y);
@@ -369,7 +369,7 @@ public sealed class MultiCoreProjectGraphTests
             File.WriteAllText(Path.Combine(dirA, "ARules.g.cs"), """
                 using Floorplan;
                 namespace Cycle;
-                [FloorplanCore("ARules.cs.v.md")]
+                [FloorplanSpec("ARules.cs.v.md")]
                 public static class ARules { public static int Id(int x) => x; }
                 """);
 
@@ -429,7 +429,7 @@ public sealed class MultiCoreProjectGraphTests
 
             File.WriteAllText(Path.Combine(analyzerDir, "MyAnalyzer.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\" />");
             File.WriteAllText(Path.Combine(floorplanHostDir, "Floorplan.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\" />");
-            File.WriteAllText(Path.Combine(floorplanHostDir, "Attributes.cs"), "namespace Floorplan; public sealed class FloorplanCoreAttribute : System.Attribute {}");
+            File.WriteAllText(Path.Combine(floorplanHostDir, "Attributes.cs"), "namespace Floorplan; public sealed class FloorplanSpecAttribute : System.Attribute {}");
             File.WriteAllText(Path.Combine(goodDir, "GoodProj.csproj"), """
                 <Project Sdk="Microsoft.NET.Sdk">
                   <PropertyGroup>
@@ -458,7 +458,7 @@ public sealed class MultiCoreProjectGraphTests
             File.WriteAllText(Path.Combine(goodDir, "Good.g.cs"), """
                 using Floorplan;
                 namespace Good;
-                [FloorplanCore("Good.cs.v.md")]
+                [FloorplanSpec("Good.cs.v.md")]
                 public static class GoodRules { public static int Inc(int x) => x + 1; }
                 """);
 
@@ -532,7 +532,7 @@ public sealed class MultiCoreProjectGraphTests
 
                 namespace Demo;
 
-                [FloorplanShell("RunnerShell.cs.v.md")]
+                [FloorplanSpec("RunnerShell.cs.v.md")]
                 public sealed class RunnerShell
                 {
                     public int Run() => LeakyHelper.WriteAndReturn();
@@ -586,7 +586,7 @@ public sealed class MultiCoreProjectGraphTests
             File.WriteAllText(Path.Combine(sharpDir, "SharpRules.g.cs"), """
                 using Floorplan;
                 namespace Sharp;
-                [FloorplanCore("SharpRules.cs.v.md")]
+                [FloorplanSpec("SharpRules.cs.v.md")]
                 public static class SharpRules { public static int Double(int x) => x + x; }
                 """);
 
@@ -690,7 +690,7 @@ public sealed class MultiCoreProjectGraphTests
                 using Floorplan;
                 using Up;
                 namespace Broken;
-                [FloorplanCore("Down.cs.v.md")]
+                [FloorplanSpec("Down.cs.v.md")]
                 public static class DownRules { public static int CallUp(int x) => UpCode.Compute(x); }
                 """);
             VerifyReport brokenReport = await CoreProofRunner.VerifyDirectoryAsync(brokenDown, solver);
@@ -727,7 +727,7 @@ public sealed class MultiCoreProjectGraphTests
 
                 public readonly record struct Quantity(int Value);
 
-                [FloorplanShell("SharedHelper.cs.v.md")]
+                [FloorplanSpec("SharedHelper.cs.v.md")]
                 public sealed class SharedHelperShell(IFloorplanKeyValueStore db)
                 {
                     public void Record(string key, string val) => db.SetString(key, val);
@@ -782,7 +782,7 @@ public sealed class MultiCoreProjectGraphTests
 
                 namespace AppLib;
 
-                [FloorplanCore("QtyRules.cs.v.md")]
+                [FloorplanSpec("QtyRules.cs.v.md")]
                 public static class QtyRules
                 {
                     public static Quantity Bump(Quantity q) => new(q.Value + 1);
@@ -809,7 +809,7 @@ public sealed class MultiCoreProjectGraphTests
 
                 namespace AppLib;
 
-                [FloorplanShell("AppShell.cs.v.md")]
+                [FloorplanSpec("AppShell.cs.v.md")]
                 public sealed class AppShell(SharedHelperShell helper)
                 {
                     public int Save(string k)

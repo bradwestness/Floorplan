@@ -22,22 +22,22 @@ Floorplan recommends splitting every application into **two clean projects**:
 ```mermaid
 flowchart LR
   HTTP["HTTP Client"] --> Web["MusicStore.Web\n(Thin Composition Root & Adapters)"]
-  Web -->|"DI + Route Mapping"| Shell["MusicStoreShell\n[FloorplanShell]"]
-  Shell -->|"Boundary Validation"| Guards["Generated *Guards\n(Pricing / Inventory / Refund)"]
-  Shell -->|"Pure Decisions"| Cores["5 Verified Cores\n[FloorplanCore] (Z3-Proved)"]
-  Shell -->|"Scoped Interfaces (FP0004)"| Caps["[FloorplanCapability]\nIAlbumCatalog · IOrderRepository · IPaymentGateway"]
+  Web -->|"DI + Route Mapping"| Service["MusicStoreService\n[FloorplanSpec]"]
+  Service -->|"Boundary Validation"| Guards["Generated *Guards\n(Pricing / Inventory / Refund)"]
+  Service -->|"Pure Decisions"| Specs["5 Pure Verified Specs\n[FloorplanSpec] (Z3-Proved)"]
+  Service -->|"Scoped Interfaces (FP0004/FP0005)"| Caps["[FloorplanCapability]\nIAlbumCatalog · IOrderRepository · IPaymentGateway"]
   Web -.->|"Implements"| Caps
 ```
 
 1. **`src/MusicStore.Core/` — Verified Business-Logic Library (Zero Third-Party SDKs):**
    - References **only** `Floorplan` (attributes) and `Floorplan.Analyzers` (compile-time Roslyn checks + source generators).
-   - Holds pure value models (`Domain/`), all five `[FloorplanCore]` specs (`*.cs.v.md` → `*.g.cs`), `[FloorplanCapability]` interfaces (`Capabilities/`), and the `[FloorplanShell]` orchestrator (`Shell/MusicStoreShell.cs`).
+   - Holds pure value models (`Domain/`), all five pure `[FloorplanSpec]` rules (`*.cs.v.md` → `*.g.cs`), `[FloorplanCapability]` interfaces (`Capabilities/`), and the capability-confined `[FloorplanSpec]` service (`Services/MusicStoreService.cs`).
    - Because it has zero web, ORM, or cloud SDK dependencies, `dotnet fp verify src/MusicStore.Core` loads in milliseconds and proves every rule offline with Z3.
 2. **`src/MusicStore.Web/` — Thin ASP.NET Core Host & Infrastructure Adapters:**
    - Owns `Program.cs` (9 lines), Minimal API route bindings (`MusicStoreEndpoints.cs`), DI wiring, and thin human-reviewed implementations of the capability interfaces (`Infrastructure/InMemoryAlbumCatalog.cs`, `InMemoryOrderRepository.cs`, `FakePaymentGateway.cs`—where a production app would plug in EF Core, Stripe, or Redis).
-   - Contains **zero business rules**: every validation, pricing calculation, state transition, refund check, and receipt checksum delegates directly to `MusicStoreShell`.
+   - Contains **zero business rules**: every validation, pricing calculation, state transition, refund check, and receipt checksum delegates directly to `MusicStoreService`.
 3. **`tests/MusicStore.Tests/` — Zero-Boilerplate Example Tests + Integration Tests:**
-   - Includes `src/MusicStore.Core/**/*.cs.v.md` as `<AdditionalFiles>`. Because xUnit is referenced, `FloorplanSpecGenerator` automatically emits a `[Fact]` for every Markdown example table row across all five specs—leaving hand-written tests focused solely on end-to-end shell orchestration (`MusicStoreShellTests.cs`) and HTTP wiring (`MusicStoreWebTests.cs`).
+   - Includes `src/MusicStore.Core/**/*.cs.v.md` as `<AdditionalFiles>`. Because xUnit is referenced, `FloorplanSpecGenerator` automatically emits a `[Fact]` for every Markdown example table row across all five pure specs—leaving hand-written tests focused solely on end-to-end service orchestration (`MusicStoreServiceTests.cs`) and HTTP wiring (`MusicStoreWebTests.cs`).
 
 ---
 
@@ -68,9 +68,9 @@ samples/MusicStore/
 │   │   ├── Domain/
 │   │   │   ├── Models.cs                     # readonly record structs & enums
 │   │   │   └── Outcomes.cs                   # CheckoutOutcome, TransitionOutcome, RefundOutcome
-│   │   └── Shell/
-│   │       ├── MusicStoreShell.cs.v.md       # Per-slice ## Permissions contract (FP0005)
-│   │       └── MusicStoreShell.cs            # [FloorplanShell("MusicStoreShell.cs.v.md")] orchestrator
+│   │   └── Services/
+│   │       ├── MusicStoreService.cs.v.md     # Per-slice ## Permissions contract (FP0005)
+│   │       └── MusicStoreService.cs          # [FloorplanSpec("MusicStoreService.cs.v.md")] service
 │   └── MusicStore.Web/
 │       ├── Infrastructure/                   # Human-reviewed capability adapters
 │       │   ├── InMemoryAlbumCatalog.cs
@@ -80,7 +80,7 @@ samples/MusicStore/
 │       └── Program.cs                        # 9-line composition root
 └── tests/
     └── MusicStore.Tests/
-        ├── MusicStoreShellTests.cs           # Shell workflow & rollback tests
+        ├── MusicStoreServiceTests.cs         # Service workflow & rollback tests
         └── MusicStoreWebTests.cs             # Minimal API HTTP tests
 ```
 
@@ -88,9 +88,9 @@ samples/MusicStore/
 
 ---
 
-## 3. Inside the Five Verified Pure Cores
+## 3. Inside the Five Pure Verified Specs
 
-Each `[FloorplanCore]` slice in `MusicStore.Core` exercises a distinct part of `verifiedmark-dotnet/0.1`, enforced statically by `FP0002`–`FP0004` (zero ambient I/O, clock, or randomness) and proved across all inputs by Z3:
+Each pure `[FloorplanSpec]` slice (`- Only: pure`) in `MusicStore.Core` exercises a distinct part of `verifiedmark-dotnet/0.1`, enforced statically by `FP0002`–`FP0005` (zero ambient I/O, clock, or randomness) and proved across all inputs by Z3:
 
 | Spec (`*.cs.v.md`) | Verification Features Demonstrated | Key Contracts Proved |
 | :--- | :--- | :--- |
@@ -134,13 +134,13 @@ In `RefundRules.g.cs`, `CanRefund` calls `OrderLifecycle.IsRefundableState(order
 
 ---
 
-## 4. How the Shell, Generated `*Guards`, and Web Host Fit Together
+## 4. How the Capability-Confined Service, Generated `*Guards`, and Web Host Fit Together
 
-Pure cores prove properties **assuming their `- Given` preconditions hold**. In a real HTTP API, incoming payloads are untrusted—so `MusicStoreShell` bridges untrusted input to verified cores using **source-generated `*Guards`** emitted automatically by `FloorplanSpecGenerator`:
+Pure specs prove properties **assuming their `- Given` preconditions hold**. In a real HTTP API, incoming payloads are untrusted—so `MusicStoreService` bridges untrusted input to verified rules using **source-generated `*Guards`** emitted automatically by `FloorplanSpecGenerator`:
 
 ```csharp
-[FloorplanShell]
-public sealed class MusicStoreShell(
+[FloorplanSpec("MusicStoreService.cs.v.md")]
+public sealed class MusicStoreService(
     IAlbumCatalog catalog,
     IOrderRepository orders,
     IPaymentGateway payments,
@@ -178,9 +178,9 @@ public sealed class MusicStoreShell(
 ```
 
 Notice what the compiler enforces at every step:
-- **`FP0004` on `MusicStoreShell`:** If an agent tries to inject `HttpClient`, `DbContext`, or `ILogger<T>` directly into `MusicStoreShell`, the build fails at compile time. Side effects must cross an explicit `[FloorplanCapability]` interface (`IAlbumCatalog`, `IOrderRepository`, `IPaymentGateway`) or `TimeProvider`.
+- **`FP0004` & `FP0005` on `MusicStoreService`:** If an agent tries to inject `HttpClient`, `DbContext`, or `ILogger<T>` directly into `MusicStoreService`—or injects a capability not listed in `MusicStoreService.cs.v.md`'s `## Permissions`—the build fails at compile time. Side effects must cross an explicit `[FloorplanCapability]` interface (`IAlbumCatalog`, `IOrderRepository`, `IPaymentGateway`) or `TimeProvider`.
 - **No duplicate guard boilerplate:** `PricingRulesGuards`, `InventoryRulesGuards`, and `RefundRulesGuards` are regenerated automatically from the `- Given` clauses in `*.cs.v.md`. If a human tightens `- Given \`1 <= quote.Quantity <= 50\`` to `<= 25`, the runtime guard updates immediately on the next build.
-- **9-line `Program.cs`:** `MusicStore.Web/Program.cs` just wires DI (`AddMusicStoreServices`) and maps HTTP routes (`MapMusicStoreEndpoints`) to `MusicStoreShell`. Zero pricing, inventory, or refund logic lives in the web layer.
+- **9-line `Program.cs`:** `MusicStore.Web/Program.cs` just wires DI (`AddMusicStoreServices`) and maps HTTP routes (`MapMusicStoreEndpoints`) to `MusicStoreService`. Zero pricing, inventory, or refund logic lives in the web layer.
 
 ---
 

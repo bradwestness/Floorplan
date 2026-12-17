@@ -8,9 +8,9 @@ namespace Floorplan.Analyzers;
 
 /// <summary>
 /// Roslyn analyzer (<c>FP0005</c>) enforcing per-slice <c>## Permissions</c> rules on
-/// <c>[FloorplanShell("Spec.cs.v.md")]</c> types (and derived subclasses)—including injected
+/// <c>[FloorplanSpec("Spec.cs.v.md")]</c> types (and derived subclasses)—including injected
 /// <c>[FloorplanCapability]</c> interfaces, generic/array/field/property/method capabilities,
-/// <c>TimeProvider</c>, transitive <c>[FloorplanShell]</c> dependencies, and ambient BCL calls.
+/// <c>TimeProvider</c>, transitive <c>[FloorplanSpec]</c> dependencies, and ambient BCL calls.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class FloorplanPermissionsAnalyzer : DiagnosticAnalyzer

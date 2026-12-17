@@ -247,7 +247,7 @@
 
           <div class="sheet-header">
             <span class="sheet-code">SHEET A-01 // ARCHITECTURE</span>
-            <h2>Three-Tier Verification Architecture</h2>
+            <h2>Spec &amp; Capability Verification Architecture</h2>
             <p class="section-lead">
               Keep everyday NuGet SDKs (EF Core, Stripe, Azure, ASP.NET Core) in tiny human-reviewed adapters while
               agents safely build business logic inside mechanically verified <code>*.g.cs</code> boundaries.
@@ -258,7 +258,7 @@
             <article class="card">
               <div class="card-head">
                 <svg class="card-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
-                <h3>Z3-Proved <code>[FloorplanCore]</code></h3>
+                <h3>Z3-Proved <code>[FloorplanSpec]</code></h3>
               </div>
               <p>
                 Lowers pure C# methods via Roslyn <code>IOperation</code> to SMT-LIB2 and proves contracts in
@@ -286,9 +286,9 @@
                 <h3>Roslyn Boundary Analyzers</h3>
               </div>
               <p>
-                <code>FP0001</code>&ndash;<code>FP0004</code> run on both hand-authored and <code>*.g.cs</code> files:
+                <code>FP0001</code>&ndash;<code>FP0006</code> run on both hand-authored and <code>*.g.cs</code> files:
                 forbidding ambient clock/IO escapes (<code>DateTime.UtcNow</code>, <code>File</code>, <code>HttpClient</code>),
-                non-provable datatypes in cores, and raw SDK injection into <code>[FloorplanShell]</code>.
+                non-provable datatypes in pure specs, and undeclared SDK injection outside <code>[FloorplanCapability]</code>.
               </p>
             </article>
 
@@ -388,7 +388,7 @@
 
 <span class="tok-kw">namespace</span> Commerce;
 
-[<span class="tok-ty">FloorplanCore</span>(<span class="tok-str">"CheckoutRules.cs.v.md"</span>)]
+[<span class="tok-ty">FloorplanSpec</span>(<span class="tok-str">"CheckoutRules.cs.v.md"</span>)]
 <span class="tok-kw">public static class</span> <span class="tok-ty">CheckoutRules</span>
 {
     <span class="tok-kw">public static bool</span> <span class="tok-fn">CanRefund</span>(

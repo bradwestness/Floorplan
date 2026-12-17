@@ -7,7 +7,7 @@ namespace Floorplan.Tool.Verification;
 
 /// <summary>
 /// Uses Z3 to prove whether a surviving mutant is semantically equivalent to the original
-/// <c>[FloorplanCore]</c> method across all inputs satisfying the spec's <c>Given</c>
+/// pure <c>[FloorplanSpec]</c> method across all inputs satisfying the spec's <c>Given</c>
 /// preconditions and <c>## Invariants</c>.
 /// </summary>
 internal static class MutationEquivalenceProver

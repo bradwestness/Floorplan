@@ -6,7 +6,7 @@ using Floorplan;
 
 namespace MusicStore.Core.Catalog;
 
-[FloorplanCore("InventoryRules.cs.v.md")]
+[FloorplanSpec("InventoryRules.cs.v.md")]
 public static class InventoryRules
 {
     public static bool CanReserve(int stockCount, int requestedQty, int maxPerOrder)

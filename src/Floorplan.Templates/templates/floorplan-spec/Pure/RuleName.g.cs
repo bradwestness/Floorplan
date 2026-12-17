@@ -6,7 +6,7 @@ using Floorplan;
 
 namespace __SpecNs__;
 
-[FloorplanCore("__SpecFile__.cs.v.md")]
+[FloorplanSpec("__SpecFile__.cs.v.md")]
 public static class __RuleType__
 {
     public static int ClampScore(int value, int maxScore)

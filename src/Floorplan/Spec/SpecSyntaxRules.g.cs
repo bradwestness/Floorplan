@@ -9,7 +9,7 @@ namespace Floorplan.Spec;
 /// <summary>
 /// Floorplan-verified syntax classification and bounds predicates for <c>*.cs.v.md</c> parsing and workspace discovery.
 /// </summary>
-[FloorplanCore("SpecSyntaxRules.cs.v.md")]
+[FloorplanSpec("SpecSyntaxRules.cs.v.md")]
 public static class SpecSyntaxRules
 {
     /// <summary>

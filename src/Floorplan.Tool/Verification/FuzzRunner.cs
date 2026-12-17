@@ -17,7 +17,7 @@ internal sealed record FuzzFailure(
 
 /// <summary>
 /// Executes VerifiedMark Level 2 <c>#### Fuzz (N runs, ...)</c> properties deterministically
-/// against compiled <c>[FloorplanCore]</c> types with endpoint coverage and concrete witness reporting.
+/// against compiled pure <c>[FloorplanSpec]</c> types with endpoint coverage and concrete witness reporting.
 /// </summary>
 internal static class FuzzRunner
 {

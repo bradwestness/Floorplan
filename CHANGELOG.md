@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Unified `[FloorplanSpec]` & `[FloorplanCapability]` Attribute Model (Breaking):**
+  - Replaced `[FloorplanCore]` and `[FloorplanShell]` with a single `[FloorplanSpec("...")]` attribute alongside `[FloorplanCapability]`, making each specification's `## Permissions` section (`- Only: pure` vs. capability grants) the single source of truth for Roslyn analyzers (`FP0001`–`FP0006`), `FloorplanSpecGenerator`, `dotnet fp verify`, and `dotnet fp doc`.
+  - Extended transitive ambient host escape scanning (`AmbientHostEscapeScanner`) to pure `[FloorplanSpec]` types before in-process example, fuzz, scenario, and simulation execution.
+  - Renamed `MusicStoreShell` → `MusicStoreService` (`samples/MusicStore`), `CatalogShell` → `CatalogService` (`floorplan-web` template), and `floorplan-spec --kind pure|service`.
+
 ### Added
 - **Collapsible Spec Namespaces, Bound-Type Mermaid Diagrams, & Live MusicStore Docs (`dotnet fp doc`):**
   - Grouped `*.cs.v.md` specifications in the `dotnet fp doc` sidebar into collapsible namespace sections (e.g., `MusicStore.Orders` → `OrderLifecycle`), matching the C# **Namespaces** sidebar structure.

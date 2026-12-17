@@ -41,7 +41,7 @@ internal static class WorkspaceLoader
             ? "FloorplanVerifiedCore"
             : assemblyName;
         var excludedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (RuntimeMarkerInspector.DefinesNamespaceType(trees, "Floorplan", "FloorplanCoreAttribute"))
+        if (RuntimeMarkerInspector.DefinesNamespaceType(trees, "Floorplan", "FloorplanSpecAttribute"))
         {
             excludedNames.Add("Floorplan");
         }

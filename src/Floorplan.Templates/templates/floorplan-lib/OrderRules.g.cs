@@ -6,7 +6,7 @@ using Floorplan;
 
 namespace __RootNs__;
 
-[FloorplanCore("OrderRules.cs.v.md")]
+[FloorplanSpec("OrderRules.cs.v.md")]
 public static class OrderRules
 {
     public static long ApplyDiscount(long subtotalCents, int discountPercent)

@@ -50,6 +50,28 @@ internal sealed class SpecPermissionsModel : IEquatable<SpecPermissionsModel>
         }
     }
 
+    public bool IsPure
+    {
+        get
+        {
+            if (string.Equals(Mode, "deny", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            foreach (string item in Allowed)
+            {
+                if (!string.Equals(item, "pure", StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(item, "none", StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+    }
+
     public bool Equals(SpecPermissionsModel? other)
     {
         return other is not null

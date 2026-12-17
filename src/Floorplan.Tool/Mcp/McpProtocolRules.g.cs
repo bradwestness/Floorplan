@@ -81,7 +81,7 @@ public enum McpGuideTopic
 /// <summary>
 /// Floorplan-verified routing, canonical report stage mapping, and monotonic overflow rules for <c>dotnet fp mcp</c>.
 /// </summary>
-[FloorplanCore("McpProtocolRules.cs.v.md")]
+[FloorplanSpec("McpProtocolRules.cs.v.md")]
 public static class McpProtocolRules
 {
     /// <summary>

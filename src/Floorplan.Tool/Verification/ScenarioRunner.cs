@@ -45,7 +45,7 @@ internal sealed class ScenarioExecutionState(
 
 /// <summary>
 /// Executes VerifiedMark Core v0.1 Level 2 <c>#### Scenario:</c> blocks against compiled
-/// <c>[FloorplanCore]</c> and <c>[FloorplanShell]</c> types inside isolated Faultline
+/// <c>[FloorplanSpec]</c> types inside isolated Faultline
 /// <see cref="FaultlineVirtualHost"/> instances.
 /// </summary>
 internal static class ScenarioRunner

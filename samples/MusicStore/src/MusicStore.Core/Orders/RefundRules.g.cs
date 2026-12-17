@@ -10,7 +10,7 @@ namespace MusicStore.Core.Orders;
 /// <summary>
 /// Pure refund authorization and balance rules verified against <c>RefundRules.cs.v.md</c>.
 /// </summary>
-[FloorplanCore("RefundRules.cs.v.md")]
+[FloorplanSpec("RefundRules.cs.v.md")]
 public static class RefundRules
 {
     public static bool CanRefund(StoreActor actor, OrderSnapshot order, decimal amount)

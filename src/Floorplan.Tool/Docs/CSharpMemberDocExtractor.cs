@@ -214,8 +214,7 @@ internal static class FloorplanAttributeExtractor
 {
     private static readonly HashSet<string> BadgeAttributes = new(StringComparer.Ordinal)
     {
-        "FloorplanCore",
-        "FloorplanShell",
+        "FloorplanSpec",
         "FloorplanCapability",
         "FloorplanEndpoint",
         "FloorplanUnchecked",
@@ -249,7 +248,7 @@ internal static class FloorplanAttributeExtractor
             foreach (AttributeSyntax attr in list.Attributes)
             {
                 string shortName = NormalizeAttributeName(attr.Name.ToString());
-                if (shortName is not ("FloorplanCore" or "FloorplanShell"))
+                if (!string.Equals(shortName, "FloorplanSpec", StringComparison.Ordinal))
                 {
                     continue;
                 }

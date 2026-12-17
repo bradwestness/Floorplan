@@ -76,7 +76,7 @@ public sealed class NullableLoweringTests
 
                 public enum NullableStatus { Draft, Confirmed }
 
-                [FloorplanCore("NullableCore.cs.v.md")]
+                [FloorplanSpec("NullableCore.cs.v.md")]
                 public static class NullableCore
                 {
                     public static int ClampWithCap(int qty, int? cap)
@@ -171,7 +171,7 @@ public sealed class NullableLoweringTests
 
                 namespace Demo;
 
-                [FloorplanCore("UnsafeNullable.cs.v.md")]
+                [FloorplanSpec("UnsafeNullable.cs.v.md")]
                 public static class UnsafeNullable
                 {
                     public static int BadProp(int? x) => x.Value;
@@ -243,7 +243,7 @@ public sealed class NullableLoweringTests
 
                 namespace Demo;
 
-                [FloorplanCore("LiftedOps.cs.v.md")]
+                [FloorplanSpec("LiftedOps.cs.v.md")]
                 public static class LiftedOps
                 {
                     public static int? LiftedDiv(int? a, int? b) => a / b;
@@ -276,7 +276,7 @@ public sealed class NullableLoweringTests
 
                 namespace Demo;
 
-                [FloorplanCore("LiftedBitVec.cs.v.md")]
+                [FloorplanSpec("LiftedBitVec.cs.v.md")]
                 public static class LiftedBitVec
                 {
                     public static int? MaskOrNull(int? a, int? b) => (~a) & b;
@@ -332,7 +332,7 @@ public sealed class NullableLoweringTests
 
                 namespace Demo;
 
-                [FloorplanCore("NullablePatterns.cs.v.md")]
+                [FloorplanSpec("NullablePatterns.cs.v.md")]
                 public static class NullablePatterns
                 {
                     public static int SwitchExhaustive(int? x) => x switch
@@ -388,7 +388,7 @@ public sealed class NullableLoweringTests
 
                 namespace Demo;
 
-                [FloorplanCore("NullablePatterns.cs.v.md")]
+                [FloorplanSpec("NullablePatterns.cs.v.md")]
                 public static class NullablePatterns
                 {
                     public static int MissingNullSwitch(int? x) => x switch
@@ -432,7 +432,7 @@ public sealed class NullableLoweringTests
 
             namespace Demo;
 
-            [FloorplanCore("NullableGuards.cs.v.md")]
+            [FloorplanSpec("NullableGuards.cs.v.md")]
             public static class NullableGuards
             {
                 public static int Clamp(int qty, int? cap, int? other) => cap.HasValue && qty > cap.Value ? cap.Value : qty;
@@ -444,7 +444,7 @@ public sealed class NullableLoweringTests
             .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
             .Select(static path => (MetadataReference)MetadataReference.CreateFromFile(path))
             .ToList();
-        references.Add(MetadataReference.CreateFromFile(typeof(FloorplanCoreAttribute).Assembly.Location));
+        references.Add(MetadataReference.CreateFromFile(typeof(FloorplanSpecAttribute).Assembly.Location));
 
         CSharpCompilation compilation = CSharpCompilation.Create(
             assemblyName: "FloorplanNullableGuardTest_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
@@ -543,7 +543,7 @@ public sealed class NullableLoweringTests
 
             namespace Demo;
 
-            [FloorplanCore("UnguardedValueGuard.cs.v.md")]
+            [FloorplanSpec("UnguardedValueGuard.cs.v.md")]
             public static class UnguardedValueGuard
             {
                 public static int CheckVal(int? cap) => cap.GetValueOrDefault();
@@ -643,7 +643,7 @@ public sealed class NullableLoweringTests
 
                 namespace Demo;
 
-                [FloorplanCore("AuditPass.cs.v.md")]
+                [FloorplanSpec("AuditPass.cs.v.md")]
                 public static class AuditPass
                 {
                     public static decimal CoalesceIntToDecimal(int? a, decimal fallback) => a ?? fallback;
@@ -699,7 +699,7 @@ public sealed class NullableLoweringTests
 
                 namespace Demo;
 
-                [FloorplanCore("AuditShift64.cs.v.md")]
+                [FloorplanSpec("AuditShift64.cs.v.md")]
                 public static class AuditShift64
                 {
                     public static long? ShiftLeftOne(long? x) => x << 1;
@@ -759,7 +759,7 @@ public sealed class NullableLoweringTests
 
                 public readonly record struct FlagStruct(bool HasValue);
 
-                [FloorplanCore("AuditReject.cs.v.md")]
+                [FloorplanSpec("AuditReject.cs.v.md")]
                 public static class AuditReject
                 {
                     public static int? C1UnwrapDefault() => (int)default(int?);
@@ -801,7 +801,7 @@ public sealed class NullableLoweringTests
 
                 public enum BvKind { Zero = 0, One = 1 }
 
-                [FloorplanCore("AuditBvReject.cs.v.md")]
+                [FloorplanSpec("AuditBvReject.cs.v.md")]
                 public static class AuditBvReject
                 {
                     public static BvKind? M11EnumArith(BvKind? e, int? x) => e + x;

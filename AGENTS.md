@@ -12,7 +12,7 @@ Guidance for AI agents and contributors working in this repository.
 
 ## Repository Layout
 
-- `src/Floorplan/` — Core library (`Floorplan` NuGet package, `net10.0;net11.0`). Zero third-party runtime dependencies (BCL only). Contains `*.cs.v.md` parser (`Spec/`), contract AST / SMT-LIB2 encoder / Z3 solver (`Verification/`), `[FloorplanCore]` / `[FloorplanCapability]` / `[FloorplanShell]` attributes, and self-verified modules (`Verification/BudgetRules.cs.v.md` → `BudgetRules.g.cs`). Self-hosts `Floorplan.Analyzers` at compile time.
+- `src/Floorplan/` — Core library (`Floorplan` NuGet package, `net10.0;net11.0`). Zero third-party runtime dependencies (BCL only). Contains `*.cs.v.md` parser (`Spec/`), contract AST / SMT-LIB2 encoder / Z3 solver (`Verification/`), `[FloorplanSpec]` / `[FloorplanCapability]` attributes, and self-verified modules (`Verification/BudgetRules.cs.v.md` → `BudgetRules.g.cs`). Self-hosts `Floorplan.Analyzers` at compile time.
 - `src/Floorplan.Analyzers/` — `netstandard2.0` Roslyn analyzers (`FP0001`–`FP0004`) and incremental source generator (`FloorplanSpecGenerator`) packaged as a `DevelopmentDependency` (`Floorplan.Analyzers` NuGet package). Includes `buildTransitive/Floorplan.Analyzers.props` to auto-register `**/*.cs.v.md` as `AdditionalFiles`.
 - `src/Floorplan.Tool/` — Global/local .NET CLI tool (`Floorplan.Tool`, command `dotnet-fp` / `dotnet fp`) providing `init` (including `--mcp`), `guide`, `verify` (Roslyn boundary/permission checks + Z3 proofs + Markdown example execution), `parse`, `check`, and `mcp`.
 - `src/Floorplan.Templates/` — `dotnet new` template pack (`Floorplan.Templates` NuGet package) providing `floorplan-lib`, `floorplan-web`, and `floorplan-spec`.
@@ -46,7 +46,7 @@ Guidance for AI agents and contributors working in this repository.
    - Generated `*.g.cs` output, JSON AST serialization, SMT-LIB2 emission, and proof caches must be 100% deterministic across OSes and runs.
    - Never rely on fixed `Thread.Sleep` / `Task.Delay` assertions in tests.
 7. **Spec-first workflow (`*.cs.v.md` before `*.g.cs`):**
-   - Whenever adding or changing observable behavior of any Floorplan-verified core (`BudgetRules`, `SmtSortRules`, `SpecSyntaxRules`, `Z3OutputRules`, `CliRoutingRules`, `MusicStore.Core`, or any new `[FloorplanCore]` slice), **update its `*.cs.v.md` specification first** (contracts, permissions, constants, invariants, overflow mode, FSMs, examples/fuzz) before editing `*.g.cs`, and verify with `dotnet fp verify`.
+   - Whenever adding or changing observable behavior of any Floorplan-verified spec (`BudgetRules`, `SmtSortRules`, `SpecSyntaxRules`, `Z3OutputRules`, `CliRoutingRules`, `MusicStore.Core`, or any new `[FloorplanSpec]` slice), **update its `*.cs.v.md` specification first** (contracts, permissions, constants, invariants, overflow mode, FSMs, examples/fuzz) before editing `*.g.cs`, and verify with `dotnet fp verify`.
    - Prefer moving pure decision/classification/validation logic inside `Floorplan` and `Floorplan.Tool` into self-verified `*.cs.v.md` → `*.g.cs` cores wherever practical.
    - If `*.cs.v.md` (or VerifiedMark Core `v0.1` / `verifiedmark-dotnet/0.1`) cannot yet express a behavioral contract, explicitly flag that spec-language gap to the user rather than silently relying on out-of-band unit tests.
 8. **Post-feature dogfooding retrospective & upstream feedback:**

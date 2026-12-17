@@ -19,7 +19,7 @@ public sealed class AnalyzerAndGeneratorTests
 
             namespace Sample;
 
-            [FloorplanCore("RefundRules.cs.v.md")]
+            [FloorplanSpec("RefundRules.cs.v.md")]
             public static class RefundRules
             {
                 public static DateTime GetBadTimestamp() => DateTime.UtcNow;
@@ -58,7 +58,7 @@ public sealed class AnalyzerAndGeneratorTests
 
             namespace Sample;
 
-            [FloorplanCore]
+            [FloorplanSpec]
             public static class RefundRules
             {
                 public static bool CanRefund(long amount, long remaining) => amount > 0 && amount <= remaining;
@@ -215,7 +215,7 @@ public sealed class AnalyzerAndGeneratorTests
         [
             MetadataReference.CreateFromFile(typeof(object).Assembly.Location),
             MetadataReference.CreateFromFile(typeof(Console).Assembly.Location),
-            MetadataReference.CreateFromFile(typeof(FloorplanCoreAttribute).Assembly.Location),
+            MetadataReference.CreateFromFile(typeof(FloorplanSpecAttribute).Assembly.Location),
         ];
 
         string runtimeDir = Path.GetDirectoryName(typeof(object).Assembly.Location)!;

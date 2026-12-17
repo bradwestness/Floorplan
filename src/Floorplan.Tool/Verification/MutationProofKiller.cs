@@ -59,8 +59,8 @@ internal static class MutationProofKiller
         CoreMutationProofContext ctx,
         Z3Solver solver)
     {
-        Dictionary<string, CoreBinding> mutatedCores = CoreDiscovery.DiscoverFloorplanCores(mutated);
-        if (!mutatedCores.TryGetValue(target.SpecFileName, out CoreBinding? mutatedCore))
+        CoreBinding? mutatedCore = CoreDiscovery.FindBindingByMetadataName(mutated, target.TypeFullName);
+        if (mutatedCore is null)
         {
             return false;
         }
@@ -130,8 +130,8 @@ internal static class MutationProofKiller
             return false;
         }
 
-        Dictionary<string, CoreBinding> mutatedCores = CoreDiscovery.DiscoverFloorplanCores(mutatedCompilation);
-        if (!mutatedCores.TryGetValue(target.SpecFileName, out CoreBinding? mutatedCore))
+        CoreBinding? mutatedCore = CoreDiscovery.FindBindingByMetadataName(mutatedCompilation, target.TypeFullName);
+        if (mutatedCore is null)
         {
             return false;
         }

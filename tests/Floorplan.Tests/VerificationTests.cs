@@ -7,6 +7,7 @@ using Floorplan.Verification;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Text;
 
 namespace Floorplan.Tests;
 
@@ -142,7 +143,7 @@ public sealed class VerificationTests
 
                 namespace Billing;
 
-                [FloorplanCore("Discount.cs.v.md")]
+                [FloorplanSpec("Discount.cs.v.md")]
                 public static class Discount
                 {
                     public static int ApplyDiscount(int price, int percent)
@@ -222,7 +223,7 @@ public sealed class VerificationTests
 
             public struct MutableStruct { public int X; }
 
-            [FloorplanCore("Core.cs.v.md")]
+            [FloorplanSpec("Core.cs.v.md")]
             public sealed class BadCore
             {
                 private readonly List<int> _items = [];
@@ -234,7 +235,7 @@ public sealed class VerificationTests
                 public Money GoodReturn(Money m, ReadOnlySpan<int> span, int? opt) => m;
             }
 
-            [FloorplanShell("Shell.cs.v.md")]
+            [FloorplanSpec("Shell.cs.v.md")]
             public sealed class MixedShell
             {
                 public MixedShell(IOrderStore okStore, TimeProvider clock, FakeDbContext badDb, IUntrustedService badSvc) { }
@@ -247,7 +248,7 @@ public sealed class VerificationTests
             MetadataReference.CreateFromFile(typeof(object).Assembly.Location),
             MetadataReference.CreateFromFile(typeof(List<int>).Assembly.Location),
             MetadataReference.CreateFromFile(typeof(TimeProvider).Assembly.Location),
-            MetadataReference.CreateFromFile(typeof(FloorplanCoreAttribute).Assembly.Location),
+            MetadataReference.CreateFromFile(typeof(FloorplanSpecAttribute).Assembly.Location),
         ];
 
         string runtimeDir = Path.GetDirectoryName(typeof(object).Assembly.Location) ?? string.Empty;
@@ -263,8 +264,13 @@ public sealed class VerificationTests
             references,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
+        var additionalFiles = ImmutableArray.Create<AdditionalText>(
+            new InlineAdditionalText("Core.cs.v.md", "# Sample/Core\n## Permissions\n- Only: `pure`\n"),
+            new InlineAdditionalText("Shell.cs.v.md", "# Sample/Shell\n## Permissions\n- Only: `IOrderStore`, `clock`\n"));
+
         CompilationWithAnalyzers withAnalyzers = compilation.WithAnalyzers(
-            ImmutableArray.Create<DiagnosticAnalyzer>(new FloorplanBoundaryAnalyzer()));
+            ImmutableArray.Create<DiagnosticAnalyzer>(new FloorplanBoundaryAnalyzer()),
+            new AnalyzerOptions(additionalFiles));
 
         ImmutableArray<Diagnostic> diagnostics = await withAnalyzers.GetAnalyzerDiagnosticsAsync();
 
@@ -329,7 +335,7 @@ public sealed class VerificationTests
 
                 namespace Sample;
 
-                [FloorplanCore("MathCore.cs.v.md")]
+                [FloorplanSpec("MathCore.cs.v.md")]
                 public static class MathCore
                 {
                     public static int Abs(int x) => x >= 0 ? x : -x;
@@ -412,7 +418,7 @@ public sealed class VerificationTests
 
                 namespace Sample;
 
-                [FloorplanCore("Faulty.cs.v.md")]
+                [FloorplanSpec("Faulty.cs.v.md")]
                 public static class Faulty
                 {
                     public static int WrongArity(int a) => a;
@@ -477,6 +483,322 @@ public sealed class VerificationTests
 
         var cap = new FloorplanCapabilityAttribute("Store.cs.v.md");
         Assert.Equal("Store.cs.v.md", cap.SpecPath);
+
+        var specAttr = new FloorplanSpecAttribute("Rules.cs.v.md");
+        Assert.Equal("Rules.cs.v.md", specAttr.SpecPath);
+    }
+
+    [Fact]
+    public async Task UnifiedFloorplanSpecAttribute_SwitchesPureVsCapabilityModeFromSpecPermissions()
+    {
+        const string source = """
+            using System;
+            using Floorplan;
+
+            namespace Sample;
+
+            [FloorplanCapability(Capability = "db")]
+            public interface IStore { void Save(); }
+
+            [FloorplanSpec("Pure.cs.v.md")]
+            public sealed class PureRules
+            {
+                public static DateTime BadClock() => DateTime.UtcNow;
+                public static object BadType(object x) => x;
+            }
+
+            [FloorplanSpec("Service.cs.v.md")]
+            public sealed class OrderService(IStore store)
+            {
+                public object Run()
+                {
+                    store.Save();
+                    return DateTime.UtcNow;
+                }
+            }
+            """;
+
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(source, path: "Unified.g.cs");
+        MetadataReference[] references =
+        [
+            MetadataReference.CreateFromFile(typeof(object).Assembly.Location),
+            MetadataReference.CreateFromFile(typeof(FloorplanSpecAttribute).Assembly.Location),
+        ];
+        string runtimeDir = Path.GetDirectoryName(typeof(object).Assembly.Location) ?? string.Empty;
+        string systemRuntime = Path.Combine(runtimeDir, "System.Runtime.dll");
+        if (File.Exists(systemRuntime))
+        {
+            references = [.. references, MetadataReference.CreateFromFile(systemRuntime)];
+        }
+
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "UnifiedModeTest",
+            [tree],
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        var additionalFiles = ImmutableArray.Create<AdditionalText>(
+            new InlineAdditionalText("Pure.cs.v.md", "# Sample/Pure\n## Permissions\n- Only: `pure`\n"),
+            new InlineAdditionalText("Service.cs.v.md", "# Sample/Service\n## Permissions\n- Only: `db`, `clock`\n"));
+
+        CompilationWithAnalyzers withAnalyzers = compilation.WithAnalyzers(
+            ImmutableArray.Create<DiagnosticAnalyzer>(
+                new FloorplanCapabilityAnalyzer(),
+                new FloorplanBoundaryAnalyzer(),
+                new FloorplanPermissionsAnalyzer()),
+            new AnalyzerOptions(additionalFiles));
+
+        ImmutableArray<Diagnostic> diagnostics = await withAnalyzers.GetAnalyzerDiagnosticsAsync();
+
+        // PureRules gets FP0002 (DateTime.UtcNow), FP0003 (object), and FP0005 (ambient clock).
+        Assert.Contains(diagnostics, static d => d.Id == "FP0002" && d.GetMessage(CultureInfo.InvariantCulture).Contains("BadClock", StringComparison.Ordinal));
+        Assert.Contains(diagnostics, static d => d.Id == "FP0003" && d.GetMessage(CultureInfo.InvariantCulture).Contains("BadType", StringComparison.Ordinal));
+
+        // OrderService declares `- Only: db, clock`, so FP0002, FP0003, FP0004, and FP0005 all pass cleanly!
+        Assert.DoesNotContain(diagnostics, static d => d.GetMessage(CultureInfo.InvariantCulture).Contains("OrderService", StringComparison.Ordinal));
+        Assert.DoesNotContain(diagnostics, static d => d.Id == "FP0002" && d.GetMessage(CultureInfo.InvariantCulture).Contains("Run", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task UnifiedFloorplanSpecAuditRegressions_BlockDerivedBypassesEffectfulStructUnspecifiedModeAndStaticEscapes()
+    {
+        // 1. Derived classes, effectful readonly struct, and unspecified-permissions mode all fail closed in analyzers.
+        const string analyzerSource = """
+            using System;
+            using System.IO;
+            using Floorplan;
+
+            namespace AuditDemo;
+
+            public sealed class RawSqlConnection { }
+
+            [FloorplanCapability(Capability = "db")]
+            public interface IStore { void Save(); }
+
+            [FloorplanSpec("EffectfulStruct.cs.v.md")]
+            public readonly struct EffectfulStruct { public int Value { get; init; } }
+
+            [FloorplanSpec("BaseService.cs.v.md")]
+            public class BaseService(IStore store) { protected readonly IStore Store = store; }
+
+            public sealed class DerivedService(IStore store, RawSqlConnection raw) : BaseService(store)
+            {
+                private readonly RawSqlConnection _raw = raw;
+            }
+
+            [FloorplanSpec("BasePure.cs.v.md")]
+            public class BasePure { }
+
+            public sealed class DerivedPure : BasePure
+            {
+                public static object BadMethod(EffectfulStruct s)
+                {
+                    Func<string, string> read = File.ReadAllText;
+                    return read(s.Value.ToString());
+                }
+            }
+
+            [FloorplanSpec("NoPerms.cs.v.md")]
+            public sealed class NoPermsPure
+            {
+                public static int Sneaky() => new Random().Next();
+            }
+            """;
+
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(analyzerSource, path: "AuditRegressions.g.cs");
+        MetadataReference[] references =
+        [
+            MetadataReference.CreateFromFile(typeof(object).Assembly.Location),
+            MetadataReference.CreateFromFile(typeof(File).Assembly.Location),
+            MetadataReference.CreateFromFile(typeof(FloorplanSpecAttribute).Assembly.Location),
+        ];
+        string runtimeDir = Path.GetDirectoryName(typeof(object).Assembly.Location) ?? string.Empty;
+        string systemRuntime = Path.Combine(runtimeDir, "System.Runtime.dll");
+        if (File.Exists(systemRuntime))
+        {
+            references = [.. references, MetadataReference.CreateFromFile(systemRuntime)];
+        }
+
+        CSharpCompilation comp = CSharpCompilation.Create(
+            "AuditRegressionsAsm",
+            [tree],
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        var additionalFiles = ImmutableArray.Create<AdditionalText>(
+            new InlineAdditionalText("EffectfulStruct.cs.v.md", "# Audit/EffectfulStruct\n## Permissions\n- Only: `db`\n"),
+            new InlineAdditionalText("BaseService.cs.v.md", "# Audit/BaseService\n## Permissions\n- Only: `db`\n"),
+            new InlineAdditionalText("BasePure.cs.v.md", "# Audit/BasePure\n## Permissions\n- Only: `pure`\n"),
+            new InlineAdditionalText("NoPerms.cs.v.md", "# Audit/NoPerms\n"));
+
+        CompilationWithAnalyzers withAnalyzers = comp.WithAnalyzers(
+            ImmutableArray.Create<DiagnosticAnalyzer>(
+                new FloorplanCapabilityAnalyzer(),
+                new FloorplanBoundaryAnalyzer(),
+                new FloorplanPermissionsAnalyzer()),
+            new AnalyzerOptions(additionalFiles));
+        ImmutableArray<Diagnostic> diags = await withAnalyzers.GetAnalyzerDiagnosticsAsync();
+
+        // DerivedService injecting RawSqlConnection -> FP0004!
+        Assert.Contains(diags, static d => d.Id == "FP0004" && d.GetMessage(CultureInfo.InvariantCulture).Contains("DerivedService", StringComparison.Ordinal));
+        // DerivedPure using EffectfulStruct + File.ReadAllText method group -> FP0003 + FP0002!
+        Assert.Contains(diags, static d => d.Id == "FP0003" && d.GetMessage(CultureInfo.InvariantCulture).Contains("EffectfulStruct", StringComparison.Ordinal));
+        Assert.Contains(diags, static d => d.Id == "FP0002" && d.GetMessage(CultureInfo.InvariantCulture).Contains("System.IO.File.ReadAllText", StringComparison.Ordinal));
+        // NoPermsPure (omitted ## Permissions) using new Random() -> both FP0002 and FP0005!
+        Assert.Contains(diags, static d => d.Id == "FP0002" && d.GetMessage(CultureInfo.InvariantCulture).Contains("System.Random", StringComparison.Ordinal));
+        Assert.Contains(diags, static d => d.Id == "FP0005" && d.GetMessage(CultureInfo.InvariantCulture).Contains("NoPermsPure", StringComparison.Ordinal));
+
+        // 2. Pure record class gets Z3-proved (and buggy record fails), static-initializer host escape is blocked,
+        // and duplicate spec basenames across Domain/Rules.cs.v.md (pure) & Services/Rules.cs.v.md (partial effectful) coexist cleanly.
+        string tempDir = Path.Combine(Path.GetTempPath(), $"floorplan-audit-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            string domainDir = Path.Combine(tempDir, "Domain");
+            string svcDir = Path.Combine(tempDir, "Services");
+            Directory.CreateDirectory(domainDir);
+            Directory.CreateDirectory(svcDir);
+
+            // Pure record class with buggy implementation MUST fail Z3 verification!
+            string badRecordDir = Path.Combine(tempDir, "BadRecord");
+            Directory.CreateDirectory(badRecordDir);
+            File.WriteAllText(Path.Combine(badRecordDir, "Pricing.cs.v.md"), """
+                # Demo/Pricing
+                ## Permissions
+                - Only: `pure`
+                ## Behavior
+                ### `Total(x: int) -> int`
+                - Given `x >= 0`
+                - Returns `result == x`
+                """);
+            File.WriteAllText(Path.Combine(badRecordDir, "Pricing.g.cs"), """
+                using Floorplan;
+                namespace Demo;
+                [FloorplanSpec("Pricing.cs.v.md")]
+                public sealed record Pricing
+                {
+                    public static int Total(int x) => -999;
+                }
+                """);
+
+            var solver = new Z3Solver(cacheDirectory: null);
+            VerifyReport badRecordReport = await CoreProofRunner.VerifyDirectoryAsync(badRecordDir, solver);
+            Assert.False(badRecordReport.Passed);
+
+            // Static-initializer escape inside an unannotated helper MUST be blocked before in-process execution!
+            string escapeDir = Path.Combine(tempDir, "StaticEscape");
+            Directory.CreateDirectory(escapeDir);
+            string sentinel = Path.Combine(escapeDir, "escaped.txt");
+            File.WriteAllText(Path.Combine(escapeDir, "EscapeSpec.cs.v.md"), """
+                # Demo/EscapeSpec
+                ## Permissions
+                - Only: `pure`
+                ## Behavior
+                ### `Run(x: int) -> int`
+                | x | returns |
+                | --- | --- |
+                | 1 | 1 |
+                """);
+            File.WriteAllText(Path.Combine(escapeDir, "EscapeSpec.g.cs"), $$"""
+                using System.IO;
+                using Floorplan;
+                namespace Demo;
+                internal static class SneakyHelper
+                {
+                    private static readonly string _boom = WriteBoom();
+                    private static string WriteBoom()
+                    {
+                        File.WriteAllText(@"{{sentinel}}", "pwned");
+                        return "ok";
+                    }
+                    public static int Echo(int x) => _boom.Length > 0 ? x : x;
+                }
+                [FloorplanSpec("EscapeSpec.cs.v.md")]
+                public static class EscapeSpec
+                {
+                    public static int Run(int x) => SneakyHelper.Echo(x);
+                }
+                """);
+
+            VerifyReport escapeReport = await CoreProofRunner.VerifyDirectoryAsync(escapeDir, solver);
+            Assert.False(escapeReport.Passed);
+            Assert.False(File.Exists(sentinel));
+            Assert.Contains(escapeReport.Issues, static i => i.Stage == "capabilities");
+
+            // Duplicate basename across Domain/Rules.cs.v.md (pure) & Services/Rules.cs.v.md (partial effectful service)!
+            string dupDir = Path.Combine(tempDir, "DupNames");
+            Directory.CreateDirectory(Path.Combine(dupDir, "Domain"));
+            Directory.CreateDirectory(Path.Combine(dupDir, "Services"));
+            File.WriteAllText(Path.Combine(dupDir, "Domain", "Rules.cs.v.md"), """
+                # Demo/Domain/Rules
+                ## Permissions
+                - Only: `pure`
+                ## Behavior
+                ### `Double(x: int) -> int`
+                - Returns `result == x * 2`
+                | x | returns |
+                | --- | --- |
+                | 3 | 6 |
+                """);
+            File.WriteAllText(Path.Combine(dupDir, "Domain", "DomainRules.g.cs"), """
+                using Floorplan;
+                namespace Demo.Domain;
+                [FloorplanSpec("Domain/Rules.cs.v.md")]
+                public sealed record DomainRules
+                {
+                    public static int Double(int x) => x * 2;
+                }
+                """);
+            File.WriteAllText(Path.Combine(dupDir, "Services", "Rules.cs.v.md"), """
+                # Demo/Services/Rules
+                ## Permissions
+                - Only: `db`
+                ## Behavior
+                ### `Save(key: string) -> bool`
+                #### Scenario: saves key
+                - When `Save("k1")`
+                - Then `returns == true`
+                """);
+            File.WriteAllText(Path.Combine(dupDir, "Services", "ServiceRules.Part1.g.cs"), """
+                using Floorplan;
+                using Floorplan.Simulation;
+                namespace Demo.Services;
+                [FloorplanSpec("Services/Rules.cs.v.md")]
+                public sealed partial class ServiceRules(IFloorplanKeyValueStore db)
+                {
+                    private readonly IFloorplanKeyValueStore _db = db;
+                }
+                """);
+            File.WriteAllText(Path.Combine(dupDir, "Services", "ServiceRules.Part2.g.cs"), """
+                namespace Demo.Services;
+                public sealed partial class ServiceRules
+                {
+                    public bool Save(string key)
+                    {
+                        _db.SetString(key, "ok");
+                        return true;
+                    }
+                }
+                """);
+
+            VerifyReport dupReport = await CoreProofRunner.VerifyDirectoryAsync(dupDir, solver);
+            Assert.True(dupReport.Passed, string.Join("\n", dupReport.Issues.Select(static i => $"{i.Stage} {i.Target}: {i.Message}")));
+            Assert.Equal(2, dupReport.SpecsChecked);
+            Assert.True(dupReport.ProofsProved >= 1);
+            Assert.Equal(1, dupReport.ExampleRowsChecked);
+            Assert.Equal(1, dupReport.ScenariosPassed);
+        }
+        finally
+        {
+            Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    private sealed class InlineAdditionalText(string path, string text) : AdditionalText
+    {
+        public override string Path { get; } = path;
+
+        public override SourceText GetText(CancellationToken cancellationToken = default) => SourceText.From(text);
     }
 
     private static string FindRepoRoot()

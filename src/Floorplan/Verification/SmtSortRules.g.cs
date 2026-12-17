@@ -7,7 +7,7 @@ namespace Floorplan.Verification;
 /// <summary>
 /// Floorplan-verified mappings from Floorplan/C# types and operators to SMT-LIB2 symbols.
 /// </summary>
-[FloorplanCore("SmtSortRules.cs.v.md")]
+[FloorplanSpec("SmtSortRules.cs.v.md")]
 public static class SmtSortRules
 {
     /// <summary>

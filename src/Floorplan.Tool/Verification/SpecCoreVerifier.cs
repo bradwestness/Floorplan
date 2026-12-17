@@ -52,6 +52,17 @@ internal static class SpecCoreVerifier
             constants,
             issues);
 
+        if (!suppressInProcessExecution
+            && AmbientHostEscapeScanner.TryFindDirectAmbientHostEscape(compilation, core.Type, out string? escapeDetail))
+        {
+            issues.Add(new VerifyIssue(
+                "capabilities",
+                specFileName,
+                core.Type.Name,
+                $"Spec type '{core.Type.Name}' directly or transitively invokes ambient host API '{escapeDetail}', which cannot run safely inside Floorplan's in-process verifier."));
+            suppressInProcessExecution = true;
+        }
+
         foreach (SpecFunction fn in spec.Functions)
         {
             if (functionFilter is { Count: > 0 } && !functionFilter.Contains(fn.Name))

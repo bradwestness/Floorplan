@@ -7,7 +7,7 @@ namespace Floorplan.Verification;
 /// <summary>
 /// Floorplan-verified classification predicates for Z3 solver responses and SMT-LIB2 model symbols.
 /// </summary>
-[FloorplanCore("Z3OutputRules.cs.v.md")]
+[FloorplanSpec("Z3OutputRules.cs.v.md")]
 public static class Z3OutputRules
 {
     /// <summary>

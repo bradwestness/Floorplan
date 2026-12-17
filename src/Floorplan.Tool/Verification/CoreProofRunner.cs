@@ -118,8 +118,11 @@ internal static class CoreProofRunner
         CSharpCompilation compilation = plan.CompileNode(node, sourceFiles, guardSpecFiles, generatorIssues);
         AddRelevantGeneratorIssues(parsedSpecs, scope.IsScopedSubset, generatorIssues, totals.Issues);
 
-        Dictionary<string, CoreBinding> coreMap = CoreDiscovery.DiscoverFloorplanCores(compilation);
-        Dictionary<string, List<INamedTypeSymbol>> shellMap = CoreDiscovery.DiscoverFloorplanShells(compilation);
+        CoreDiscovery.PartitionByPurity(
+            compilation,
+            parsedSpecs,
+            out Dictionary<string, CoreBinding> coreMap,
+            out Dictionary<string, List<INamedTypeSymbol>> shellMap);
         HashSet<string>? allowedBoundaryTrees = scope.IsScopedSubset
             ? CollectTargetTreePaths(compilation, parsedSpecs, coreMap, shellMap, scope.ScopedTargetDirectory)
             : null;
@@ -143,9 +146,9 @@ internal static class CoreProofRunner
             }
 
             string specFileName = Path.GetFileName(specPath);
-            if (!coreMap.TryGetValue(specFileName, out CoreBinding? core))
+            if (!coreMap.TryGetValue(specPath, out CoreBinding? core))
             {
-                if (shellMap.TryGetValue(specFileName, out List<INamedTypeSymbol>? shellTypes) && shellTypes.Count > 0)
+                if (shellMap.TryGetValue(specPath, out List<INamedTypeSymbol>? shellTypes) && shellTypes.Count > 0)
                 {
                     ShellSpecVerifier.VerifyShellSpec(
                         compilation,
@@ -175,7 +178,7 @@ internal static class CoreProofRunner
                 spec.HasExplicitOverflow,
                 overflowOverride ?? OverflowMode.Unbounded,
                 hasOverride: overflowOverride is not null);
-            bool coreHasCapabilityViolation = hasViolatedDependency || CoreHasViolatedTree(core, violatedTrees);
+            bool coreHasCapabilityViolation = hasViolatedDependency || violatedTrees.Count > 0;
             SpecCoreVerifier.VerifySpecAgainstCore(
                 compilation,
                 specFileName,
@@ -238,8 +241,7 @@ internal static class CoreProofRunner
         var paths = new HashSet<string>(StringComparer.Ordinal);
         foreach (string specPath in parsedSpecs.Keys)
         {
-            string specFileName = Path.GetFileName(specPath);
-            if (coreMap.TryGetValue(specFileName, out CoreBinding? core))
+            if (coreMap.TryGetValue(specPath, out CoreBinding? core))
             {
                 foreach (SyntaxReference syntaxRef in core.Type.DeclaringSyntaxReferences)
                 {
@@ -247,7 +249,7 @@ internal static class CoreProofRunner
                 }
             }
 
-            if (shellMap.TryGetValue(specFileName, out List<INamedTypeSymbol>? shellTypes))
+            if (shellMap.TryGetValue(specPath, out List<INamedTypeSymbol>? shellTypes))
             {
                 foreach (INamedTypeSymbol shellType in shellTypes)
                 {
@@ -272,24 +274,6 @@ internal static class CoreProofRunner
         }
 
         return paths;
-    }
-
-    private static bool CoreHasViolatedTree(CoreBinding core, HashSet<string> violatedTrees)
-    {
-        if (violatedTrees.Count == 0)
-        {
-            return false;
-        }
-
-        foreach (SyntaxReference syntaxRef in core.Type.DeclaringSyntaxReferences)
-        {
-            if (violatedTrees.Contains(syntaxRef.SyntaxTree.FilePath))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private static void AddRelevantGeneratorIssues(
@@ -354,7 +338,7 @@ internal static class CoreProofRunner
                         "binding",
                         targetLabel,
                         requested,
-                        $"Function '{requested}' is declared in an interface, test, or unbound spec and has no [FloorplanCore] implementation to prove."));
+                        $"Function '{requested}' is declared in an interface, test, or unbound spec and has no pure [FloorplanSpec] implementation to prove."));
                 }
             }
             else

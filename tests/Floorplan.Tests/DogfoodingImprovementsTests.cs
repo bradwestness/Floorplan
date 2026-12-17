@@ -46,7 +46,7 @@ public sealed class DogfoodingImprovementsTests
 
                 namespace Demo;
 
-                [FloorplanCore("CharStringRules.cs.v.md")]
+                [FloorplanSpec("CharStringRules.cs.v.md")]
                 public static class CharStringRules
                 {
                     public static bool IsAbsoluteSafe(string path)
@@ -87,7 +87,7 @@ public sealed class DogfoodingImprovementsTests
 
                 namespace Demo;
 
-                [FloorplanCore("CharStringRules.cs.v.md")]
+                [FloorplanSpec("CharStringRules.cs.v.md")]
                 public static class CharStringRules
                 {
                     public static bool HasNeedle(string path, char needle) => path.Contains(needle, StringComparison.Ordinal);
@@ -117,7 +117,7 @@ public sealed class DogfoodingImprovementsTests
 
                 namespace Demo;
 
-                [FloorplanCore("CharStringRules.cs.v.md")]
+                [FloorplanSpec("CharStringRules.cs.v.md")]
                 public static class CharStringRules
                 {
                     public static bool HasColon(string path) => path.Contains(':', StringComparison.OrdinalIgnoreCase);
@@ -149,7 +149,7 @@ public sealed class DogfoodingImprovementsTests
 
                 namespace Demo;
 
-                [FloorplanCore("CharStringRules.cs.v.md")]
+                [FloorplanSpec("CharStringRules.cs.v.md")]
                 public static class CharStringRules
                 {
                     public static bool CultureStarts(string path) => path.StartsWith("ac");
@@ -182,7 +182,7 @@ public sealed class DogfoodingImprovementsTests
 
                 namespace Demo;
 
-                [FloorplanCore("CharStringRules.cs.v.md")]
+                [FloorplanSpec("CharStringRules.cs.v.md")]
                 public static class CharStringRules
                 {
                     public static bool HasLiteralUnicodeEscape(string s) => s.Contains(@"\u0041", StringComparison.Ordinal);
@@ -251,7 +251,7 @@ public sealed class DogfoodingImprovementsTests
 
                 namespace Demo;
 
-                [FloorplanCore("RoundingRules.cs.v.md")]
+                [FloorplanSpec("RoundingRules.cs.v.md")]
                 public static class RoundingRules
                 {
                     public static decimal RoundToEvenDefault(decimal x) => decimal.Round(x);
@@ -287,7 +287,7 @@ public sealed class DogfoodingImprovementsTests
 
                 namespace Demo;
 
-                [FloorplanCore("RoundingRules.cs.v.md")]
+                [FloorplanSpec("RoundingRules.cs.v.md")]
                 public static class RoundingRules
                 {
                     public static decimal RoundToEvenDefault(decimal x) => decimal.Round(x);
@@ -320,7 +320,7 @@ public sealed class DogfoodingImprovementsTests
 
                 namespace Demo;
 
-                [FloorplanCore("RoundingRules.cs.v.md")]
+                [FloorplanSpec("RoundingRules.cs.v.md")]
                 public static class RoundingRules
                 {
                     public static decimal TooManyDigits(decimal x) => decimal.Round(x, 7);
@@ -382,7 +382,7 @@ public sealed class DogfoodingImprovementsTests
 
             public readonly record struct OrderLine(int Qty, decimal Price, LineStatus Status);
 
-            [FloorplanCore("ConstantExamples.cs.v.md")]
+            [FloorplanSpec("ConstantExamples.cs.v.md")]
             public static class ConstantExamples
             {
                 public static OrderLine Summarize(OrderLine item, string code, int cap)
@@ -430,7 +430,7 @@ public sealed class DogfoodingImprovementsTests
             .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
             .Select(static path => (MetadataReference)MetadataReference.CreateFromFile(path))
             .ToList();
-        references.Add(MetadataReference.CreateFromFile(typeof(FloorplanCoreAttribute).Assembly.Location));
+        references.Add(MetadataReference.CreateFromFile(typeof(FloorplanSpecAttribute).Assembly.Location));
         references.Add(MetadataReference.CreateFromFile(typeof(FactAttribute).Assembly.Location));
         references.Add(MetadataReference.CreateFromFile(typeof(Assert).Assembly.Location));
 
@@ -530,7 +530,7 @@ public sealed class DogfoodingImprovementsTests
                 public string? Code { get; init; }
             }
 
-            [FloorplanCore("RichExamples.cs.v.md")]
+            [FloorplanSpec("RichExamples.cs.v.md")]
             public static class RichExamples
             {
                 public static string? EchoNested(OuterBox outer, string? note)
@@ -575,7 +575,7 @@ public sealed class DogfoodingImprovementsTests
                 .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
                 .Select(static path => (MetadataReference)MetadataReference.CreateFromFile(path))
                 .ToList();
-            references.Add(MetadataReference.CreateFromFile(typeof(FloorplanCoreAttribute).Assembly.Location));
+            references.Add(MetadataReference.CreateFromFile(typeof(FloorplanSpecAttribute).Assembly.Location));
             references.Add(MetadataReference.CreateFromFile(typeof(FactAttribute).Assembly.Location));
             references.Add(MetadataReference.CreateFromFile(typeof(Assert).Assembly.Location));
 
@@ -645,7 +645,7 @@ public sealed class DogfoodingImprovementsTests
 
                 public enum Kind { Alpha, Beta }
 
-                [FloorplanCore("RichExamples.cs.v.md")]
+                [FloorplanSpec("RichExamples.cs.v.md")]
                 public static class RichExamples
                 {
                     public static int CheckEnum(Kind mode, int x)

@@ -9,7 +9,7 @@ namespace MusicStore.Core.Security;
 /// <summary>
 /// Pure 32-bit bit-vector receipt integrity tag verified against <c>ReceiptChecksum.cs.v.md</c>.
 /// </summary>
-[FloorplanCore("ReceiptChecksum.cs.v.md")]
+[FloorplanSpec("ReceiptChecksum.cs.v.md")]
 public static class ReceiptChecksum
 {
     public static int ComputeTag(int orderId, int totalCents, int tenantId)

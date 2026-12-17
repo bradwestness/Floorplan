@@ -6,7 +6,7 @@ using System.Runtime.Loader;
 namespace Floorplan.Tool.Verification;
 
 /// <summary>
-/// Constructs <c>[FloorplanShell]</c>/<c>[FloorplanCore]</c> targets using capabilities supplied
+/// Constructs <c>[FloorplanSpec]</c> targets using capabilities supplied
 /// by a <see cref="FaultlineVirtualHost"/> and invokes synchronous or asynchronous target methods.
 /// </summary>
 internal static class VirtualHostInvoker
@@ -211,8 +211,7 @@ internal static class VirtualHostInvoker
         foreach (CustomAttributeData attr in candidate.CustomAttributes)
         {
             string? fullName = attr.AttributeType.FullName;
-            if (string.Equals(fullName, "Floorplan.FloorplanShellAttribute", StringComparison.Ordinal)
-                || string.Equals(fullName, "Floorplan.FloorplanCoreAttribute", StringComparison.Ordinal))
+            if (string.Equals(fullName, "Floorplan.FloorplanSpecAttribute", StringComparison.Ordinal))
             {
                 return true;
             }

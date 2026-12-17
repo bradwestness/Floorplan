@@ -32,7 +32,7 @@ internal static class McpCatalog
             ["resources"] = new JsonArray(
                 BuildResource("floorplan://guide/all", "Floorplan Complete Guide", "Complete version-locked Floorplan spec syntax, core/shell rules, and workflow guide."),
                 BuildResource("floorplan://guide/spec", "Floorplan Spec Format (*.cs.v.md)", "VerifiedMark Core v0.1 + verifiedmark-dotnet/0.1 specification format reference."),
-                BuildResource("floorplan://guide/core", "Floorplan Cores, Shells & Analyzers", "Rules for [FloorplanCore], [FloorplanCapability], [FloorplanShell], *.g.cs, and FP0001-FP0004."),
+                BuildResource("floorplan://guide/core", "Floorplan Specs, Capabilities & Analyzers", "Rules for [FloorplanSpec], [FloorplanCapability], *.g.cs, and FP0001-FP0006."),
                 BuildResource("floorplan://guide/workflow", "Floorplan Agent Workflow", "Recommended spec-first verification workflow using dotnet fp.")),
         };
     }

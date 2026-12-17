@@ -11,7 +11,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.DependencyInjection;
 using MusicStore.Core.Capabilities;
 using MusicStore.Core.Domain;
-using MusicStore.Core.Shell;
+using MusicStore.Core.Services;
 using MusicStore.Web;
 
 namespace MusicStore.Tests;
@@ -32,7 +32,7 @@ public sealed class MusicStoreWebTests
 
         using ServiceProvider provider = services.BuildServiceProvider();
         IAlbumCatalog catalog = provider.GetRequiredService<IAlbumCatalog>();
-        MusicStoreShell shell = provider.GetRequiredService<MusicStoreShell>();
+        MusicStoreService shell = provider.GetRequiredService<MusicStoreService>();
         MusicStoreHostGate gate = provider.GetRequiredService<MusicStoreHostGate>();
 
         // GET /albums/{sku}

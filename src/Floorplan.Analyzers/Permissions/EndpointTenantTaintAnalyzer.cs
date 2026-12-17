@@ -5,7 +5,7 @@ namespace Floorplan.Analyzers.Permissions;
 
 /// <summary>
 /// Bounded fixed-point taint analyzer detecting untrusted request parameter or DTO
-/// <c>*TenantId*</c> values flowing into <c>[FloorplanShell]</c> method invocations.
+/// <c>*TenantId*</c> values flowing into <c>[FloorplanSpec]</c> method invocations.
 /// </summary>
 internal static class EndpointTenantTaintAnalyzer
 {

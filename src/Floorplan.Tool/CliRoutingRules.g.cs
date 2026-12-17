@@ -103,7 +103,7 @@ public enum McpContainerTarget
 /// <summary>
 /// Floorplan-verified CLI routing, exit-code, and idempotent file-action rules for <c>dotnet fp</c>.
 /// </summary>
-[FloorplanCore("CliRoutingRules.cs.v.md")]
+[FloorplanSpec("CliRoutingRules.cs.v.md")]
 public static class CliRoutingRules
 {
     /// <summary>

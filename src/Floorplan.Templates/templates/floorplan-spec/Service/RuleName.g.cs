@@ -6,7 +6,7 @@ using Floorplan;
 
 namespace __SpecNs__;
 
-[FloorplanShell("__SpecFile__.cs.v.md")]
+[FloorplanSpec("__SpecFile__.cs.v.md")]
 public sealed class __RuleType__(TimeProvider clock)
 {
     public DateTimeOffset UtcNow() => clock.GetUtcNow();
