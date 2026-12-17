@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-17
+
 ### Changed
 - **Unified `[FloorplanSpec]` & `[FloorplanCapability]` Attribute Model (Breaking):**
   - Replaced `[FloorplanCore]` and `[FloorplanShell]` with a single `[FloorplanSpec("...")]` attribute alongside `[FloorplanCapability]`, making each specification's `## Permissions` section (`- Only: pure` vs. capability grants) the single source of truth for Roslyn analyzers (`FP0001`–`FP0006`), `FloorplanSpecGenerator`, `dotnet fp verify`, and `dotnet fp doc`.
@@ -16,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **Collapsible Spec Namespaces, Bound-Type Mermaid Diagrams, & Live MusicStore Docs (`dotnet fp doc`):**
   - Grouped `*.cs.v.md` specifications in the `dotnet fp doc` sidebar into collapsible namespace sections (e.g., `MusicStore.Orders` → `OrderLifecycle`), matching the C# **Namespaces** sidebar structure.
-  - Added responsive `pre.mermaid` container styling and embedded bound `[FloorplanCore]` spec Mermaid `stateDiagram-v2` diagrams directly on their corresponding C# type documentation pages with automatic light/dark theme re-rendering.
+  - Added responsive `pre.mermaid` container styling and embedded bound `[FloorplanSpec]` Mermaid `stateDiagram-v2` diagrams directly on their corresponding C# type documentation pages with automatic light/dark theme re-rendering.
   - Updated `.github/workflows/publish-docs.yml` to publish generated MusicStore sample API & specification docs alongside the main Floorplan reference at `https://floorplan.westness.cc/examples/musicstore/`.
 
 ## [0.3.0] - 2026-12-17
