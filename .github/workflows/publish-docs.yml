@@ -32,11 +32,9 @@ jobs:
         with:
           dotnet-version: |
             10.0.x
+            11.0.x
 
-      - name: Install Ferrous.Tool
-        run: dotnet tool install --global Ferrous.Tool --version 3.4.0
-
-      - name: Assemble Site & Generate API Docs
+      - name: Assemble Site & Generate API & Spec Docs
         run: |
           mkdir -p ./site-dist/assets
           cp -r ./site/* ./site-dist/
@@ -44,7 +42,7 @@ jobs:
             cp -r ./assets/* ./site-dist/assets/
           fi
           echo "floorplan.westness.cc" > ./site-dist/CNAME
-          dotnet fe doc ./src --output ./site-dist/api --title "Floorplan API Reference" --logo ./assets/icon.png
+          dotnet run --project src/Floorplan.Tool/Floorplan.Tool.csproj --configuration Release -- doc ./src --output ./site-dist/api --title "Floorplan API & Spec Reference" --logo ./assets/icon.png
 
       - name: Setup Pages
         uses: actions/configure-pages@v6

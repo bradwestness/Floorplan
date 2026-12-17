@@ -33,6 +33,9 @@ public enum CliCommand
     /// <summary>Validate syntax of all <c>*.cs.v.md</c> files under a path.</summary>
     Check,
 
+    /// <summary>Generate static HTML API and specification documentation.</summary>
+    Doc,
+
     /// <summary>Start the JSON-RPC 2.0 stdio MCP verification oracle server.</summary>
     Mcp,
 
@@ -120,6 +123,7 @@ public static class CliRoutingRules
             "verify" => CliCommand.Verify,
             "parse" => CliCommand.Parse,
             "check" => CliCommand.Check,
+            "doc" => CliCommand.Doc,
             "mcp" => CliCommand.Mcp,
             _ => CliCommand.Unknown,
         };

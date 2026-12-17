@@ -15,6 +15,8 @@ Welcome to **Floorplan** (`dotnet fp`)—a .NET / C# implementation of **[Verifi
 - `dotnet fp setup [--check|--force]` — inspects or pre-provisions the pinned, SHA-256-verified Z3 binary (`FLOORPLAN_Z3` → `PATH` → `~/.floorplan/tools/z3/`).
 - `dotnet fp guide [all|spec|core|workflow]` — prints the version-locked spec and workflow reference directly from the CLI.
 - `dotnet fp verify [path] [--overflow] [--completeness] [--branch-coverage] [--mutation] [--json]` — resolves multi-project `<ProjectReference>` DAGs topologically without MSBuild startup overhead, runs Roslyn boundary & permission analyzers (`FP0001`–`FP0006`), Z3 formal proofs (including cross-project `[FloorplanCore]` inlining), Mermaid FSM verification, Markdown example tables, `#### Fuzz`, Faultline-powered `#### Scenario:` & `#### Simulate` virtual host execution, and opt-in branch-coverage & mutation completeness checks (emitting canonical `verifiedmark-report/0.1` JSON with `--json`).
+- `dotnet fp check [path]` — parses and validates `*.cs.v.md` specification syntax.
+- `dotnet fp doc [path] [--output <dir>] [--title <title>] [--logo <path>] [--open] [--watch]` — generates a self-contained static HTML API & `*.cs.v.md` specification documentation site with light/dark mode, styled scrollbars, instant `/` search, and live Mermaid diagrams.
 - `dotnet fp mcp [--no-download]` — starts the JSON-RPC 2.0 stdio MCP verification oracle (`verifiedmark_verify`, `verifiedmark_prove_fn`, `verifiedmark_parse`, `verifiedmark_guide`, and `floorplan://guide/*` resources).
 
 ## Documentation

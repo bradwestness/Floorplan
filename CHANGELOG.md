@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Static HTML API & Specification Doc Generator (`dotnet fp doc`):**
+  - Added Z3-proved `CliCommand.Doc` routing in `CliRoutingRules.cs.v.md` → `CliRoutingRules.g.cs` and wired `dotnet fp doc [path] [--output <dir>] [--title <title>] [--logo <path>] [--open] [--watch]`.
+  - Extracts both public C# API types/members (including Roslyn syntax highlighting, `<inheritdoc/>`, `<see cref>` cross-linking, partial-type merging, DTD-safe XML doc parsing, and `[FloorplanCore]`/`[FloorplanShell]`/`[FloorplanCapability]` badges) and parsed `*.cs.v.md` VerifiedMark specifications (permissions, limits, constants, invariants, Mermaid `stateDiagram-v2` & `sequenceDiagram`, contracts, example tables, `#### Fuzz`, `#### Case:`, `#### Scenario:`, and `#### Simulate`), with bidirectional spec ↔ type cross-links.
+  - Emits self-contained static HTML with content-hashed CSS/JS, light/dark mode toggle (`localStorage` + `prefers-color-scheme`), Floorplan blueprint palette, styled thin scrollbars, responsive collapsible sidebar + mobile drawer, DOM-safe instant `/` search across specs and symbols, and footer attribution linking to `https://floorplan.westness.cc/` with tool version.
+  - Updated `.github/workflows/publish-docs.yml` to dogfood `dotnet fp doc` directly instead of installing `Ferrous.Tool`.
 - **Multi-Core `<ProjectReference>` Topological Verification (Zero MSBuild Startup):**
   - Added Z3-proved `ProjectGraphRules.cs.v.md` → `ProjectGraphRules.g.cs` (`IsCompileTimeProjectReference`, `IsHostProvidedAssembly`, `HasDependencyCycle`).
   - Added zero-MSBuild XML `<ProjectReference>` graph loader and deterministic Kahn topological sorter (`ProjectGraphLoader`, `ProjectXmlParser`) using `XmlReader` with `DtdProcessing.Prohibit` and relative-path safety, supporting custom `<AssemblyName>`, `;`-delimited `Include`, `Remove`/`Update`, literal `Condition="false"`, `$(MSBuildThisFileDirectory)`/`$(MSBuildProjectDirectory)`, legacy MSBuild XML namespaces, circular dependency reporting, and duplicate/reserved assembly-name collision detection.
