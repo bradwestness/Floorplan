@@ -520,6 +520,11 @@ public sealed class VerifiedMark02ConformanceTests
         Assert.Throws<NotSupportedException>(() => SmtStringHelper.FormatString(char.ConvertFromUtf32(0x30000)));
         Assert.True(SmtStringHelper.IsBmpOnly("hello\u00E9"));
         Assert.False(SmtStringHelper.IsBmpOnly("\U0001F600"));
+        string bmpS = SmtStringHelper.BuildBmpOnlyAssertion("s");
+        Assert.True(SmtStringHelper.IsDischargedBmpObligation(bmpS, [SmtStringHelper.BuildIsAscii("s")]));
+        Assert.True(SmtStringHelper.IsDischargedBmpObligation($"(=> (not (= s \"a\"\"b\")) {bmpS})", [$"(and true {SmtStringHelper.BuildIsAsciiPrintable("s")})"]));
+        Assert.False(SmtStringHelper.IsDischargedBmpObligation(bmpS, [$"(let ((s \"x\")) {SmtStringHelper.BuildIsAscii("s")})"]));
+        Assert.False(SmtStringHelper.IsDischargedBmpObligation("(= x 1)", [SmtStringHelper.BuildIsAscii("s")]));
 
         // Unified escapes + pipe escape in Markdown table
         FloorplanSpec escSpec = SpecParser.Parse("""

@@ -65,6 +65,9 @@ public static class SmtStringHelper
         return sb.ToString();
     }
 
+    private const string BmpPrefix = "(not (str.in_re ";
+    private const string BmpSuffix = " (re.++ re.all (re.union (re.range \"\\u{d800}\" \"\\u{dfff}\") (re.range \"\\u{10000}\" \"\\u{2ffff}\")) re.all)))";
+
     /// <summary>
     /// Returns the SMT-LIB2 assertion stating that every scalar value in <paramref name="smtString"/>
     /// lies in the non-surrogate Basic Multilingual Plane (<c>U+0000..U+D7FF</c> or <c>U+E000..U+FFFF</c>),
@@ -72,9 +75,153 @@ public static class SmtStringHelper
     /// </summary>
     /// <param name="smtString">Encoded SMT-LIB2 string term.</param>
     /// <returns>SMT-LIB2 boolean assertion.</returns>
-    public static string BuildBmpOnlyAssertion(string smtString)
+    public static string BuildBmpOnlyAssertion(string smtString) => $"{BmpPrefix}{smtString}{BmpSuffix}";
+
+    /// <summary>
+    /// Returns <see langword="true"/> when <paramref name="assertionSmt"/> is a BMP-only obligation
+    /// (bare or guarded by <c>(=&gt; path bmp)</c>) directly implied by a top-level ASCII or BMP-only
+    /// precondition in <paramref name="preconditions"/>. Avoids redundant Kleene-star regex queries on older Z3 releases.
+    /// </summary>
+    /// <param name="assertionSmt">Encoded safety-obligation SMT-LIB2 assertion.</param>
+    /// <param name="preconditions">Encoded top-level preconditions.</param>
+    /// <returns><see langword="true"/> if syntactically discharged; otherwise <see langword="false"/>.</returns>
+    public static bool IsDischargedBmpObligation(string assertionSmt, IReadOnlyList<string> preconditions)
     {
-        return $"(str.in_re {smtString} (re.* (re.union (re.range \"\\u{{0}}\" \"\\u{{d7ff}}\") (re.range \"\\u{{e000}}\" \"\\u{{ffff}}\"))))";
+        ArgumentNullException.ThrowIfNull(assertionSmt);
+        ArgumentNullException.ThrowIfNull(preconditions);
+        string core = UnwrapImplicationConsequent(assertionSmt);
+        if (!TryExtractBmpOperand(core, out string operand))
+        {
+            return false;
+        }
+
+        string bmp = BuildBmpOnlyAssertion(operand);
+        string ascii = BuildIsAscii(operand);
+        string printable = BuildIsAsciiPrintable(operand);
+        string alnum = BuildIsAsciiAlphanumeric(operand);
+        var facts = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string pre in preconditions)
+        {
+            CollectTopLevelConjuncts(pre, facts);
+        }
+
+        return facts.Contains(bmp) || facts.Contains(ascii) || facts.Contains(printable) || facts.Contains(alnum);
+    }
+
+    private static bool TryExtractBmpOperand(string expr, out string operand)
+    {
+        operand = string.Empty;
+        if (expr.Length <= BmpPrefix.Length + BmpSuffix.Length
+            || !expr.StartsWith(BmpPrefix, StringComparison.Ordinal)
+            || !expr.EndsWith(BmpSuffix, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        operand = expr[BmpPrefix.Length..^BmpSuffix.Length];
+        return operand.Length > 0;
+    }
+
+    private static string UnwrapImplicationConsequent(string expr)
+    {
+        string current = expr;
+        while (current.StartsWith("(=> ", StringComparison.Ordinal) && current.EndsWith(')'))
+        {
+            List<string> args = SplitSExprArgs(current, 4);
+            if (args.Count != 2)
+            {
+                break;
+            }
+
+            current = args[1];
+        }
+
+        return current;
+    }
+
+    private static void CollectTopLevelConjuncts(string expr, HashSet<string> facts)
+    {
+        facts.Add(expr);
+        if (expr.StartsWith("(and ", StringComparison.Ordinal) && expr.EndsWith(')'))
+        {
+            foreach (string arg in SplitSExprArgs(expr, 5))
+            {
+                CollectTopLevelConjuncts(arg, facts);
+            }
+        }
+    }
+
+    private static List<string> SplitSExprArgs(string expr, int start)
+    {
+        List<string> args = [];
+        int end = expr.Length - 1;
+        int i = start;
+        while (i < end)
+        {
+            while (i < end && expr[i] == ' ')
+            {
+                i++;
+            }
+
+            if (i >= end)
+            {
+                break;
+            }
+
+            int tokenStart = i;
+            i = AdvanceSExprToken(expr, i, end);
+            args.Add(expr[tokenStart..i]);
+        }
+
+        return args;
+    }
+
+    private static int AdvanceSExprToken(string expr, int i, int end)
+    {
+        int depth = 0;
+        bool inString = false;
+        while (i < end)
+        {
+            char ch = expr[i];
+            if (inString)
+            {
+                if (ch == '"')
+                {
+                    if (i + 1 < end && expr[i + 1] == '"')
+                    {
+                        i++;
+                    }
+                    else
+                    {
+                        inString = false;
+                    }
+                }
+            }
+            else if (ch == '"')
+            {
+                inString = true;
+            }
+            else if (ch == '(')
+            {
+                depth++;
+            }
+            else if (ch == ')')
+            {
+                depth--;
+                if (depth == 0)
+                {
+                    return i + 1;
+                }
+            }
+            else if (ch == ' ' && depth == 0)
+            {
+                return i;
+            }
+
+            i++;
+        }
+
+        return end;
     }
 
     /// <summary>

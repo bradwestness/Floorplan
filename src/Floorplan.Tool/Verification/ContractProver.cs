@@ -110,6 +110,12 @@ internal static class ContractProver
         {
             foreach (SafetyObligation safety in context.SafetyObligations)
             {
+                if (SmtStringHelper.IsDischargedBmpObligation(safety.AssertionSmt, preconditions))
+                {
+                    proved++;
+                    continue;
+                }
+
                 string query = SmtQueryBuilder.BuildQuery(specFn, method, loweredBody, overflowMode, preconditions, safety.AssertionSmt);
                 proved += EvaluateVerdict(solver.Check(query), specFileName, specFn.Name, safety.Description, issues, ref cachedCount);
             }
