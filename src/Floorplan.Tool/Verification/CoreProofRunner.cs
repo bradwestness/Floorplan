@@ -40,10 +40,25 @@ internal static class CoreProofRunner
         }
 
         var totals = new VerificationTotals(functionFilter);
-        var completenessSession = new CompletenessSession(completeness);
-        foreach (VerificationScope scope in scopes)
+        ProjectVerificationPlan? plan = ProjectGraphLoader.BuildPlan(scopes, totals.Issues);
+        if (plan is null)
         {
-            await VerifyScopeAsync(scope, solver, overflowOverride, functionFilter, skipExamplesAndFsm, completeness, completenessSession, totals)
+            return new VerifyReport(false, 0, 0, 0, totals.Issues);
+        }
+
+        var completenessSession = new CompletenessSession(completeness);
+        foreach (ProjectGraphNode node in plan.OrderedProjects)
+        {
+            await VerifyProjectNodeAsync(
+                plan,
+                node,
+                solver,
+                overflowOverride,
+                functionFilter,
+                skipExamplesAndFsm,
+                completeness,
+                completenessSession,
+                totals)
                 .ConfigureAwait(false);
         }
 
@@ -67,8 +82,9 @@ internal static class CoreProofRunner
             completenessSession.MutantsTotal);
     }
 
-    private static async Task VerifyScopeAsync(
-        VerificationScope scope,
+    private static async Task VerifyProjectNodeAsync(
+        ProjectVerificationPlan plan,
+        ProjectGraphNode node,
         Z3Solver solver,
         OverflowMode? overflowOverride,
         IReadOnlySet<string>? functionFilter,
@@ -77,13 +93,29 @@ internal static class CoreProofRunner
         CompletenessSession completenessSession,
         VerificationTotals totals)
     {
+        List<string> sourceFiles = SpecDiscovery.DiscoverProjectFiles(node.CompilationRoot, "*.cs");
+        bool hasViolatedDependency = plan.HasViolatedDependency(node);
+        if (node.Scope is not VerificationScope scope)
+        {
+            List<string> depGuardSpecs = SpecDiscovery.CollectGuardSpecFiles(node.CompilationRoot, new Dictionary<string, FloorplanSpec>(StringComparer.Ordinal));
+            CSharpCompilation depCompilation = plan.CompileNode(node, sourceFiles, depGuardSpecs, generatorIssues: null);
+            HashSet<string> depViolatedTrees = await BoundaryCheckRunner
+                .RunAsync(depCompilation, totals.Issues, null, depGuardSpecs, null)
+                .ConfigureAwait(false);
+            if (hasViolatedDependency || depViolatedTrees.Count > 0)
+            {
+                plan.MarkViolated(node);
+            }
+
+            return;
+        }
+
         int issuesBeforeScope = totals.Issues.Count;
         Dictionary<string, FloorplanSpec> parsedSpecs = SpecDiscovery.ParseAllSpecs(scope.SpecFiles, totals.Issues);
         totals.SpecsChecked += parsedSpecs.Count;
-        List<string> sourceFiles = SpecDiscovery.DiscoverProjectFiles(scope.CompilationRoot, "*.cs");
         List<string> guardSpecFiles = SpecDiscovery.CollectGuardSpecFiles(scope.CompilationRoot, parsedSpecs);
         var generatorIssues = new List<VerifyIssue>();
-        CSharpCompilation compilation = WorkspaceLoader.BuildCompilation(sourceFiles, guardSpecFiles, generatorIssues);
+        CSharpCompilation compilation = plan.CompileNode(node, sourceFiles, guardSpecFiles, generatorIssues);
         AddRelevantGeneratorIssues(parsedSpecs, scope.IsScopedSubset, generatorIssues, totals.Issues);
 
         Dictionary<string, CoreBinding> coreMap = CoreDiscovery.DiscoverFloorplanCores(compilation);
@@ -97,6 +129,10 @@ internal static class CoreProofRunner
         HashSet<string> violatedTrees = await BoundaryCheckRunner
             .RunAsync(compilation, totals.Issues, allowedBoundaryTrees, guardSpecFiles, targetSpecFileNames)
             .ConfigureAwait(false);
+        if (hasViolatedDependency || violatedTrees.Count > 0)
+        {
+            plan.MarkViolated(node);
+        }
 
         using var emittedCore = new EmittedCoreAssembly(compilation);
         foreach ((string specPath, FloorplanSpec spec) in parsedSpecs)
@@ -123,7 +159,8 @@ internal static class CoreProofRunner
                         emittedCore,
                         totals.Issues,
                         ref totals.ScenariosPassed,
-                        ref totals.SimulationsRun);
+                        ref totals.SimulationsRun,
+                        hasViolatedDependency);
                 }
                 else
                 {
@@ -138,7 +175,7 @@ internal static class CoreProofRunner
                 spec.HasExplicitOverflow,
                 overflowOverride ?? OverflowMode.Unbounded,
                 hasOverride: overflowOverride is not null);
-            bool coreHasCapabilityViolation = CoreHasViolatedTree(core, violatedTrees);
+            bool coreHasCapabilityViolation = hasViolatedDependency || CoreHasViolatedTree(core, violatedTrees);
             SpecCoreVerifier.VerifySpecAgainstCore(
                 compilation,
                 specFileName,
@@ -161,7 +198,7 @@ internal static class CoreProofRunner
                 emittedAssembly: emittedCore);
         }
 
-        if (!skipExamplesAndFsm && completeness.IsAnyEnabled && totals.Issues.Count == issuesBeforeScope)
+        if (!skipExamplesAndFsm && completeness.IsAnyEnabled && !hasViolatedDependency && totals.Issues.Count == issuesBeforeScope)
         {
             completenessSession.RunScope(
                 compilation,

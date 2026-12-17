@@ -1,6 +1,7 @@
 #pragma warning disable CA2007 // Continuations inside Faultline SimWorld MUST stay on SimSynchronizationContext
 using System.Reflection;
 using System.Runtime.ExceptionServices;
+using System.Runtime.Loader;
 
 namespace Floorplan.Tool.Verification;
 
@@ -187,7 +188,22 @@ internal static class VirtualHostInvoker
 
     private static bool IsFloorplanComponentType(Type candidate, Assembly? ownerAssembly)
     {
-        if (!candidate.IsClass || candidate.IsAbstract || candidate.Assembly != ownerAssembly)
+        if (!candidate.IsClass || candidate.IsAbstract || ownerAssembly is null)
+        {
+            return false;
+        }
+
+        bool sameScope = candidate.Assembly == ownerAssembly;
+        if (!sameScope)
+        {
+            AssemblyLoadContext? ownerAlc = AssemblyLoadContext.GetLoadContext(ownerAssembly);
+            AssemblyLoadContext? candidateAlc = AssemblyLoadContext.GetLoadContext(candidate.Assembly);
+            sameScope = ownerAlc is not null
+                && !ReferenceEquals(ownerAlc, AssemblyLoadContext.Default)
+                && ReferenceEquals(ownerAlc, candidateAlc);
+        }
+
+        if (!sameScope)
         {
             return false;
         }

@@ -73,6 +73,15 @@ internal static class MutationProofKiller
         }
 
         var proofIssues = new List<VerifyIssue>();
+        List<ResolvedInvariant> mutatedInvariants = ctx.Invariants.Count == 0
+            ? []
+            : InvariantContractHelper.ResolveAndValidateInvariants(
+                mutated,
+                mutatedCore.Type,
+                target.SpecFileName,
+                target.Spec,
+                ctx.Constants,
+                proofIssues);
         int ignoredCached = 0;
         _ = ContractProver.ProveContracts(
             mutated,
@@ -86,7 +95,7 @@ internal static class MutationProofKiller
             proofIssues,
             ref ignoredCached,
             ctx.Constants,
-            ctx.Invariants);
+            mutatedInvariants);
 
         if (proofIssues.Count > 0)
         {

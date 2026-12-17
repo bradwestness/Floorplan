@@ -35,16 +35,20 @@ internal static class WorkspaceGuardGenerator
     public static CSharpCompilation AddGeneratedGuards(
         CSharpCompilation compilation,
         IReadOnlyList<string> specFiles,
-        List<VerifyIssue>? issues = null)
+        List<VerifyIssue>? issues = null,
+        string? projectDirectory = null)
     {
         ImmutableArray<AdditionalText> additionalTexts = CreateAdditionalTexts(specFiles);
 
         var parseOptions = compilation.SyntaxTrees.FirstOrDefault()?.Options as CSharpParseOptions;
+        AnalyzerConfigOptionsProvider optionsProvider = string.IsNullOrWhiteSpace(projectDirectory)
+            ? GuardOnlyOptionsProvider.Instance
+            : new GuardOnlyOptionsProvider(projectDirectory);
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             generators: [new FloorplanSpecGenerator().AsSourceGenerator()],
             additionalTexts: additionalTexts,
             parseOptions: parseOptions,
-            optionsProvider: GuardOnlyOptionsProvider.Instance);
+            optionsProvider: optionsProvider);
 
         driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation updated, out ImmutableArray<Diagnostic> generatorDiagnostics);
 
@@ -78,23 +82,30 @@ internal static class WorkspaceGuardGenerator
         }
     }
 
-    private sealed class GuardOnlyOptionsProvider : AnalyzerConfigOptionsProvider
+    private sealed class GuardOnlyOptionsProvider(string? projectDirectory = null) : AnalyzerConfigOptionsProvider
     {
         public static readonly GuardOnlyOptionsProvider Instance = new();
 
-        public override AnalyzerConfigOptions GlobalOptions { get; } = new GuardOnlyOptions();
+        public override AnalyzerConfigOptions GlobalOptions { get; } = new GuardOnlyOptions(projectDirectory);
 
         public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => EmptyOptions.Instance;
 
         public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => EmptyOptions.Instance;
 
-        private sealed class GuardOnlyOptions : AnalyzerConfigOptions
+        private sealed class GuardOnlyOptions(string? projectDirectory) : AnalyzerConfigOptions
         {
             public override bool TryGetValue(string key, out string value)
             {
                 if (string.Equals(key, "build_property.FloorplanGenerateTests", StringComparison.OrdinalIgnoreCase))
                 {
                     value = "false";
+                    return true;
+                }
+
+                if (!string.IsNullOrWhiteSpace(projectDirectory)
+                    && string.Equals(key, "build_property.projectdir", StringComparison.OrdinalIgnoreCase))
+                {
+                    value = projectDirectory;
                     return true;
                 }
 

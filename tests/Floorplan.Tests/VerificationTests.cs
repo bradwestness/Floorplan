@@ -98,7 +98,7 @@ public sealed class VerificationTests
 
         Assert.Equal(0, toolExit);
         Assert.Empty(toolErr.ToString());
-        Assert.Contains("PASS  Verified 3 spec(s):", toolOut.ToString(), StringComparison.Ordinal);
+        Assert.Contains("PASS  Verified 4 spec(s):", toolOut.ToString(), StringComparison.Ordinal);
 
         // Also verify canonical verifiedmark-report/0.1 JSON output mode
         using var jsonOut = new StringWriter();

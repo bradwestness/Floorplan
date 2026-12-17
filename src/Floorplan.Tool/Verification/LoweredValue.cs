@@ -51,13 +51,40 @@ internal sealed record SafetyObligation(string Description, string AssertionSmt)
 /// <summary>
 /// Shared lowering context for a single Z3 proof run (supporting cross-core inlining and checked overflow collection).
 /// </summary>
-internal sealed class LoweringContext(Compilation compilation, OverflowMode overflowMode)
+internal sealed class LoweringContext
 {
-    public Compilation Compilation { get; } = compilation;
+    public LoweringContext(Compilation compilation, OverflowMode overflowMode)
+        : this(compilation, overflowMode, [], new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default))
+    {
+    }
 
-    public OverflowMode OverflowMode { get; } = overflowMode;
+    private LoweringContext(
+        Compilation compilation,
+        OverflowMode overflowMode,
+        List<SafetyObligation> safetyObligations,
+        HashSet<IMethodSymbol> activeCallStack)
+    {
+        Compilation = compilation;
+        OverflowMode = overflowMode;
+        SafetyObligations = safetyObligations;
+        ActiveCallStack = activeCallStack;
+    }
 
-    public List<SafetyObligation> SafetyObligations { get; } = [];
+    public Compilation Compilation { get; }
 
-    public HashSet<IMethodSymbol> ActiveCallStack { get; } = new(SymbolEqualityComparer.Default);
+    public OverflowMode OverflowMode { get; }
+
+    public List<SafetyObligation> SafetyObligations { get; }
+
+    public HashSet<IMethodSymbol> ActiveCallStack { get; }
+
+    public LoweringContext WithCompilation(Compilation compilation)
+    {
+        if (ReferenceEquals(compilation, Compilation))
+        {
+            return this;
+        }
+
+        return new LoweringContext(compilation, OverflowMode, SafetyObligations, ActiveCallStack);
+    }
 }

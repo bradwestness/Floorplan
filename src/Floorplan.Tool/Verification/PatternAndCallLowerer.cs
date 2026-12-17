@@ -164,15 +164,22 @@ internal static class PatternAndCallLowerer
             throw new NotSupportedException($"Cross-core callee '{target.ContainingType.Name}.{target.Name}' has no available source body in this compilation.");
         }
 
-        if (!context.ActiveCallStack.Add(target))
+        SyntaxNode syntax = target.DeclaringSyntaxReferences[0].GetSyntax();
+        Compilation? owningCompilation = ResolveOwningCompilation(context.Compilation, syntax.SyntaxTree);
+        if (owningCompilation is null)
+        {
+            throw new NotSupportedException($"Cross-core callee '{target.ContainingType.Name}.{target.Name}' syntax tree is not available in this compilation graph.");
+        }
+
+        SemanticModel model = owningCompilation.GetSemanticModel(syntax.SyntaxTree);
+        IMethodSymbol canonicalTarget = (model.GetDeclaredSymbol(syntax) as IMethodSymbol ?? target).OriginalDefinition;
+        if (!context.ActiveCallStack.Add(canonicalTarget))
         {
             throw new NotSupportedException($"Recursive call to '{target.ContainingType.Name}.{target.Name}' is not supported without a termination measure.");
         }
 
         try
         {
-            SyntaxNode syntax = target.DeclaringSyntaxReferences[0].GetSyntax();
-            SemanticModel model = context.Compilation.GetSemanticModel(syntax.SyntaxTree);
             IOperation? calleeOp = model.GetOperation(syntax);
             if (calleeOp is null)
             {
@@ -189,12 +196,44 @@ internal static class PatternAndCallLowerer
                 }
             }
 
-            return CSharpBodyLowerer.LowerMethodBody(target, calleeOp, context, calleeEnv.ToImmutable(), pathCondition);
+            return CSharpBodyLowerer.LowerMethodBody(
+                canonicalTarget,
+                calleeOp,
+                context.WithCompilation(owningCompilation),
+                calleeEnv.ToImmutable(),
+                pathCondition);
         }
         finally
         {
-            context.ActiveCallStack.Remove(target);
+            context.ActiveCallStack.Remove(canonicalTarget);
         }
+    }
+
+    private static Compilation? ResolveOwningCompilation(Compilation root, SyntaxTree targetTree)
+    {
+        var visited = new HashSet<Compilation>(ReferenceEqualityComparer.Instance);
+        var queue = new Queue<Compilation>();
+        visited.Add(root);
+        queue.Enqueue(root);
+
+        while (queue.Count > 0)
+        {
+            Compilation current = queue.Dequeue();
+            if (current.ContainsSyntaxTree(targetTree))
+            {
+                return current;
+            }
+
+            foreach (MetadataReference reference in current.References)
+            {
+                if (reference is CompilationReference compRef && visited.Add(compRef.Compilation))
+                {
+                    queue.Enqueue(compRef.Compilation);
+                }
+            }
+        }
+
+        return null;
     }
 
     private static bool HasFloorplanCoreAttribute(INamedTypeSymbol? type)

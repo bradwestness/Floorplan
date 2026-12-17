@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Reflection;
+using System.Runtime.Loader;
 
 namespace Floorplan.Tool.Verification;
 
@@ -11,7 +12,76 @@ internal static class FuzzValueOps
 {
     public static Type? FindAssemblyType(Assembly assembly, string simpleName)
     {
-        return assembly.GetTypes().FirstOrDefault(t => string.Equals(t.Name, simpleName, StringComparison.Ordinal));
+        Type? direct = assembly.GetTypes().FirstOrDefault(t => string.Equals(t.Name, simpleName, StringComparison.Ordinal));
+        if (direct is not null)
+        {
+            return direct;
+        }
+
+        AssemblyLoadContext? loadContext = AssemblyLoadContext.GetLoadContext(assembly);
+        if (loadContext is null || ReferenceEquals(loadContext, AssemblyLoadContext.Default))
+        {
+            return null;
+        }
+
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var queue = new Queue<Assembly>();
+        if (assembly.GetName().Name is string rootName)
+        {
+            visited.Add(rootName);
+        }
+
+        queue.Enqueue(assembly);
+        while (queue.Count > 0)
+        {
+            Assembly current = queue.Dequeue();
+            foreach (AssemblyName refName in current.GetReferencedAssemblies())
+            {
+                if (refName.Name is not string depName || !visited.Add(depName) || IsSystemAssemblyName(depName))
+                {
+                    continue;
+                }
+
+                Assembly? loadedDep = TryLoadInContext(loadContext, refName);
+                if (loadedDep is null || !ReferenceEquals(AssemblyLoadContext.GetLoadContext(loadedDep), loadContext))
+                {
+                    continue;
+                }
+
+                Type? match = loadedDep.GetTypes().FirstOrDefault(t => string.Equals(t.Name, simpleName, StringComparison.Ordinal));
+                if (match is not null)
+                {
+                    return match;
+                }
+
+                queue.Enqueue(loadedDep);
+            }
+        }
+
+        return null;
+    }
+
+    private static Assembly? TryLoadInContext(AssemblyLoadContext loadContext, AssemblyName assemblyName)
+    {
+        try
+        {
+            return loadContext.LoadFromAssemblyName(assemblyName);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or FileLoadException or BadImageFormatException)
+        {
+            return null;
+        }
+    }
+
+    private static bool IsSystemAssemblyName(string assemblyName)
+    {
+        return string.Equals(assemblyName, "System", StringComparison.OrdinalIgnoreCase)
+            || assemblyName.StartsWith("System.", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(assemblyName, "Microsoft", StringComparison.OrdinalIgnoreCase)
+            || assemblyName.StartsWith("Microsoft.", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(assemblyName, "netstandard", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(assemblyName, "mscorlib", StringComparison.OrdinalIgnoreCase)
+            || ProjectGraphRules.IsHostProvidedAssembly(assemblyName.ToLowerInvariant());
     }
 
     public static MethodInfo? ResolveStaticMethod(Type coreType, string name, int argCount)
