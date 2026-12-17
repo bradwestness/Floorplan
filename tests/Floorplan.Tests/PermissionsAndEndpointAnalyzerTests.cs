@@ -824,6 +824,116 @@ public sealed class PermissionsAndEndpointAnalyzerTests
     }
 
     [Fact]
+    public async Task FloorplanEndpointAnalyzer_DisambiguatesSameNamedSpecsAcrossAssembliesUsingProjectDir()
+    {
+        string ordersSpec = """
+            # Orders/Workflow
+
+            ## Permissions
+            - Only: `db`
+            - Auth: `policy:OrdersAdmin`
+            """;
+
+        string billingSpec = """
+            # Billing/Workflow
+
+            ## Permissions
+            - Only: `db`
+            - Auth: `authenticated`
+            - Tenant: `required`
+            """;
+
+        string coreSource = """
+            using Floorplan;
+
+            namespace Core;
+
+            [FloorplanShell("Orders/Workflow.cs.v.md")]
+            public sealed class OrderWorkflow
+            {
+                public int Run() => 1;
+            }
+
+            [FloorplanShell("Billing/Workflow.cs.v.md")]
+            public sealed class BillingWorkflow
+            {
+                public int Run(int tenantId) => tenantId;
+            }
+            """;
+
+        CSharpCompilation coreCompilation = CreateCompilation(coreSource, assemblyName: "CoreLib");
+        var optionsProvider = new DictionaryConfigOptionsProvider(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["build_property.projectdir"] = "/repo/CoreLib/",
+        });
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            generators: [new FloorplanSpecGenerator().AsSourceGenerator()],
+            additionalTexts:
+            [
+                new InMemoryAdditionalText("/repo/CoreLib/Orders/Workflow.cs.v.md", ordersSpec),
+                new InMemoryAdditionalText("/repo/CoreLib/Billing/Workflow.cs.v.md", billingSpec),
+            ],
+            parseOptions: (CSharpParseOptions)coreCompilation.SyntaxTrees[0].Options,
+            optionsProvider: optionsProvider);
+        driver.RunGeneratorsAndUpdateCompilation(coreCompilation, out Compilation updatedCore, out ImmutableArray<Diagnostic> genDiags);
+        Assert.Empty(genDiags);
+
+        string generated = string.Join("\n", updatedCore.SyntaxTrees.Select(static t => t.ToString()));
+        Assert.Contains("FloorplanSpecPermissions(\"Orders/Workflow.cs.v.md\"", generated, StringComparison.Ordinal);
+        Assert.Contains("FloorplanSpecPermissions(\"Billing/Workflow.cs.v.md\"", generated, StringComparison.Ordinal);
+
+        using var corePe = new MemoryStream();
+        Assert.True(updatedCore.Emit(corePe).Success);
+        MetadataReference coreRef = MetadataReference.CreateFromImage(corePe.ToArray());
+
+        string webSource = """
+            using Core;
+            using Microsoft.AspNetCore.Authorization;
+            using Microsoft.AspNetCore.Mvc;
+
+            namespace Web;
+
+            public sealed record BillingDto(int TenantId);
+
+            [Authorize]
+            public sealed class WorkflowController(OrderWorkflow orders, BillingWorkflow billing) : ControllerBase
+            {
+                private readonly OrderWorkflow _orders = orders;
+                private readonly BillingWorkflow _billing = billing;
+
+                [HttpPost]
+                [Authorize(Policy = "OrdersAdmin")]
+                public int OkOrders() => _orders.Run();
+
+                [HttpPost]
+                public int MissingOrdersPolicy() => _orders.Run();
+
+                [HttpPost]
+                public int OkBilling()
+                {
+                    _ = User.FindFirst("tid");
+                    return _billing.Run(7);
+                }
+
+                [HttpPost]
+                public int SpoofedBilling(BillingDto dto) => _billing.Run(dto.TenantId);
+            }
+            """;
+
+        CSharpCompilation webCompilation = CreateCompilation([AspNetStubs, webSource], assemblyName: "WebApp", extraReferences: [coreRef]);
+        Assert.Empty(webCompilation.GetDiagnostics().Where(static d => d.Severity == DiagnosticSeverity.Error));
+        ImmutableArray<Diagnostic> diags = await webCompilation
+            .WithAnalyzers([new FloorplanEndpointAnalyzer()])
+            .GetAnalyzerDiagnosticsAsync();
+
+        List<Diagnostic> fp0006 = [.. diags.Where(static d => d.Id == "FP0006")];
+        Assert.DoesNotContain(fp0006, static d => d.GetMessage(CultureInfo.InvariantCulture).Contains("OkOrders", StringComparison.Ordinal));
+        Assert.DoesNotContain(fp0006, static d => d.GetMessage(CultureInfo.InvariantCulture).Contains("OkBilling", StringComparison.Ordinal));
+        Assert.Contains(fp0006, static d => d.GetMessage(CultureInfo.InvariantCulture).Contains("MissingOrdersPolicy", StringComparison.Ordinal) && d.GetMessage(CultureInfo.InvariantCulture).Contains("OrdersAdmin", StringComparison.Ordinal));
+        Assert.Contains(fp0006, static d => d.GetMessage(CultureInfo.InvariantCulture).Contains("SpoofedBilling", StringComparison.Ordinal) && d.GetMessage(CultureInfo.InvariantCulture).Contains("Tenant: required", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task CoreProofRunner_EnforcesShellPermissionsViaVerifyCommand()
     {
         string tempDir = Path.Combine(Path.GetTempPath(), $"floorplan-shell-perms-{Guid.NewGuid():N}");
@@ -957,6 +1067,25 @@ public sealed class PermissionsAndEndpointAnalyzerTests
         public override SourceText GetText(CancellationToken cancellationToken = default)
         {
             return SourceText.From(content, Encoding.UTF8);
+        }
+    }
+
+    private sealed class DictionaryConfigOptionsProvider(Dictionary<string, string> globalOptions) : AnalyzerConfigOptionsProvider
+    {
+        private static readonly DictionaryConfigOptions EmptyOptions = new([]);
+
+        public override AnalyzerConfigOptions GlobalOptions { get; } = new DictionaryConfigOptions(globalOptions);
+
+        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => EmptyOptions;
+
+        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => EmptyOptions;
+    }
+
+    private sealed class DictionaryConfigOptions(Dictionary<string, string> values) : AnalyzerConfigOptions
+    {
+        public override bool TryGetValue(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? value)
+        {
+            return values.TryGetValue(key, out value);
         }
     }
 }
