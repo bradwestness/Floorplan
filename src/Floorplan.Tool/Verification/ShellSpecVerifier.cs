@@ -12,17 +12,6 @@ namespace Floorplan.Tool.Verification;
 /// </summary>
 internal static class ShellSpecVerifier
 {
-    private static readonly HashSet<string> AmbientHostTypes = new(StringComparer.Ordinal)
-    {
-        "System.IO.File",
-        "System.IO.Directory",
-        "System.IO.FileStream",
-        "System.Net.Http.HttpClient",
-        "System.Diagnostics.Process",
-        "System.Environment",
-        "System.Console",
-    };
-
     public static void VerifyUnboundSpec(
         CSharpCompilation compilation,
         string specFileName,
@@ -64,7 +53,8 @@ internal static class ShellSpecVerifier
         EmittedCoreAssembly emittedCore,
         List<VerifyIssue> issues,
         ref int scenariosPassed,
-        ref int simulationsRun)
+        ref int simulationsRun,
+        bool hasViolatedDependency = false)
     {
         foreach (SpecStateMachine fsm in spec.StateMachines)
         {
@@ -82,7 +72,7 @@ internal static class ShellSpecVerifier
             return;
         }
 
-        bool compilationHasViolation = violatedTrees.Count > 0;
+        bool compilationHasViolation = violatedTrees.Count > 0 || hasViolatedDependency;
         foreach (SpecFunction fn in spec.Functions)
         {
             if (functionFilter is { Count: > 0 } && !functionFilter.Contains(fn.Name))
@@ -113,7 +103,7 @@ internal static class ShellSpecVerifier
                 continue;
             }
 
-            if (TryFindDirectAmbientHostEscape(compilation, targetShell, out string? escapeDetail))
+            if (AmbientHostEscapeScanner.TryFindDirectAmbientHostEscape(compilation, targetShell, out string? escapeDetail))
             {
                 issues.Add(new VerifyIssue(
                     "capabilities",
@@ -126,7 +116,7 @@ internal static class ShellSpecVerifier
             RunScenariosAndSimulationsForType(
                 compilation,
                 specFileName,
-                GetClrMetadataName(targetShell),
+                CompletenessMethodResolver.GetClrMetadataName(targetShell),
                 spec,
                 fn,
                 issues,
@@ -215,52 +205,85 @@ internal static class ShellSpecVerifier
 
         return false;
     }
+}
 
-    private static string GetClrMetadataName(INamedTypeSymbol symbol)
+/// <summary>
+/// Scans a <c>[FloorplanShell]</c> type and its transitive in-workspace callees (including
+/// <see cref="CompilationReference"/> dependencies) for unrewritten ambient host API escapes.
+/// </summary>
+internal static class AmbientHostEscapeScanner
+{
+    private static readonly HashSet<string> AmbientHostTypes = new(StringComparer.Ordinal)
     {
-        var names = new Stack<string>();
-        for (INamedTypeSymbol? cur = symbol; cur is not null; cur = cur.ContainingType)
-        {
-            names.Push(cur.MetadataName);
-        }
+        "System.IO.File",
+        "System.IO.Directory",
+        "System.IO.FileStream",
+        "System.Net.Http.HttpClient",
+        "System.Diagnostics.Process",
+        "System.Environment",
+        "System.Console",
+    };
 
-        string nested = string.Join("+", names);
-        string ns = symbol.ContainingNamespace is { IsGlobalNamespace: false }
-            ? symbol.ContainingNamespace.ToDisplayString()
-            : string.Empty;
-        return ns.Length == 0 ? nested : $"{ns}.{nested}";
-    }
-
-    private static bool TryFindDirectAmbientHostEscape(
+    public static bool TryFindDirectAmbientHostEscape(
         CSharpCompilation compilation,
         INamedTypeSymbol shellType,
         out string? detail)
     {
+        var visitedMembers = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
         for (INamedTypeSymbol? cur = shellType; cur is not null && cur.SpecialType != SpecialType.System_Object; cur = cur.BaseType)
         {
             foreach (SyntaxReference syntaxRef in cur.DeclaringSyntaxReferences)
             {
-                SyntaxTree tree = syntaxRef.SyntaxTree;
-                if (!compilation.SyntaxTrees.Contains(tree))
+                if (TryFindAmbientEscapeInNode(compilation, syntaxRef.GetSyntax(), visitedMembers, out detail))
                 {
-                    continue;
+                    return true;
                 }
+            }
+        }
 
-                SemanticModel model = compilation.GetSemanticModel(tree);
-                SyntaxNode declNode = syntaxRef.GetSyntax();
-                foreach (SyntaxNode node in declNode.DescendantNodes())
+        detail = null;
+        return false;
+    }
+
+    private static bool TryFindAmbientEscapeInNode(
+        Compilation rootCompilation,
+        SyntaxNode declNode,
+        HashSet<ISymbol> visitedMembers,
+        out string? detail)
+    {
+        Compilation? owner = ResolveCompilationForTree(rootCompilation, declNode.SyntaxTree);
+        if (owner is null)
+        {
+            detail = null;
+            return false;
+        }
+
+        SemanticModel model = owner.GetSemanticModel(declNode.SyntaxTree);
+        foreach (SyntaxNode node in declNode.DescendantNodes())
+        {
+            IOperation? op = model.GetOperation(node);
+            string? escaped = op switch
+            {
+                IInvocationOperation inv => GetAmbientEscapeName(inv.TargetMethod.ContainingType, inv.TargetMethod.Name),
+                IObjectCreationOperation ctor when ctor.Type is not null => GetAmbientEscapeName(ctor.Type, ".ctor"),
+                IMemberReferenceOperation mr => GetAmbientEscapeName(mr.Member.ContainingType, mr.Member.Name),
+                _ => null,
+            };
+            if (escaped is not null)
+            {
+                detail = escaped;
+                return true;
+            }
+
+            if (op is IInvocationOperation calleeInv
+                && calleeInv.TargetMethod.OriginalDefinition is IMethodSymbol targetMethod
+                && targetMethod.DeclaringSyntaxReferences.Length > 0
+                && visitedMembers.Add(targetMethod))
+            {
+                foreach (SyntaxReference calleeRef in targetMethod.DeclaringSyntaxReferences)
                 {
-                    IOperation? op = model.GetOperation(node);
-                    string? escaped = op switch
+                    if (TryFindAmbientEscapeInNode(rootCompilation, calleeRef.GetSyntax(), visitedMembers, out detail))
                     {
-                        IInvocationOperation inv => GetAmbientEscapeName(inv.TargetMethod.ContainingType, inv.TargetMethod.Name),
-                        IObjectCreationOperation ctor when ctor.Type is not null => GetAmbientEscapeName(ctor.Type, ".ctor"),
-                        IMemberReferenceOperation mr => GetAmbientEscapeName(mr.Member.ContainingType, mr.Member.Name),
-                        _ => null,
-                    };
-                    if (escaped is not null)
-                    {
-                        detail = escaped;
                         return true;
                     }
                 }
@@ -269,6 +292,32 @@ internal static class ShellSpecVerifier
 
         detail = null;
         return false;
+    }
+
+    private static Compilation? ResolveCompilationForTree(Compilation root, SyntaxTree tree)
+    {
+        var visited = new HashSet<Compilation>(ReferenceEqualityComparer.Instance);
+        var queue = new Queue<Compilation>();
+        visited.Add(root);
+        queue.Enqueue(root);
+        while (queue.Count > 0)
+        {
+            Compilation current = queue.Dequeue();
+            if (current.ContainsSyntaxTree(tree))
+            {
+                return current;
+            }
+
+            foreach (MetadataReference reference in current.References)
+            {
+                if (reference is CompilationReference compRef && visited.Add(compRef.Compilation))
+                {
+                    queue.Enqueue(compRef.Compilation);
+                }
+            }
+        }
+
+        return null;
     }
 
     private static string? GetAmbientEscapeName(ITypeSymbol? containingType, string memberName)
