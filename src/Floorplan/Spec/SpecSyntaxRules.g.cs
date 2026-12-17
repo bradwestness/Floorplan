@@ -162,4 +162,17 @@ public static class SpecSyntaxRules
             && !path.Contains("..", StringComparison.Ordinal)
             && !path.Contains(":", StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// Validates <c>#### Simulate</c> seed count (<c>1..=10000</c>) and starting seed (<c>&gt;= 0</c>).
+    /// </summary>
+    /// <param name="seeds">Number of sequential simulation seeds.</param>
+    /// <param name="seedStart">Initial seed offset.</param>
+    /// <returns><see langword="true"/> when bounds are valid; otherwise <see langword="false"/>.</returns>
+    public static bool IsValidSimulationBounds(int seeds, long seedStart)
+    {
+        return seeds is >= 1 and <= 10_000
+            && seedStart >= 0
+            && seedStart <= long.MaxValue - (seeds - 1);
+    }
 }

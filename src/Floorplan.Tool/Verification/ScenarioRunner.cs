@@ -1,0 +1,309 @@
+using System.Reflection;
+using Floorplan.Spec;
+using Microsoft.CodeAnalysis.CSharp;
+
+namespace Floorplan.Tool.Verification;
+
+/// <summary>
+/// Structured failure reported by <see cref="ScenarioRunner"/> for a <c>#### Scenario:</c> step.
+/// </summary>
+internal sealed record ScenarioFailure(
+    string Message,
+    ulong? Seed = null,
+    string? Expected = null,
+    string? Actual = null);
+
+/// <summary>
+/// Mutable execution state shared across steps of a single <c>#### Scenario:</c> run.
+/// </summary>
+internal sealed class ScenarioExecutionState(
+    Type targetType,
+    object? instance,
+    FaultlineVirtualHost host,
+    string label,
+    Dictionary<string, string> constants,
+    ulong? witnessSeed)
+{
+    public Type TargetType { get; } = targetType;
+
+    public object? Instance { get; } = instance;
+
+    public FaultlineVirtualHost Host { get; } = host;
+
+    public string Label { get; } = label;
+
+    public Dictionary<string, string> Constants { get; } = constants;
+
+    public ulong? WitnessSeed { get; } = witnessSeed;
+
+    public bool HasInvoked { get; set; }
+
+    public object? LastReturn { get; set; }
+
+    public Type LastReturnType { get; set; } = typeof(object);
+}
+
+/// <summary>
+/// Executes VerifiedMark Core v0.1 Level 2 <c>#### Scenario:</c> blocks against compiled
+/// <c>[FloorplanCore]</c> and <c>[FloorplanShell]</c> types inside isolated Faultline
+/// <see cref="FaultlineVirtualHost"/> instances.
+/// </summary>
+internal static class ScenarioRunner
+{
+    public static IReadOnlyList<ScenarioFailure> RunScenarios(
+        CSharpCompilation compilation,
+        string typeFullName,
+        SpecFunction specFunction,
+        IReadOnlyList<SpecConstant> constants,
+        out int scenariosExecuted,
+        EmittedCoreAssembly? emittedAssembly = null)
+    {
+        scenariosExecuted = 0;
+        if (specFunction.Scenarios.Count == 0)
+        {
+            return [];
+        }
+
+        EmittedCoreAssembly? ownedAssembly = null;
+        try
+        {
+            EmittedCoreAssembly targetAssembly = emittedAssembly ?? (ownedAssembly = new EmittedCoreAssembly(compilation));
+            if (!targetAssembly.TryGetAssembly(out Assembly? assembly, out string? emitError) || assembly is null)
+            {
+                return [new ScenarioFailure($"Failed to emit in-memory assembly for scenario execution: {emitError}")];
+            }
+
+            Type? targetType = assembly.GetType(typeFullName);
+            if (targetType is null)
+            {
+                return [new ScenarioFailure($"Compiled type '{typeFullName}' not found for scenario execution.")];
+            }
+
+            Dictionary<string, string> constantMap = BuildConstantMap(constants);
+            var failures = new List<ScenarioFailure>();
+            foreach (SpecScenario scenario in specFunction.Scenarios)
+            {
+                scenariosExecuted++;
+                ScenarioFailure? failure = ExecuteScenario(targetType, scenario, constantMap);
+                if (failure is not null)
+                {
+                    failures.Add(failure);
+                }
+            }
+
+            return failures;
+        }
+        finally
+        {
+            ownedAssembly?.Dispose();
+        }
+    }
+
+    private static ScenarioFailure? ExecuteScenario(
+        Type targetType,
+        SpecScenario scenario,
+        Dictionary<string, string> constants)
+    {
+        if (scenario.Steps.Count == 0)
+        {
+            return new ScenarioFailure($"Scenario '{scenario.Label}' declared no Given/When/Then steps.");
+        }
+
+        if (!TryParseSteps(scenario, out List<(SpecScenarioStep Raw, ParsedScenarioClause Parsed)> parsedSteps, out ulong seed, out bool hasSeed, out ScenarioFailure? parseError))
+        {
+            return parseError;
+        }
+
+        using FaultlineVirtualHost host = FaultlineVirtualHost.Create(seed);
+        object? instance;
+        try
+        {
+            instance = host.CreateTargetInstance(targetType);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return new ScenarioFailure(
+                $"Scenario '{scenario.Label}': failed to construct '{targetType.Name}': {ex.Message}",
+                Seed: hasSeed ? seed : null);
+        }
+
+        var state = new ScenarioExecutionState(targetType, instance, host, scenario.Label, constants, hasSeed ? seed : null);
+        foreach ((SpecScenarioStep raw, ParsedScenarioClause clause) in parsedSteps)
+        {
+            ScenarioFailure? stepFailure = ExecuteStep(state, raw.LineNumber, clause);
+            if (stepFailure is not null)
+            {
+                return stepFailure;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool TryParseSteps(
+        SpecScenario scenario,
+        out List<(SpecScenarioStep Raw, ParsedScenarioClause Parsed)> parsedSteps,
+        out ulong seed,
+        out bool hasSeed,
+        out ScenarioFailure? error)
+    {
+        parsedSteps = [];
+        seed = 1;
+        hasSeed = false;
+        error = null;
+
+        bool seenWhenOrThen = false;
+        foreach (SpecScenarioStep step in scenario.Steps)
+        {
+            try
+            {
+                ParsedScenarioClause clause = step.Kind switch
+                {
+                    "Given" => ScenarioClauseParser.ParseGiven(step.Expression),
+                    "When" => ScenarioClauseParser.ParseWhen(step.Expression),
+                    "Then" => ScenarioClauseParser.ParseThen(step.Expression),
+                    _ => throw new FormatException($"Unknown scenario step kind '{step.Kind}'."),
+                };
+                if (clause is GivenSeedClause seedClause)
+                {
+                    if (seenWhenOrThen)
+                    {
+                        error = new ScenarioFailure($"Scenario '{scenario.Label}' (line {step.LineNumber}): 'Given seed = ...' must appear before any 'When' or 'Then' step.");
+                        return false;
+                    }
+
+                    if (hasSeed)
+                    {
+                        error = new ScenarioFailure($"Scenario '{scenario.Label}' (line {step.LineNumber}): duplicate 'Given seed = ...' directive in scenario.");
+                        return false;
+                    }
+
+                    seed = seedClause.Seed;
+                    hasSeed = true;
+                }
+
+                if (step.Kind is "When" or "Then")
+                {
+                    seenWhenOrThen = true;
+                }
+
+                parsedSteps.Add((step, clause));
+            }
+            catch (FormatException ex)
+            {
+                error = new ScenarioFailure($"Scenario '{scenario.Label}' (line {step.LineNumber}): {ex.Message}");
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static ScenarioFailure? ExecuteStep(ScenarioExecutionState state, int lineNumber, ParsedScenarioClause clause)
+    {
+        switch (clause)
+        {
+            case GivenSeedClause:
+                return null;
+            case GivenDbSetClause dbSet:
+                state.Host.Db.SetString(dbSet.Key, dbSet.Value);
+                return null;
+            case GivenDbAbsentClause dbAbsent:
+                state.Host.Db.Delete(dbAbsent.Key);
+                return null;
+            case GivenFsSetClause fsSet:
+                state.Host.Fs.WriteAllText(fsSet.Path, fsSet.Value);
+                return null;
+            case GivenFsAbsentClause fsAbsent:
+                state.Host.Fs.Delete(fsAbsent.Path);
+                return null;
+            case GivenHttpStubClause httpStub:
+                state.Host.RegisterHttpStub(httpStub.Method, httpStub.Url, httpStub.StatusCode, httpStub.Body);
+                return null;
+            case WhenInvokeClause whenClause:
+                return ExecuteWhen(state, lineNumber, whenClause);
+            default:
+                return ScenarioAssertions.Evaluate(state, lineNumber, clause);
+        }
+    }
+
+    private static ScenarioFailure? ExecuteWhen(ScenarioExecutionState state, int lineNumber, WhenInvokeClause whenClause)
+    {
+        MethodInfo? method = ResolveMethod(state.TargetType, whenClause.MethodName, whenClause.RawArguments.Count);
+        if (method is null)
+        {
+            return new ScenarioFailure(
+                $"Scenario '{state.Label}' (line {lineNumber}): method '{whenClause.MethodName}' with {whenClause.RawArguments.Count} parameter(s) was not found on '{state.TargetType.Name}'.",
+                Seed: state.WitnessSeed);
+        }
+
+        ParameterInfo[] parameters = method.GetParameters();
+        object?[] args = new object?[parameters.Length];
+        try
+        {
+            for (int i = 0; i < parameters.Length; i++)
+            {
+                args[i] = ScenarioAssertions.ParseTypedValue(whenClause.RawArguments[i], parameters[i].ParameterType, state.Constants);
+            }
+        }
+        catch (Exception ex) when (ex is FormatException or OverflowException or ArgumentException or NotSupportedException)
+        {
+            return new ScenarioFailure(
+                $"Scenario '{state.Label}' (line {lineNumber}): failed to parse argument for '{whenClause.MethodName}': {ex.Message}",
+                Seed: state.WitnessSeed);
+        }
+
+        try
+        {
+            state.Host.BeginInvocationStep();
+            state.LastReturn = state.Host.ExecuteMethod(method.IsStatic ? null : state.Instance, method, args);
+            state.LastReturnType = UnwrapAsyncReturnType(method.ReturnType);
+            state.HasInvoked = true;
+            return null;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return new ScenarioFailure(
+                $"Scenario '{state.Label}' (line {lineNumber}): '{whenClause.MethodName}' threw {ex.GetType().Name}: {ex.Message}",
+                Seed: state.WitnessSeed,
+                Actual: $"{ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
+    private static MethodInfo? ResolveMethod(Type targetType, string name, int argCount)
+    {
+        return targetType
+            .GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance)
+            .FirstOrDefault(m => string.Equals(m.Name, name, StringComparison.Ordinal) && m.GetParameters().Length == argCount);
+    }
+
+    private static Type UnwrapAsyncReturnType(Type returnType)
+    {
+        if (returnType == typeof(Task) || returnType == typeof(ValueTask))
+        {
+            return typeof(void);
+        }
+
+        if (returnType.IsGenericType)
+        {
+            Type def = returnType.GetGenericTypeDefinition();
+            if (def == typeof(Task<>) || def == typeof(ValueTask<>))
+            {
+                return returnType.GetGenericArguments()[0];
+            }
+        }
+
+        return returnType;
+    }
+
+    private static Dictionary<string, string> BuildConstantMap(IReadOnlyList<SpecConstant> constants)
+    {
+        var map = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (SpecConstant constant in constants)
+        {
+            map[constant.Name] = constant.RawValue;
+        }
+
+        return map;
+    }
+}

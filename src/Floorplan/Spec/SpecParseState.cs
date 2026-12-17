@@ -10,6 +10,7 @@ internal enum FunctionSubSection
     Fuzz,
     Case,
     Scenario,
+    Simulate,
 }
 
 /// <summary>
@@ -240,6 +241,8 @@ internal sealed class SpecFunctionBuilder(string name, List<SpecParameter> param
 
     public List<SpecScenario> Scenarios { get; } = [];
 
+    public List<SpecSimulation> Simulations { get; } = [];
+
     public FunctionSubSection SubSection { get; set; } = FunctionSubSection.None;
 
     public SpecFuzzBuilder? CurrentFuzz { get; set; }
@@ -247,6 +250,8 @@ internal sealed class SpecFunctionBuilder(string name, List<SpecParameter> param
     public SpecCaseBuilder? CurrentCase { get; set; }
 
     public SpecScenarioBuilder? CurrentScenario { get; set; }
+
+    public SpecSimulationBuilder? CurrentSimulation { get; set; }
 
     public void FlushSubSection()
     {
@@ -273,6 +278,17 @@ internal sealed class SpecFunctionBuilder(string name, List<SpecParameter> param
             CurrentScenario = null;
         }
 
+        if (CurrentSimulation is not null)
+        {
+            if (CurrentSimulation.Expressions.Count == 0)
+            {
+                throw new SpecParseException("'#### Simulate' block must declare at least one '- `...`' property expression.", CurrentSimulation.LineNumber);
+            }
+
+            Simulations.Add(new SpecSimulation(CurrentSimulation.Seeds, CurrentSimulation.SeedStart, CurrentSimulation.Expressions, CurrentSimulation.LineNumber));
+            CurrentSimulation = null;
+        }
+
         SubSection = FunctionSubSection.None;
     }
 
@@ -282,7 +298,7 @@ internal sealed class SpecFunctionBuilder(string name, List<SpecParameter> param
             ? null
             : new SpecExampleTable(TableHeaders, TableRows);
 
-        return new SpecFunction(Name, parameters, returnType, Contracts, table, FuzzProperties, Cases, Scenarios, LineNumber);
+        return new SpecFunction(Name, parameters, returnType, Contracts, table, FuzzProperties, Cases, Scenarios, LineNumber, Simulations);
     }
 }
 
@@ -315,4 +331,15 @@ internal sealed class SpecScenarioBuilder(string label, int lineNumber)
     public int LineNumber { get; } = lineNumber;
 
     public List<SpecScenarioStep> Steps { get; } = [];
+}
+
+internal sealed class SpecSimulationBuilder(int seeds, ulong seedStart, int lineNumber)
+{
+    public int Seeds { get; } = seeds;
+
+    public ulong SeedStart { get; } = seedStart;
+
+    public int LineNumber { get; } = lineNumber;
+
+    public List<string> Expressions { get; } = [];
 }

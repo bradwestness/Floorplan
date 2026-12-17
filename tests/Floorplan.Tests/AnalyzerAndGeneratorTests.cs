@@ -124,6 +124,91 @@ public sealed class AnalyzerAndGeneratorTests
         Assert.All(result.Diagnostics, static d => Assert.Equal("FP0001", d.Id));
     }
 
+    [Fact]
+    public void SpecGenerator_ValidatesSimulateHeadingsAndReportsFP0001ForInvalidBounds()
+    {
+        CSharpCompilation compilation = CreateCompilation(CSharpSyntaxTree.ParseText("namespace Sample;"));
+        AdditionalText validSpec = new InMemoryAdditionalText(
+            "ValidSim.cs.v.md",
+            """
+            # Demo/ValidSim
+
+            ## Permissions
+            - Only: `rng`
+
+            ## Behavior
+
+            ### `Run() -> int`
+
+            #### Simulate (10 seeds, seed_start: 100)
+            - `Run() >= 0`
+            """);
+        AdditionalText invalidZeroSeeds = new InMemoryAdditionalText(
+            "ZeroSim.cs.v.md",
+            """
+            # Demo/ZeroSim
+
+            ## Behavior
+
+            ### `Run() -> int`
+
+            #### Simulate (0 seeds)
+            - `Run() >= 0`
+            """);
+        AdditionalText invalidOverflowSeeds = new InMemoryAdditionalText(
+            "OverflowSim.cs.v.md",
+            """
+            # Demo/OverflowSim
+
+            ## Behavior
+
+            ### `Run() -> int`
+
+            #### Simulate (5 seeds, seed_start: 9223372036854775807)
+            - `Run() >= 0`
+            """);
+        AdditionalText invalidNoParens = new InMemoryAdditionalText(
+            "NoParensSim.cs.v.md",
+            """
+            # Demo/NoParensSim
+
+            ## Behavior
+
+            ### `Run() -> int`
+
+            #### Simulate
+            - `Run() >= 0`
+            """);
+        AdditionalText invalidUnknownOption = new InMemoryAdditionalText(
+            "UnknownOptSim.cs.v.md",
+            """
+            # Demo/UnknownOptSim
+
+            ## Behavior
+
+            ### `Run() -> int`
+
+            #### Simulate (5 seeds, foo: 1)
+            - `Run() >= 0`
+            """);
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(new FloorplanSpecGenerator())
+            .AddAdditionalTexts(ImmutableArray.Create(
+                validSpec,
+                invalidZeroSeeds,
+                invalidOverflowSeeds,
+                invalidNoParens,
+                invalidUnknownOption));
+
+        GeneratorDriverRunResult result = driver.RunGenerators(compilation).GetRunResult();
+
+        Assert.Equal(4, result.Diagnostics.Length);
+        Assert.All(result.Diagnostics, static d => Assert.Equal("FP0001", d.Id));
+        Assert.Contains(
+            result.Results.SelectMany(static r => r.GeneratedSources),
+            static g => g.SourceText.ToString().Contains("DemoValidSimSpecMetadata", StringComparison.Ordinal));
+    }
+
     private static CSharpCompilation CreateCompilation(SyntaxTree tree)
     {
         MetadataReference[] references =

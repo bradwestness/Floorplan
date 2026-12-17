@@ -158,6 +158,7 @@ public sealed record FloorplanSpec(
 /// <param name="Cases">Optional multi-line <c>#### Case:</c> concrete fixtures.</param>
 /// <param name="Scenarios">Optional stateful <c>#### Scenario:</c> host fixtures.</param>
 /// <param name="LineNumber">1-based line number of the <c>###</c> function heading.</param>
+/// <param name="Simulations">Optional multi-seed <c>#### Simulate</c> deterministic chaos blocks.</param>
 public sealed record SpecFunction(
     string Name,
     IReadOnlyList<SpecParameter> Parameters,
@@ -167,7 +168,8 @@ public sealed record SpecFunction(
     IReadOnlyList<SpecFuzzProperty>? FuzzProperties,
     IReadOnlyList<SpecCaseFixture>? Cases,
     IReadOnlyList<SpecScenario>? Scenarios,
-    int LineNumber = 1)
+    int LineNumber = 1,
+    IReadOnlyList<SpecSimulation>? Simulations = null)
 {
     /// <summary>
     /// Initializes a <see cref="SpecFunction"/> without Level 2 subsections.
@@ -178,7 +180,7 @@ public sealed record SpecFunction(
         string ReturnType,
         IReadOnlyList<SpecContract> Contracts,
         SpecExampleTable? Examples)
-        : this(Name, Parameters, ReturnType, Contracts, Examples, null, null, null, 1)
+        : this(Name, Parameters, ReturnType, Contracts, Examples, null, null, null, 1, null)
     {
     }
 
@@ -196,6 +198,11 @@ public sealed record SpecFunction(
     /// Gets the <c>#### Scenario:</c> fixtures attached to this function.
     /// </summary>
     public IReadOnlyList<SpecScenario> Scenarios { get; init; } = Scenarios ?? [];
+
+    /// <summary>
+    /// Gets the <c>#### Simulate</c> multi-seed simulation blocks attached to this function.
+    /// </summary>
+    public IReadOnlyList<SpecSimulation> Simulations { get; init; } = Simulations ?? [];
 }
 
 /// <summary>

@@ -84,6 +84,19 @@ public sealed record SpecScenario(
     int LineNumber);
 
 /// <summary>
+/// A multi-seed deterministic chaos simulation block declared via <c>#### Simulate (N seeds, seed_start: M)</c>.
+/// </summary>
+/// <param name="Seeds">Number of sequential seeds to execute (<c>1..=10000</c>).</param>
+/// <param name="SeedStart">Initial seed value (defaults to <c>1</c>).</param>
+/// <param name="Expressions">Boolean property expressions asserted on every seed.</param>
+/// <param name="LineNumber">1-based line number of the <c>#### Simulate</c> heading.</param>
+public sealed record SpecSimulation(
+    int Seeds,
+    ulong SeedStart,
+    IReadOnlyList<string> Expressions,
+    int LineNumber);
+
+/// <summary>
 /// A Mermaid <c>sequenceDiagram</c> block declared under <c>## Sequence: &lt;label&gt;</c>.
 /// </summary>
 /// <param name="Label">Optional sequence label from the heading.</param>

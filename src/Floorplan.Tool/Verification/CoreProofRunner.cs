@@ -54,7 +54,9 @@ internal static class CoreProofRunner
             totals.Issues,
             totals.Cached,
             totals.StateMachinesVerified,
-            totals.FuzzRuns);
+            totals.FuzzRuns,
+            totals.ScenariosPassed,
+            totals.SimulationsRun);
     }
 
     private static async Task VerifyScopeAsync(
@@ -96,7 +98,27 @@ internal static class CoreProofRunner
             string specFileName = Path.GetFileName(specPath);
             if (!coreMap.TryGetValue(specFileName, out CoreBinding? core))
             {
-                VerifyUnboundSpec(compilation, specFileName, spec, shellMap.ContainsKey(specFileName), totals.Issues);
+                if (shellMap.TryGetValue(specFileName, out List<INamedTypeSymbol>? shellTypes) && shellTypes.Count > 0)
+                {
+                    ShellSpecVerifier.VerifyShellSpec(
+                        compilation,
+                        specFileName,
+                        spec,
+                        shellTypes,
+                        violatedTrees,
+                        functionFilter,
+                        totals.MatchedFunctions,
+                        skipExamplesAndFsm,
+                        emittedCore,
+                        totals.Issues,
+                        ref totals.ScenariosPassed,
+                        ref totals.SimulationsRun);
+                }
+                else
+                {
+                    ShellSpecVerifier.VerifyUnboundSpec(compilation, specFileName, spec, totals.Issues);
+                }
+
                 continue;
             }
 
@@ -119,6 +141,8 @@ internal static class CoreProofRunner
                 ref totals.ExampleRows,
                 ref totals.StateMachinesVerified,
                 ref totals.FuzzRuns,
+                ref totals.ScenariosPassed,
+                ref totals.SimulationsRun,
                 functionFilter,
                 totals.MatchedFunctions,
                 skipExamplesAndFsm: skipExamplesAndFsm,
@@ -282,37 +306,6 @@ internal static class CoreProofRunner
         }
     }
 
-    private static void VerifyUnboundSpec(
-        CSharpCompilation compilation,
-        string specFileName,
-        FloorplanSpec spec,
-        bool isBoundToShell,
-        List<VerifyIssue> issues)
-    {
-        foreach (SpecStateMachine fsm in spec.StateMachines)
-        {
-            FsmGraphChecker.CheckStructure(specFileName, fsm, issues);
-        }
-
-        if (spec.DocumentKind is SpecDocumentKind.Interface or SpecDocumentKind.Tests
-            || (isBoundToShell && spec.Functions.Count == 0))
-        {
-            Dictionary<string, ContractExpr>? parsedConsts = InvariantContractHelper.TryParseConstants(specFileName, spec, issues);
-            if (parsedConsts is not null)
-            {
-                _ = InvariantContractHelper.ResolveAndValidateInvariants(compilation, null, specFileName, spec, parsedConsts, issues);
-            }
-
-            return;
-        }
-
-        issues.Add(new VerifyIssue(
-            "binding",
-            specFileName,
-            spec.Name,
-            $"No [FloorplanCore(\"{specFileName}\")] implementation found for specification '{specFileName}'."));
-    }
-
     private sealed class VerificationTotals(IReadOnlySet<string>? functionFilter)
     {
         public List<VerifyIssue> Issues { get; } = [];
@@ -329,5 +322,7 @@ internal static class CoreProofRunner
         public int ExampleRows;
         public int StateMachinesVerified;
         public int FuzzRuns;
+        public int ScenariosPassed;
+        public int SimulationsRun;
     }
 }

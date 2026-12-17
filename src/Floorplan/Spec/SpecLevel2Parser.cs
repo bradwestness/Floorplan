@@ -163,6 +163,15 @@ internal static class SpecLevel2Parser
             string label = heading[9..].Trim();
             fn.SubSection = FunctionSubSection.Scenario;
             fn.CurrentScenario = new SpecScenarioBuilder(label, lineNumber);
+            return;
+        }
+
+        if (string.Equals(heading, "Simulate", StringComparison.Ordinal)
+            || heading.StartsWith("Simulate ", StringComparison.Ordinal)
+            || heading.StartsWith("Simulate(", StringComparison.Ordinal))
+        {
+            fn.SubSection = FunctionSubSection.Simulate;
+            fn.CurrentSimulation = SpecSimulateParser.ParseHeader(heading, lineNumber);
         }
     }
 
@@ -193,6 +202,13 @@ internal static class SpecLevel2Parser
                 if (fn.CurrentScenario is not null)
                 {
                     ParseScenarioLine(fn.CurrentScenario, trimmed, lineNumber);
+                }
+
+                break;
+            case FunctionSubSection.Simulate:
+                if (fn.CurrentSimulation is not null)
+                {
+                    SpecSimulateParser.ParsePropertyLine(fn.CurrentSimulation, trimmed, lineNumber);
                 }
 
                 break;
@@ -434,22 +450,35 @@ internal static class SpecLevel2Parser
 
     private static void ParseScenarioLine(SpecScenarioBuilder scenario, string trimmed, int lineNumber)
     {
+        if (!trimmed.StartsWith("- ", StringComparison.Ordinal))
+        {
+            return;
+        }
+
         if (TryExtractScenarioClause(trimmed, "Given ", out string givenExpr))
         {
+            ValidateAtFileValue(givenExpr, lineNumber);
             scenario.Steps.Add(new SpecScenarioStep("Given", givenExpr, lineNumber));
             return;
         }
 
         if (TryExtractScenarioClause(trimmed, "When ", out string whenExpr))
         {
+            ValidateAtFileValue(whenExpr, lineNumber);
             scenario.Steps.Add(new SpecScenarioStep("When", whenExpr, lineNumber));
             return;
         }
 
         if (TryExtractScenarioClause(trimmed, "Then ", out string thenExpr))
         {
+            ValidateAtFileValue(thenExpr, lineNumber);
             scenario.Steps.Add(new SpecScenarioStep("Then", thenExpr, lineNumber));
+            return;
         }
+
+        throw new SpecParseException(
+            $"Invalid scenario step '{trimmed}'. Expected '- Given `...`', '- When `...`', or '- Then `...`'.",
+            lineNumber);
     }
 
     private static bool TryExtractScenarioClause(string trimmed, string keyword, out string expr)

@@ -9,26 +9,35 @@ namespace Floorplan.Tool.Verification;
 /// </summary>
 internal sealed class FuzzExprEvaluator
 {
+    public static readonly object UnhandledCustomMethod = new();
     private readonly FuzzExprScanner _scan;
     private readonly Assembly _assembly;
     private readonly Type _coreType;
     private readonly IReadOnlyDictionary<string, object?> _env;
+    private readonly Func<string, List<object?>, object?>? _customMethodInvoker;
 
-    private FuzzExprEvaluator(string src, Assembly assembly, Type coreType, IReadOnlyDictionary<string, object?> env)
+    private FuzzExprEvaluator(
+        string src,
+        Assembly assembly,
+        Type coreType,
+        IReadOnlyDictionary<string, object?> env,
+        Func<string, List<object?>, object?>? customMethodInvoker)
     {
         _scan = new FuzzExprScanner(src);
         _assembly = assembly;
         _coreType = coreType;
         _env = env;
+        _customMethodInvoker = customMethodInvoker;
     }
 
     public static object? Evaluate(
         string expression,
         Assembly assembly,
         Type coreType,
-        IReadOnlyDictionary<string, object?> env)
+        IReadOnlyDictionary<string, object?> env,
+        Func<string, List<object?>, object?>? customMethodInvoker = null)
     {
-        var eval = new FuzzExprEvaluator(expression, assembly, coreType, env);
+        var eval = new FuzzExprEvaluator(expression, assembly, coreType, env, customMethodInvoker);
         object? value = eval.ParseImplies(evaluate: true);
         eval._scan.SkipWs();
         if (!eval._scan.IsAtEnd)
@@ -282,6 +291,11 @@ internal sealed class FuzzExprEvaluator
             return false;
         }
 
+        if (string.Equals(ident, "null", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
         _scan.SkipWs();
         if (_scan.Peek() == '{')
         {
@@ -347,6 +361,15 @@ internal sealed class FuzzExprEvaluator
                 byte[] b => b.Length,
                 _ => throw new NotSupportedException("len() expects a string or byte[]."),
             };
+        }
+
+        if (_customMethodInvoker is not null)
+        {
+            object? invoked = _customMethodInvoker(name, args);
+            if (!ReferenceEquals(invoked, UnhandledCustomMethod))
+            {
+                return invoked;
+            }
         }
 
         MethodInfo? method = FuzzValueOps.ResolveStaticMethod(_coreType, name, args.Count);

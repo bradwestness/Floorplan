@@ -219,8 +219,30 @@ internal static class VerifiedMarkAstFormatter
             ["cases"] = BuildCasesArray(fn.Cases),
             ["scenarios"] = BuildScenariosArray(fn.Scenarios),
             ["fuzz"] = BuildFuzzArray(fn.FuzzProperties),
-            ["simulate"] = new JsonArray(),
+            ["simulate"] = BuildSimulationsArray(fn.Simulations),
         };
+    }
+
+    private static JsonArray BuildSimulationsArray(IReadOnlyList<SpecSimulation> simulations)
+    {
+        var arr = new JsonArray();
+        foreach (SpecSimulation sim in simulations)
+        {
+            var props = new JsonArray();
+            foreach (string expr in sim.Expressions)
+            {
+                props.Add(expr);
+            }
+
+            arr.Add(new JsonObject
+            {
+                ["seeds"] = sim.Seeds,
+                ["seed_start"] = sim.SeedStart,
+                ["properties"] = props,
+            });
+        }
+
+        return arr;
     }
 
     private static JsonObject? BuildExamplesObject(SpecExampleTable? examples)

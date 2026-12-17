@@ -6,6 +6,7 @@
     <RollForward>Major</RollForward>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>dotnet-fp</ToolCommandName>
+    <FaultlineWarnOnMissingRewriter>false</FaultlineWarnOnMissingRewriter>
     <Description>CLI tool (dotnet fp) for Floorplan — parse and verify *.cs.v.md specifications against C# implementations with Roslyn and Z3.</Description>
     <PackageTags>cli;dotnet-tool;spec-driven;z3;formal-verification;floorplan</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
@@ -16,6 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Faultline" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <ProjectReference Include="..\Floorplan\Floorplan.csproj" />
     <ProjectReference Include="..\Floorplan.Analyzers\Floorplan.Analyzers.csproj" />

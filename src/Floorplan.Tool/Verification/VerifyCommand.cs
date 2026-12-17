@@ -14,7 +14,9 @@ internal sealed record VerifyReport(
     IReadOnlyList<VerifyIssue> Issues,
     int ProofsCached = 0,
     int StateMachinesVerified = 0,
-    int FuzzRuns = 0);
+    int FuzzRuns = 0,
+    int ScenariosPassed = 0,
+    int SimulationsRun = 0);
 
 /// <summary>
 /// A single verification diagnostic emitted by <c>dotnet fp verify</c>.

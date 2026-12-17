@@ -151,6 +151,7 @@ public static class McpProtocolRules
             "analyzer" or "boundary" or "capabilities" => "capabilities",
             "proof" or "overflow" or "fsm" => "proof",
             "examples" or "fuzz" or "scenario" => "scenario",
+            "simulate" => "simulate",
             "discover" or "solver" or "tool" => "tool",
             _ => "check",
         };

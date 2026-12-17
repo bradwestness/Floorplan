@@ -51,6 +51,7 @@ internal static class VerifiedMarkReportFormatter
             ["examples_checked"] = report.ExampleRowsChecked,
             ["state_machines_verified"] = report.StateMachinesVerified,
             ["fuzz_runs"] = report.FuzzRuns,
+            ["simulations_run"] = report.SimulationsRun,
         };
 
         var diagnostics = new JsonArray();
@@ -85,7 +86,9 @@ internal static class VerifiedMarkReportFormatter
         {
             string cacheSuffix = report.ProofsCached > 0 ? $" ({report.ProofsCached} cached)" : string.Empty;
             string fsmSuffix = report.StateMachinesVerified > 0 ? $", {report.StateMachinesVerified} state machine(s) verified" : string.Empty;
-            return $"Verified {report.SpecsChecked} spec(s): {report.ProofsProved} Z3 proof(s) proved{cacheSuffix}, {report.ExampleRowsChecked} example row(s) passed{fsmSuffix}.";
+            string scenarioSuffix = report.ScenariosPassed > 0 ? $", {report.ScenariosPassed} scenario(s) passed" : string.Empty;
+            string simSuffix = report.SimulationsRun > 0 ? $", {report.SimulationsRun} simulation seed(s) verified" : string.Empty;
+            return $"Verified {report.SpecsChecked} spec(s): {report.ProofsProved} Z3 proof(s) proved{cacheSuffix}, {report.ExampleRowsChecked} example row(s) passed{fsmSuffix}{scenarioSuffix}{simSuffix}.";
         }
 
         if (report.Issues.Count == 1)
@@ -160,6 +163,8 @@ internal static class VerifiedMarkReportFormatter
             "fsm" => "fsm",
             "examples" => "example",
             "fuzz" => "fuzz",
+            "scenario" => "scenario",
+            "simulate" => "simulate",
             _ => "smt",
         };
 
