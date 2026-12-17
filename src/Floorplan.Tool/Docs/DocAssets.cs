@@ -184,6 +184,8 @@ internal static class DocAssets
         .doc-remarks { margin: 0.6rem 0; padding: 0.55rem 0.8rem; border-left: 3px solid var(--accent); background: var(--bg); border-radius: 0 6px 6px 0; font-size: 0.92rem; }
         .doc-example pre { margin: 0.25rem 0 0; padding: 0.65rem 0.85rem; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); overflow-x: auto; font-size: 0.86rem; }
         .spec-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin: 0.75rem 0; padding: 0.6rem 0.85rem; border-radius: 6px; border: 1px solid var(--border); background: var(--card); font-size: 0.9rem; }
+        pre.mermaid { margin: 0.5rem 0 0; padding: 1rem; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); overflow-x: auto; text-align: center; }
+        pre.mermaid svg { max-width: 100%; height: auto; }
         .tok-kw { color: var(--tok-kw); font-weight: 500; }
         .tok-type { color: var(--tok-type); }
         .tok-str { color: var(--tok-str); }

@@ -8,7 +8,7 @@
 [![.NET 10 / 11](https://img.shields.io/badge/.NET-10.0%20%7C%2011.0-512BD4)](https://dotnet.microsoft.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/bradwestness/Floorplan/blob/main/LICENSE)
 
-[Website](https://floorplan.westness.cc) · [API Docs](https://floorplan.westness.cc/api/) · [Wiki](https://github.com/bradwestness/Floorplan/wiki) · [Roadmap](https://github.com/bradwestness/Floorplan/blob/main/ROADMAP.md) · [Changelog](https://github.com/bradwestness/Floorplan/blob/main/CHANGELOG.md)
+[Website](https://floorplan.westness.cc) · [API Docs](https://floorplan.westness.cc/api/) · [MusicStore Docs](https://floorplan.westness.cc/examples/musicstore/) · [Wiki](https://github.com/bradwestness/Floorplan/wiki) · [Roadmap](https://github.com/bradwestness/Floorplan/blob/main/ROADMAP.md) · [Changelog](https://github.com/bradwestness/Floorplan/blob/main/CHANGELOG.md)
 
 **Floorplan** (`dotnet fp`) brings an agent-first, **[VerifiedMark](https://verifiedmark.westness.cc/)** (`*.cs.v.md`) specification and formal verification workflow to everyday **.NET / C#** applications—implementing [VerifiedMark Core `v0.1`](https://github.com/bradwestness/verifiedmark/blob/main/SPEC.md) and the canonical [.NET / C# Profile (`verifiedmark-dotnet/0.1`)](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md).
 
@@ -78,7 +78,7 @@ dotnet fp guide
 
 ## Documentation
 
-- [MusicStore Case Study](https://github.com/bradwestness/Floorplan/wiki/MusicStore-Case-Study) & [Sample Solution](https://github.com/bradwestness/Floorplan/tree/main/samples/MusicStore) — end-to-end architectural walkthrough of `MusicStore.slnx` showcasing Floorplan's two-project idiom (`MusicStore.Core` + `MusicStore.Web` + auto-generated xUnit tests)
+- [MusicStore Case Study](https://github.com/bradwestness/Floorplan/wiki/MusicStore-Case-Study), [Live MusicStore API & Spec Docs](https://floorplan.westness.cc/examples/musicstore/), & [Sample Solution](https://github.com/bradwestness/Floorplan/tree/main/samples/MusicStore) — end-to-end architectural walkthrough of `MusicStore.slnx` showcasing Floorplan's two-project idiom (`MusicStore.Core` + `MusicStore.Web` + auto-generated xUnit tests) and live `dotnet fp doc` output
 - [Spec Format (`*.cs.v.md`) & VerifiedMark Conformance](https://github.com/bradwestness/Floorplan/wiki/Spec-Format) — implementing [VerifiedMark Core `v0.1`](https://github.com/bradwestness/verifiedmark/blob/main/SPEC.md) + the canonical [.NET / C# Profile (`verifiedmark-dotnet/0.1`)](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md)
 - [Wiki](https://github.com/bradwestness/Floorplan/wiki)
 - [Roadmap](https://github.com/bradwestness/Floorplan/blob/main/ROADMAP.md)

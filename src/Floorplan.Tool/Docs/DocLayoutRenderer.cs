@@ -124,16 +124,25 @@ internal static class DocLayoutRenderer
         if (model.Specs.Count > 0)
         {
             sb.AppendLine("  <p class=\"sidebar-heading\">Specifications</p>");
-            sb.Append("  <details open><summary>").Append(chevron).AppendLine("<span>*.cs.v.md</span></summary><ul>");
-            foreach (SpecPageDoc specPage in model.Specs)
+            foreach (IGrouping<string, SpecPageDoc> group in model.Specs
+                .GroupBy(static s => s.Namespace, StringComparer.Ordinal)
+                .OrderBy(static g => g.Key, StringComparer.Ordinal))
             {
-                bool isActive = string.Equals(specPage.PageFileName, activeFileName, StringComparison.Ordinal);
-                string attrs = isActive ? " class=\"active\" aria-current=\"page\"" : string.Empty;
-                sb.Append("    <li><a href=\"").Append(Enc(specPage.PageFileName)).Append('"').Append(attrs)
-                    .Append('>').Append(Enc(specPage.Spec.Name)).AppendLine("</a></li>");
-            }
+                sb.Append("  <details open><summary>").Append(chevron).Append("<span>")
+                    .Append(Enc(group.Key)).AppendLine("</span></summary><ul>");
+                foreach (SpecPageDoc specPage in group
+                    .OrderBy(static s => s.ShortName, StringComparer.Ordinal)
+                    .ThenBy(static s => s.RelativePath, StringComparer.Ordinal))
+                {
+                    bool isActive = string.Equals(specPage.PageFileName, activeFileName, StringComparison.Ordinal);
+                    string attrs = isActive ? " class=\"active\" aria-current=\"page\"" : string.Empty;
+                    sb.Append("    <li><a href=\"").Append(Enc(specPage.PageFileName)).Append('"').Append(attrs)
+                        .Append(" title=\"").Append(Enc(specPage.Spec.Name)).Append("\">")
+                        .Append(Enc(specPage.ShortName)).AppendLine("</a></li>");
+                }
 
-            sb.AppendLine("  </ul></details>");
+                sb.AppendLine("  </ul></details>");
+            }
         }
 
         if (model.Types.Count > 0)

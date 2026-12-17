@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'src/**'
+      - 'samples/MusicStore/**'
       - 'site/**'
       - 'assets/**'
       - '.github/workflows/publish-docs.yml'
@@ -42,7 +43,9 @@ jobs:
             cp -r ./assets/* ./site-dist/assets/
           fi
           echo "floorplan.westness.cc" > ./site-dist/CNAME
-          dotnet run --project src/Floorplan.Tool/Floorplan.Tool.csproj --configuration Release -- doc ./src --output ./site-dist/api --title "Floorplan API & Spec Reference" --logo ./assets/icon.png
+          dotnet build src/Floorplan.Tool/Floorplan.Tool.csproj --configuration Release
+          dotnet run --project src/Floorplan.Tool/Floorplan.Tool.csproj --configuration Release --no-build -- doc ./src --output ./site-dist/api --title "Floorplan API & Spec Reference" --logo ./assets/icon.png
+          dotnet run --project src/Floorplan.Tool/Floorplan.Tool.csproj --configuration Release --no-build -- doc ./samples/MusicStore/src --output ./site-dist/examples/musicstore --title "MusicStore API & Spec Reference" --logo ./assets/icon.png
 
       - name: Setup Pages
         uses: actions/configure-pages@v6

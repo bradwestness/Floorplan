@@ -162,7 +162,7 @@ internal static class SpecDocRenderer
         body.AppendLine("</ul></section>");
     }
 
-    private static void RenderStateMachines(StringBuilder body, IReadOnlyList<SpecStateMachine> machines)
+    public static void RenderStateMachines(StringBuilder body, IReadOnlyList<SpecStateMachine> machines)
     {
         if (machines.Count == 0)
         {
