@@ -230,7 +230,7 @@ public sealed class MusicStoreService(
     }
 
     /// <summary>
-    /// Verifies the stored <c>bv32</c> integrity tag of a persisted order.
+    /// Verifies the stored <c>bv</c> integrity tag of a persisted order.
     /// </summary>
     public bool VerifyReceipt(int orderId)
     {

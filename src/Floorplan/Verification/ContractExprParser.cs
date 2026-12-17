@@ -61,16 +61,16 @@ public enum ContractTokenKind
     /// <summary><c>&gt;=</c></summary>
     Ge,
 
-    /// <summary><c>and</c> / <c>&amp;&amp;</c></summary>
+    /// <summary><c>and</c></summary>
     And,
 
-    /// <summary><c>or</c> / <c>||</c></summary>
+    /// <summary><c>or</c></summary>
     Or,
 
-    /// <summary><c>not</c> / <c>!</c></summary>
+    /// <summary><c>not</c></summary>
     Not,
 
-    /// <summary><c>implies</c> / <c>=&gt;</c></summary>
+    /// <summary><c>implies</c></summary>
     Implies,
 
     /// <summary><c>true</c></summary>
@@ -108,6 +108,9 @@ public enum ContractTokenKind
 
     /// <summary><c>null</c></summary>
     Null,
+
+    /// <summary>Single-quoted 1-character literal (e.g. <c>'a'</c>).</summary>
+    CharLiteral,
 }
 
 /// <summary>
@@ -184,13 +187,17 @@ public static class ContractExprParser
         private ContractExpr ParseEquality()
         {
             ContractExpr left = ParseComparison();
-            while (Current.Kind is ContractTokenKind.Eq or ContractTokenKind.Neq)
+            if (Current.Kind is ContractTokenKind.Eq or ContractTokenKind.Neq)
             {
                 ContractBinaryOp op = Current.Kind == ContractTokenKind.Eq
                     ? ContractBinaryOp.Equal
                     : ContractBinaryOp.NotEqual;
                 _pos++;
                 left = new BinaryContractExpr(op, left, ParseComparison());
+                if (Current.Kind is ContractTokenKind.Eq or ContractTokenKind.Neq)
+                {
+                    throw new FormatException($"Equality operator '{Current.Text}' cannot be chained in contract expressions.");
+                }
             }
 
             return left;
@@ -370,6 +377,11 @@ public static class ContractExprParser
             if (Match(ContractTokenKind.StringLiteral))
             {
                 return new StringLiteralExpr(tok.Text);
+            }
+
+            if (Match(ContractTokenKind.CharLiteral))
+            {
+                return new CharLiteralExpr(tok.Text[0]);
             }
 
             if (Match(ContractTokenKind.True))

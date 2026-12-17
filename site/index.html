@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="dark light" />
   <title>Floorplan — Spec-Driven Formal Verification for .NET</title>
-  <meta name="description" content="VerifiedMark (*.cs.v.md, verifiedmark-dotnet/0.1) specifications, Roslyn 3-tier boundary analyzers, Mermaid stateDiagram-v2 FSM checks, and Z3 formal verification for .NET." />
+  <meta name="description" content="VerifiedMark (*.cs.v.md, verifiedmark-dotnet/0.2) specifications, Roslyn 3-tier boundary analyzers, Mermaid stateDiagram-v2 FSM checks, and Z3 formal verification for .NET." />
   <meta name="author" content="Brad Westness" />
   <link rel="canonical" href="https://floorplan.westness.cc/" />
   <meta name="theme-color" content="#1258a6" media="(prefers-color-scheme: dark)" />
@@ -43,7 +43,7 @@
     "programmingLanguage": "C#",
     "runtimePlatform": ".NET 10, .NET 11",
     "license": "https://opensource.org/licenses/MIT",
-    "description": "VerifiedMark (*.cs.v.md, verifiedmark-dotnet/0.1) specifications, Roslyn 3-tier boundary analyzers, Mermaid stateDiagram-v2 FSM verification, and Z3 formal proofs for .NET.",
+    "description": "VerifiedMark (*.cs.v.md, verifiedmark-dotnet/0.2) specifications, Roslyn 3-tier boundary analyzers, Mermaid stateDiagram-v2 FSM verification, and Z3 formal proofs for .NET.",
     "author": {
       "@type": "Person",
       "name": "Brad Westness",
@@ -274,7 +274,7 @@
                 <h3>Mermaid <code>stateDiagram-v2</code> FSMs</h3>
               </div>
               <p>
-                Declare finite state machines in <code>## States</code> and verify determinism, reachability,
+                Declare finite state machines in <code>## State Machine</code> and verify determinism, reachability,
                 dead-ends, 1-to-1 enum completeness, and exhaustive Z3 transition equivalence with enum-decoded
                 counterexamples.
               </p>
@@ -295,11 +295,11 @@
             <article class="card">
               <div class="card-head">
                 <svg class="card-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-                <h3>Checked &amp; Bit-Vector (<code>bv32</code>/<code>bv64</code>)</h3>
+                <h3>Checked &amp; Bit-Vector (<code>bv</code>)</h3>
               </div>
               <p>
                 Choose <code>Overflow: checked</code> to prove signed overflow and divide-by-zero impossible, or
-                <code>bv32</code>/<code>bv64</code> for exact two&rsquo;s-complement wrapping, hex masks, and
+                <code>bv</code> for exact two&rsquo;s-complement wrapping, hex masks, and
                 <code>&amp;</code>/<code>|</code>/<code>^</code>/<code>~</code>/<code>&lt;&lt;</code>/<code>&gt;&gt;</code>/<code>&gt;&gt;&gt;</code> shifts.
               </p>
             </article>
@@ -344,7 +344,7 @@
           </h2>
           <p class="desk-lead">
             Humans review the <a href="https://github.com/bradwestness/Floorplan/wiki/Spec-Format">VerifiedMark <code>*.cs.v.md</code></a> spec
-            (<code>verifiedmark-dotnet/0.1</code>); agents maintain the nested, collapsed <code>*.g.cs</code> implementation.
+            (<code>verifiedmark-dotnet/0.2</code>); agents maintain the nested, collapsed <code>*.g.cs</code> implementation.
             <code>dotnet fp verify</code> proves every contract in Z3 and executes every table row.
           </p>
         </div>
@@ -441,7 +441,7 @@ dotnet fp verify ./src --json</code></pre>
 
           <aside class="callout-note">
             <p>
-              <strong>Built on <a href="https://verifiedmark.westness.cc/">VerifiedMark</a> (<code>verifiedmark-dotnet/0.1</code>):</strong>
+              <strong>Built on <a href="https://verifiedmark.westness.cc/">VerifiedMark</a> (<code>verifiedmark-dotnet/0.2</code>):</strong>
               Floorplan shares its open spec standard with <a href="https://terrane.westness.cc/"><strong>Terrane</strong></a>
               and pairs naturally with <a href="https://ferrous.westness.cc/"><strong>Ferrous</strong></a> (<code>dotnet fe</code>,
               Rust-inspired safety analyzers &amp; unions) and <a href="https://faultline.westness.cc/"><strong>Faultline</strong></a>

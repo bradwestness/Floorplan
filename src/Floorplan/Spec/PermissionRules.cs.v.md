@@ -9,41 +9,52 @@ Z3-proved capability canonicalization, `## Permissions` policy evaluation, and A
 
 ### `CanonicalizeCapability(token: string) -> string`
 
-Maps VerifiedMark Core v0.1 capability vocabulary aliases to canonical lowercase capability tokens.
+Returns a capability token unchanged under VerifiedMark Core v0.2 (legacy v0.1 aliases were removed).
 
-- When `token == "database"`, returns `result == "db"`
-- When `token == "time"`, returns `result == "clock"`
-- When `token == "random"`, returns `result == "rng"`
-- When `token == "filesystem"`, returns `result == "fs"`
-- When `token == "network" or token == "sockets"`, returns `result == "net"`
-- When `token == "i/o"`, returns `result == "io"`
-- When `token == "memory"`, returns `result == "alloc"`
-- When `token == "none"`, returns `result == "pure"`
-- When `token != "database" and token != "time" and token != "random" and token != "filesystem" and token != "network" and token != "sockets" and token != "i/o" and token != "memory" and token != "none"`, returns `result == token`
+- Returns `result == token`
 
 | token | returns |
 | --- | --- |
-| "database" | "db" |
-| "time" | "clock" |
-| "random" | "rng" |
-| "filesystem" | "fs" |
-| "network" | "net" |
-| "sockets" | "net" |
-| "i/o" | "io" |
-| "memory" | "alloc" |
-| "none" | "pure" |
+| "pure" | "pure" |
+| "db" | "db" |
+| "clock" | "clock" |
+| "io" | "io" |
+| "tenant" | "tenant" |
 | "IOrderRepository" | "IOrderRepository" |
+
+### `IsRemovedCapabilityAlias(token: string) -> bool`
+
+Returns `true` if `token` is a removed VerifiedMark v0.1 lowercase capability alias (`none`, `memory`, `i/o`, `console`, `time`, `random`, `filesystem`, `database`, `network`, or `sockets`).
+
+- Returns `result == (token == "none" or token == "memory" or token == "i/o" or token == "console" or token == "time" or token == "random" or token == "filesystem" or token == "database" or token == "network" or token == "sockets")`
+
+| token | returns |
+| --- | --- |
+| "none" | true |
+| "memory" | true |
+| "i/o" | true |
+| "console" | true |
+| "time" | true |
+| "random" | true |
+| "filesystem" | true |
+| "database" | true |
+| "network" | true |
+| "sockets" | true |
+| "pure" | false |
+| "io" | false |
+| "db" | false |
+| "IOrderRepository" | false |
 
 ### `IsValidAuthRequirement(value: string) -> bool`
 
-Validates a normalized `- Auth:` permission directive (`none`, `anonymous`, `authenticated`, `policy:<Name>`, or `role:<Name>`).
+Validates a normalized `- Auth:` permission directive (`none`, `authenticated`, `policy:<Name>`, or `role:<Name>`).
 
-- Returns `result == (value == "none" or value == "anonymous" or value == "authenticated" or (starts_with(value, "policy:") and len(value) > 7 and not starts_with(value, "policy: ") and not ends_with(value, " ") and not contains(value, "\t")) or (starts_with(value, "role:") and len(value) > 5 and not starts_with(value, "role: ") and not ends_with(value, " ") and not contains(value, "\t")))`
+- Returns `result == (value == "none" or value == "authenticated" or (starts_with(value, "policy:") and value != "policy:" and not starts_with(value, "policy: ") and not ends_with(value, " ") and not contains(value, "\t")) or (starts_with(value, "role:") and value != "role:" and not starts_with(value, "role: ") and not ends_with(value, " ") and not contains(value, "\t")))`
 
 | value | returns |
 | --- | --- |
 | "none" | true |
-| "anonymous" | true |
+| "anonymous" | false |
 | "authenticated" | true |
 | "policy:AdminOnly" | true |
 | "role:Admin" | true |
@@ -54,14 +65,14 @@ Validates a normalized `- Auth:` permission directive (`none`, `anonymous`, `aut
 
 ### `IsValidTenantRequirement(value: string) -> bool`
 
-Validates a normalized lowercase `- Tenant:` permission directive (`none`, `optional`, or `required`).
+Validates a normalized lowercase `- Tenant:` permission directive (`none` or `required`).
 
-- Returns `result == (value == "none" or value == "optional" or value == "required")`
+- Returns `result == (value == "none" or value == "required")`
 
 | value | returns |
 | --- | --- |
 | "none" | true |
-| "optional" | true |
+| "optional" | false |
 | "required" | true |
 | "strict" | false |
 | "" | false |

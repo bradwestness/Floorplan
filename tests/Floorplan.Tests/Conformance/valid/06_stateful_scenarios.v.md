@@ -1,6 +1,6 @@
 # Orders/Service
 
-Stateful order payment service exercising Core Level 2 multi-step `#### Scenario:` fixtures,
+Stateful order payment service exercising Core multi-step `#### Scenario:` fixtures,
 single-quoted JSON string literals, and outbound virtual HTTP request assertions.
 
 ## Permissions

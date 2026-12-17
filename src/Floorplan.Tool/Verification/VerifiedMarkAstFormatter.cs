@@ -5,11 +5,11 @@ namespace Floorplan.Tool.Verification;
 
 /// <summary>
 /// Serializes a parsed <see cref="FloorplanSpec"/> (or parse error) into the canonical
-/// <c>verifiedmark-ast/0.1</c> JSON Schema payload.
+/// <c>verifiedmark-ast/0.2</c> JSON Schema payload.
 /// </summary>
 internal static class VerifiedMarkAstFormatter
 {
-    public const string AstSchemaVersion = "verifiedmark-ast/0.1";
+    public const string AstSchemaVersion = "verifiedmark-ast/0.2";
 
     public static JsonObject BuildSuccessPayload(FloorplanSpec spec)
     {
@@ -67,7 +67,9 @@ internal static class VerifiedMarkAstFormatter
             ["limits"] = BuildLimitsObject(spec.Overflow),
             ["constants"] = BuildConstantsArray(spec.Constants),
             ["invariants"] = BuildInvariantsArray(spec.Invariants),
-            ["bindings"] = new JsonArray(),
+            ["implements"] = BuildImplementsArray(spec.Implements),
+            ["imports"] = BuildImportsArray(spec.Imports),
+            ["bindings"] = BuildBindingsArray(spec.Bindings),
             ["functions"] = BuildFunctionsArray(spec.Functions),
             ["state_machines"] = BuildStateMachinesArray(spec.StateMachines),
             ["sequences"] = BuildSequencesArray(spec.Sequences),
@@ -119,8 +121,7 @@ internal static class VerifiedMarkAstFormatter
         string overflowName = overflow switch
         {
             OverflowMode.Checked => "checked",
-            OverflowMode.BitVec32 => "bv32",
-            OverflowMode.BitVec64 => "bv64",
+            OverflowMode.BitVec => "bv",
             _ => "unbounded",
         };
 
@@ -158,6 +159,51 @@ internal static class VerifiedMarkAstFormatter
                 ["expression"] = inv.Expression,
                 ["line"] = Math.Max(1, inv.LineNumber),
             });
+        }
+
+        return arr;
+    }
+
+    private static JsonArray BuildImplementsArray(IReadOnlyList<SpecImplements> items)
+    {
+        var arr = new JsonArray();
+        foreach (SpecImplements item in items)
+        {
+            arr.Add(new JsonObject { ["target"] = item.Target, ["interface"] = item.InterfaceName, ["line"] = Math.Max(1, item.LineNumber) });
+        }
+
+        return arr;
+    }
+
+    private static JsonArray BuildImportsArray(IReadOnlyList<SpecImport> items)
+    {
+        var arr = new JsonArray();
+        foreach (SpecImport item in items)
+        {
+            var obj = new JsonObject { ["alias"] = item.Alias, ["path"] = item.Path, ["line"] = Math.Max(1, item.LineNumber) };
+            if (item.AllowedCapabilities.Count > 0)
+            {
+                var allow = new JsonArray();
+                foreach (string c in item.AllowedCapabilities)
+                {
+                    allow.Add(c);
+                }
+
+                obj["allow"] = allow;
+            }
+
+            arr.Add(obj);
+        }
+
+        return arr;
+    }
+
+    private static JsonArray BuildBindingsArray(IReadOnlyList<SpecBinding> items)
+    {
+        var arr = new JsonArray();
+        foreach (SpecBinding item in items)
+        {
+            arr.Add(new JsonObject { ["interface"] = item.InterfaceName, ["implementation"] = item.Implementation, ["line"] = Math.Max(1, item.LineNumber) });
         }
 
         return arr;

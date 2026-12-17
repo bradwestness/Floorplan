@@ -8,7 +8,7 @@ public enum ContractUnaryOp
     /// <summary>Arithmetic negation (<c>-</c>).</summary>
     Negate,
 
-    /// <summary>Logical negation (<c>not</c> / <c>!</c>).</summary>
+    /// <summary>Logical negation (<c>not</c>).</summary>
     Not,
 
     /// <summary>Bitwise complement (<c>~</c>).</summary>
@@ -53,13 +53,13 @@ public enum ContractBinaryOp
     /// <summary>Greater than or equal (<c>&gt;=</c>).</summary>
     GreaterOrEqual,
 
-    /// <summary>Logical conjunction (<c>and</c> / <c>&amp;&amp;</c>).</summary>
+    /// <summary>Logical conjunction (<c>and</c>).</summary>
     And,
 
-    /// <summary>Logical disjunction (<c>or</c> / <c>||</c>).</summary>
+    /// <summary>Logical disjunction (<c>or</c>).</summary>
     Or,
 
-    /// <summary>Logical implication (<c>implies</c> / <c>=&gt;</c>).</summary>
+    /// <summary>Logical implication (<c>implies</c>).</summary>
     Implies,
 
     /// <summary>Bitwise AND (<c>&amp;</c>).</summary>
@@ -108,6 +108,10 @@ public sealed record NullLiteralExpr : ContractExpr;
 /// <summary>String literal contract expression.</summary>
 /// <param name="Value">Unescaped string value.</param>
 public sealed record StringLiteralExpr(string Value) : ContractExpr;
+
+/// <summary>Single-quoted 1-character literal contract expression (e.g. <c>'a'</c>), coerced to <c>string</c> in string contexts.</summary>
+/// <param name="Value">Unescaped UTF-16 character value.</param>
+public sealed record CharLiteralExpr(char Value) : ContractExpr;
 
 /// <summary>Identifier or qualified enum member reference (e.g. <c>result</c> or <c>Z3Status.Proved</c>).</summary>
 /// <param name="Name">Identifier or dotted name.</param>

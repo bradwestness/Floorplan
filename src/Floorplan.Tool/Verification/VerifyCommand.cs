@@ -20,7 +20,8 @@ internal sealed record VerifyReport(
     int? BranchesCovered = null,
     int? BranchesTotal = null,
     int? MutantsKilled = null,
-    int? MutantsTotal = null);
+    int? MutantsTotal = null,
+    IReadOnlyList<VerifyReport>? Reports = null);
 
 /// <summary>
 /// A single verification diagnostic emitted by <c>dotnet fp verify</c>.
@@ -33,7 +34,12 @@ internal sealed record VerifyIssue(
     IReadOnlyDictionary<string, string>? Counterexample = null,
     ulong? WitnessSeed = null,
     string? Expected = null,
-    string? Actual = null);
+    string? Actual = null,
+    string? File = null,
+    int? Line = null,
+    int? Column = null,
+    int? EndLine = null,
+    int? EndColumn = null);
 
 /// <summary>
 /// CLI entrypoint for <c>dotnet fp verify [directory] [--json]</c>.

@@ -71,8 +71,7 @@ internal static class EndpointAuthInspector
         violationMessage = null;
         string? requirement = policy.AuthRequirement;
         if (requirement is null
-            || string.Equals(requirement, "none", StringComparison.Ordinal)
-            || string.Equals(requirement, "anonymous", StringComparison.Ordinal))
+            || string.Equals(requirement, "none", StringComparison.Ordinal))
         {
             return true;
         }

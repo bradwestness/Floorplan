@@ -27,7 +27,6 @@ internal enum GuardTokenKind
     And,
     Or,
     NotKeyword,
-    Bang,
     Implies,
     True,
     False,
@@ -119,19 +118,22 @@ internal static class GuardExprTokenizer
     private static GuardToken ReadCharLiteral(string text, ref int index)
     {
         index++;
-        if (index >= text.Length || text[index] == '\'')
+        var sb = new StringBuilder();
+        while (index < text.Length && text[index] != '\'')
         {
-            throw new FormatException("Invalid char literal in Given clause.");
+            sb.Append(ReadEscapedChar(text, ref index));
         }
 
-        char ch = ReadEscapedChar(text, ref index);
-        if (index >= text.Length || text[index] != '\'')
+        if (index >= text.Length)
         {
-            throw new FormatException("Invalid char literal in Given clause.");
+            throw new FormatException("Unterminated single-quoted literal in Given clause.");
         }
 
         index++;
-        return new GuardToken(GuardTokenKind.CharLiteral, ch.ToString());
+        string value = sb.ToString();
+        return value.Length == 1
+            ? new GuardToken(GuardTokenKind.CharLiteral, value)
+            : new GuardToken(GuardTokenKind.StringLiteral, value);
     }
 
     internal static char ReadEscapedChar(string text, ref int index)
@@ -161,25 +163,27 @@ internal static class GuardExprTokenizer
             '"' => '"',
             '\'' => '\'',
             '\\' => '\\',
-            'u' => ReadUnicodeEscape(text, ref index),
+            '|' => '|',
+            'x' => ReadHexEscape(text, ref index, 2),
+            'u' => ReadHexEscape(text, ref index, 4),
             _ => throw new FormatException($"Unsupported escape sequence '\\{escaped}'."),
         };
     }
 
-    private static char ReadUnicodeEscape(string text, ref int index)
+    private static char ReadHexEscape(string text, ref int index, int digits)
     {
-        if (index + 4 > text.Length)
+        if (index + digits > text.Length)
         {
-            throw new FormatException("Incomplete \\uXXXX escape sequence.");
+            throw new FormatException($"Incomplete \\{(digits == 2 ? "xNN" : "uXXXX")} escape sequence.");
         }
 
-        string hex = text.Substring(index, 4);
+        string hex = text.Substring(index, digits);
         if (!ushort.TryParse(hex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out ushort code))
         {
-            throw new FormatException($"Invalid \\u{hex} escape sequence.");
+            throw new FormatException($"Invalid \\{(digits == 2 ? "x" : "u")}{hex} escape sequence.");
         }
 
-        index += 4;
+        index += digits;
         return (char)code;
     }
 
@@ -264,9 +268,6 @@ internal static class GuardExprTokenizer
                 "!=" => GuardTokenKind.Neq,
                 "<=" => GuardTokenKind.Le,
                 ">=" => GuardTokenKind.Ge,
-                "&&" => GuardTokenKind.And,
-                "||" => GuardTokenKind.Or,
-                "=>" => GuardTokenKind.Implies,
                 _ => null,
             };
 
@@ -290,7 +291,6 @@ internal static class GuardExprTokenizer
             ',' => GuardTokenKind.Comma,
             '<' => GuardTokenKind.Lt,
             '>' => GuardTokenKind.Gt,
-            '!' => GuardTokenKind.Bang,
             _ => throw new FormatException($"Unexpected character '{ch}' in Given clause."),
         };
         return new GuardToken(single, ch.ToString());

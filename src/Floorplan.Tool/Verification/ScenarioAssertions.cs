@@ -152,13 +152,12 @@ internal static class ScenarioAssertions
         if (state.LastReturnType == typeof(void))
         {
             string trimmedExpected = expectedRaw.Trim();
-            if (string.Equals(trimmedExpected, "unit", StringComparison.Ordinal)
-                || string.Equals(trimmedExpected, "()", StringComparison.Ordinal))
+            if (string.Equals(trimmedExpected, "unit", StringComparison.Ordinal))
             {
                 return null;
             }
 
-            return new ScenarioFailure($"Scenario '{state.Label}' (line {lineNumber}): void method return only matches 'unit' or '()'.", state.WitnessSeed, trimmedExpected, "unit");
+            return new ScenarioFailure($"Scenario '{state.Label}' (line {lineNumber}): void method return only matches 'unit'.", state.WitnessSeed, trimmedExpected, "unit");
         }
 
         object? expected;

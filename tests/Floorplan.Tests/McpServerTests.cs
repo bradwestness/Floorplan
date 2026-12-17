@@ -171,8 +171,8 @@ public sealed class McpServerTests
             Assert.NotNull(proveOk);
             JsonNode? okReport = proveOk["result"]?["structuredContent"];
             Assert.NotNull(okReport);
-            Assert.Equal("verifiedmark-report/0.1", okReport["schema_version"]?.GetValue<string>());
-            Assert.Equal("verifiedmark-dotnet/0.1", okReport["profile"]?.GetValue<string>());
+            Assert.Equal("verifiedmark-report/0.2", okReport["schema_version"]?.GetValue<string>());
+            Assert.Equal("verifiedmark-dotnet/0.2", okReport["profile"]?.GetValue<string>());
             Assert.True(okReport["passed"]?.GetValue<bool>());
             Assert.Equal("ok", okReport["stage"]?.GetValue<string>());
             Assert.Equal(1, okReport["summary"]?["specs_checked"]?.GetValue<int>());
@@ -200,7 +200,8 @@ public sealed class McpServerTests
             Assert.NotNull(failReport);
             Assert.False(failReport["passed"]?.GetValue<bool>());
             Assert.Equal("proof", failReport["stage"]?.GetValue<string>());
-            Assert.Equal("smt", failReport["witness"]?["kind"]?.GetValue<string>());
+            Assert.Null(failReport["witness"]);
+            Assert.Equal("smt", failReport["diagnostics"]?[0]?["witness"]?["kind"]?.GetValue<string>());
             JsonArray? diags = failReport["diagnostics"]?.AsArray();
             Assert.NotNull(diags);
             Assert.NotEmpty(diags);
@@ -225,7 +226,7 @@ public sealed class McpServerTests
             JsonNode? missingReport = missingFn["result"]?["structuredContent"];
             Assert.NotNull(missingReport);
             Assert.False(missingReport["passed"]?.GetValue<bool>());
-            Assert.Equal("check", missingReport["stage"]?.GetValue<string>());
+            Assert.Equal("export", missingReport["stage"]?.GetValue<string>());
         }
         finally
         {
@@ -275,9 +276,9 @@ public sealed class McpServerTests
             - `Counter`: `0 <= Value <= MAX_X`
 
             ## Limits
-            - Overflow: bv32
+            - Overflow: bv
 
-            ## States
+            ## State Machine
             - Verify: `CanTransition`
             ```mermaid
             stateDiagram-v2
@@ -333,10 +334,10 @@ public sealed class McpServerTests
         Assert.NotNull(parseInline);
         JsonNode? ast = parseInline["result"]?["structuredContent"];
         Assert.NotNull(ast);
-        Assert.Equal("verifiedmark-ast/0.1", ast["schema_version"]?.GetValue<string>());
+        Assert.Equal("verifiedmark-ast/0.2", ast["schema_version"]?.GetValue<string>());
         Assert.True(ast["passed"]?.GetValue<bool>());
         Assert.Equal("Demo/RichSpec", ast["spec"]?["name"]?.GetValue<string>());
-        Assert.Equal("bv32", ast["spec"]?["limits"]?["overflow"]?.GetValue<string>());
+        Assert.Equal("bv", ast["spec"]?["limits"]?["overflow"]?.GetValue<string>());
         Assert.Single(ast["spec"]?["constants"]?.AsArray() ?? []);
         Assert.Single(ast["spec"]?["invariants"]?.AsArray() ?? []);
         Assert.Single(ast["spec"]?["state_machines"]?.AsArray() ?? []);
@@ -395,7 +396,7 @@ public sealed class McpServerTests
                 }));
             JsonNode? guidePayload = guideRes?["result"]?["structuredContent"];
             Assert.NotNull(guidePayload);
-            Assert.Equal("verifiedmark-dotnet/0.1", guidePayload["profile"]?.GetValue<string>());
+            Assert.Equal("verifiedmark-dotnet/0.2", guidePayload["profile"]?.GetValue<string>());
             Assert.Equal(topic, guidePayload["topic"]?.GetValue<string>());
             Assert.False(string.IsNullOrWhiteSpace(guidePayload["markdown"]?.GetValue<string>()));
         }
@@ -490,7 +491,8 @@ public sealed class McpServerTests
             ]);
         JsonObject multiObj = VerifiedMarkReportFormatter.ToReportJsonObject(multiFail);
         Assert.Equal("scenario", multiObj["stage"]?.GetValue<string>());
-        Assert.Equal("example", multiObj["witness"]?["kind"]?.GetValue<string>());
+        Assert.Null(multiObj["witness"]);
+        Assert.Equal("example", multiObj["diagnostics"]?[0]?["witness"]?["kind"]?.GetValue<string>());
         Assert.Contains("2 issue(s)", multiObj["message"]?.GetValue<string>(), StringComparison.Ordinal);
     }
 
@@ -695,10 +697,9 @@ public sealed class McpServerTests
         Assert.Equal("unspecified", unspecAst["spec"]?["permissions"]?["mode"]?.GetValue<string>());
         Assert.Null(unspecAst["spec"]?["permissions"]?["denied"]);
 
-        // Normative Forbid/Forbids aliases and manual DeniedPermissions fallback in AST formatter
-        FloorplanSpec forbidSpec = SpecParser.Parse("# Demo/Forbid\n\n## Permissions\n- Forbid: `net`\n- Forbids: `fs`\n\n## Behavior\n### `Id(x: int) -> int`\n- Returns `result == x`\n");
-        Assert.Equal(SpecPermissionMode.Deny, forbidSpec.PermissionMode);
-        Assert.Equal(["net", "fs"], forbidSpec.DeniedPermissions);
+        // Removed v0.1 Forbid/Forbids aliases are rejected; manual DeniedPermissions fallback works in AST formatter
+        Assert.Throws<SpecParseException>(() => SpecParser.Parse("# Demo/Forbid\n\n## Permissions\n- Forbid: `net`\n\n## Behavior\n### `Id(x: int) -> int`\n- Returns `result == x`\n"));
+        Assert.Throws<SpecParseException>(() => SpecParser.Parse("# Demo/Forbids\n\n## Permissions\n- Forbids: `fs`\n\n## Behavior\n### `Id(x: int) -> int`\n- Returns `result == x`\n"));
 
         var manualDenySpec = new FloorplanSpec("Demo/ManualDeny", "", [], [], DeniedPermissions: ["net"]);
         JsonObject manualDenyAst = VerifiedMarkAstFormatter.BuildSuccessPayload(manualDenySpec);
@@ -798,7 +799,7 @@ public sealed class McpServerTests
                     jsonrpc = "2.0",
                     id = 61,
                     method = "tools/call",
-                    @params = new { name = "verifiedmark_verify", arguments = new { path = explicitSpec, overflow = "bv32", no_cache = true } },
+                    @params = new { name = "verifiedmark_verify", arguments = new { path = explicitSpec, overflow = "bv", no_cache = true } },
                 }));
             Assert.True(explicitRes?["result"]?["structuredContent"]?["passed"]?.GetValue<bool>());
 
@@ -808,7 +809,7 @@ public sealed class McpServerTests
                     jsonrpc = "2.0",
                     id = 62,
                     method = "tools/call",
-                    @params = new { name = "verifiedmark_verify", arguments = new { path = implicitSpec, overflow = "bv32", no_cache = true } },
+                    @params = new { name = "verifiedmark_verify", arguments = new { path = implicitSpec, overflow = "bv", no_cache = true } },
                 }));
             JsonNode? implicitReport = implicitRes?["result"]?["structuredContent"];
             Assert.False(implicitReport?["passed"]?.GetValue<bool>());
@@ -840,7 +841,7 @@ public sealed class McpServerTests
 
                 ### `Twice(x: int) -> int`
 
-                - Given `x >= 0 && x <= 100`
+                - Given `x >= 0 and x <= 100`
                 - Returns `result == x + x`
 
                 #### Fuzz (8 runs, `x`: int(0..=50))
@@ -882,7 +883,7 @@ public sealed class McpServerTests
 
                 ### `Twice(x: int) -> int`
 
-                - Given `x >= 0 && x <= 100`
+                - Given `x >= 0 and x <= 100`
                 - Returns `result >= 0`
 
                 #### Fuzz (10 runs, `x`: int(0..=20))
@@ -913,12 +914,11 @@ public sealed class McpServerTests
             Assert.False(failFuzzReport["passed"]?.GetValue<bool>());
             Assert.Equal("scenario", failFuzzReport["stage"]?.GetValue<string>());
             Assert.True(failFuzzReport["summary"]?["fuzz_runs"]?.GetValue<int>() >= 1);
-            Assert.Equal("fuzz", failFuzzReport["witness"]?["kind"]?.GetValue<string>());
-            Assert.True(failFuzzReport["witness"]?["seed"]?.GetValue<ulong>() > 0UL);
-            Assert.NotNull(failFuzzReport["witness"]?["inputs"]?["x"]?.GetValue<string>());
-            Assert.Equal(
-                failFuzzReport["witness"]?["seed"]?.GetValue<ulong>(),
-                failFuzzReport["diagnostics"]?[0]?["witness"]?["seed"]?.GetValue<ulong>());
+            Assert.Null(failFuzzReport["witness"]);
+            JsonNode? failFuzzWitness = failFuzzReport["diagnostics"]?[0]?["witness"];
+            Assert.Equal("fuzz", failFuzzWitness?["kind"]?.GetValue<string>());
+            Assert.True(failFuzzWitness?["seed"]?.GetValue<ulong>() > 0UL);
+            Assert.NotNull(failFuzzWitness?["inputs"]?["x"]?.GetValue<string>());
 
             // 3. Failing example row emits witness.kind == "example", inputs, expected, actual
             string failExSpec = Path.Combine(tempDir, "FailExample.cs.v.md");
@@ -932,7 +932,7 @@ public sealed class McpServerTests
 
                 ### `Twice(x: int) -> int`
 
-                - Given `x >= 0 && x <= 100`
+                - Given `x >= 0 and x <= 100`
                 - Returns `result == x + x`
 
                 | x | returns |
@@ -963,10 +963,12 @@ public sealed class McpServerTests
             Assert.NotNull(failExReport);
             Assert.False(failExReport["passed"]?.GetValue<bool>());
             Assert.Equal("scenario", failExReport["stage"]?.GetValue<string>());
-            Assert.Equal("example", failExReport["witness"]?["kind"]?.GetValue<string>());
-            Assert.Equal("3", failExReport["witness"]?["inputs"]?["x"]?.GetValue<string>());
-            Assert.Equal("10", failExReport["witness"]?["expected"]?.GetValue<string>());
-            Assert.Equal("6", failExReport["witness"]?["actual"]?.GetValue<string>());
+            Assert.Null(failExReport["witness"]);
+            JsonNode? failExWitness = failExReport["diagnostics"]?[0]?["witness"];
+            Assert.Equal("example", failExWitness?["kind"]?.GetValue<string>());
+            Assert.Equal("3", failExWitness?["inputs"]?["x"]?.GetValue<string>());
+            Assert.Equal("10", failExWitness?["expected"]?.GetValue<string>());
+            Assert.Equal("6", failExWitness?["actual"]?.GetValue<string>());
 
             // 4. Null expected vs empty string actual reports "null" (not "") and overloaded methods resolve cleanly
             string nullExSpec = Path.Combine(tempDir, "NullExample.cs.v.md");
@@ -1008,9 +1010,11 @@ public sealed class McpServerTests
             JsonNode? nullExReport = nullExRes?["result"]?["structuredContent"];
             Assert.NotNull(nullExReport);
             Assert.False(nullExReport["passed"]?.GetValue<bool>());
-            Assert.Equal("example", nullExReport["witness"]?["kind"]?.GetValue<string>());
-            Assert.Equal("null", nullExReport["witness"]?["expected"]?.GetValue<string>());
-            Assert.Equal(string.Empty, nullExReport["witness"]?["actual"]?.GetValue<string>());
+            Assert.Null(nullExReport["witness"]);
+            JsonNode? nullExWitness = nullExReport["diagnostics"]?[0]?["witness"];
+            Assert.Equal("example", nullExWitness?["kind"]?.GetValue<string>());
+            Assert.Equal("null", nullExWitness?["expected"]?.GetValue<string>());
+            Assert.Equal(string.Empty, nullExWitness?["actual"]?.GetValue<string>());
 
             // 5. Fuzz type coercion error (bytes passed to int parameter) produces structured failure instead of crashing
             string badFuzzTypeSpec = Path.Combine(tempDir, "BadFuzzType.cs.v.md");
@@ -1053,8 +1057,10 @@ public sealed class McpServerTests
             Assert.NotNull(badFuzzReport);
             Assert.False(badFuzzReport["passed"]?.GetValue<bool>());
             Assert.Equal("scenario", badFuzzReport["stage"]?.GetValue<string>());
-            Assert.Equal("fuzz", badFuzzReport["witness"]?["kind"]?.GetValue<string>());
-            Assert.True(badFuzzReport["witness"]?["seed"]?.GetValue<ulong>() > 0UL);
+            Assert.Null(badFuzzReport["witness"]);
+            JsonNode? badFuzzWitness = badFuzzReport["diagnostics"]?[0]?["witness"];
+            Assert.Equal("fuzz", badFuzzWitness?["kind"]?.GetValue<string>());
+            Assert.True(badFuzzWitness?["seed"]?.GetValue<ulong>() > 0UL);
 
             // 6. EmittedCoreAssembly emits the compilation once across multiple example + fuzz runs
             string cachedSource = """

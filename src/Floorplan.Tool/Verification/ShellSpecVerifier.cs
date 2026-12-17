@@ -53,7 +53,8 @@ internal static class ShellSpecVerifier
         List<VerifyIssue> issues,
         ref int scenariosPassed,
         ref int simulationsRun,
-        bool hasViolatedDependency = false)
+        bool hasViolatedDependency = false,
+        ulong? seedOverride = null)
     {
         foreach (SpecStateMachine fsm in spec.StateMachines)
         {
@@ -122,7 +123,8 @@ internal static class ShellSpecVerifier
                 ref scenariosPassed,
                 ref simulationsRun,
                 suppressInProcessExecution: false,
-                emittedCore);
+                emittedCore,
+                seedOverride);
         }
     }
 
@@ -136,7 +138,8 @@ internal static class ShellSpecVerifier
         ref int scenariosPassed,
         ref int simulationsRun,
         bool suppressInProcessExecution,
-        EmittedCoreAssembly? emittedAssembly)
+        EmittedCoreAssembly? emittedAssembly,
+        ulong? seedOverride = null)
     {
         if (suppressInProcessExecution)
         {
@@ -175,7 +178,8 @@ internal static class ShellSpecVerifier
                 fn,
                 spec.Constants,
                 out int seedsExecuted,
-                emittedAssembly);
+                emittedAssembly,
+                seedOverride);
             foreach (SimulateFailure failure in simFailures)
             {
                 issues.Add(new VerifyIssue(

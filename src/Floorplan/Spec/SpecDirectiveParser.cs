@@ -14,16 +14,12 @@ internal static class SpecDirectiveParser
             requestedMode = SpecPermissionMode.Only;
             target = state.Permissions;
         }
-        else if (TryStripDirectivePrefix(trimmed, "Allow:", out raw)
-            || TryStripDirectivePrefix(trimmed, "Allows:", out raw))
+        else if (TryStripDirectivePrefix(trimmed, "Allow:", out raw))
         {
             requestedMode = SpecPermissionMode.Allow;
             target = state.Permissions;
         }
-        else if (TryStripDirectivePrefix(trimmed, "Deny:", out raw)
-            || TryStripDirectivePrefix(trimmed, "Denies:", out raw)
-            || TryStripDirectivePrefix(trimmed, "Forbid:", out raw)
-            || TryStripDirectivePrefix(trimmed, "Forbids:", out raw))
+        else if (TryStripDirectivePrefix(trimmed, "Deny:", out raw))
         {
             requestedMode = SpecPermissionMode.Deny;
             target = state.DeniedPermissions;
@@ -38,12 +34,18 @@ internal static class SpecDirectiveParser
             ParseTenantDirective(state, raw, lineNumber);
             return;
         }
+        else if (trimmed.StartsWith("- ", StringComparison.Ordinal))
+        {
+            throw new SpecParseException(
+                $"Unrecognized permission directive '{trimmed}'. Expected '- Only:', '- Allow:', '- Deny:', '- Auth:', or '- Tenant:'.",
+                lineNumber);
+        }
         else
         {
             return;
         }
 
-        List<string> parsedItems = ParseCapabilityList(raw);
+        List<string> parsedItems = ParseCapabilityList(raw, lineNumber);
         if (parsedItems.Count == 0)
         {
             throw new SpecParseException("Permission directive must declare at least one capability.", lineNumber);
@@ -55,9 +57,14 @@ internal static class SpecDirectiveParser
 
     public static void ParseLimitLine(SpecParseState state, string trimmed, int lineNumber)
     {
-        if (!TryStripDirectivePrefix(trimmed, "Overflow:", out string raw)
-            && !TryStripDirectivePrefix(trimmed, "SMT mode:", out raw)
-            && !TryStripDirectivePrefix(trimmed, "Arithmetic:", out raw))
+        if (TryStripDirectivePrefix(trimmed, "SMT mode:", out _) || TryStripDirectivePrefix(trimmed, "Arithmetic:", out _))
+        {
+            throw new SpecParseException(
+                "Removed VerifiedMark v0.1 overflow directive alias ('SMT mode:' / 'Arithmetic:') in '## Limits'; use '- Overflow: unbounded | checked | bv'.",
+                lineNumber);
+        }
+
+        if (!TryStripDirectivePrefix(trimmed, "Overflow:", out string raw))
         {
             return;
         }
@@ -71,7 +78,7 @@ internal static class SpecDirectiveParser
         if (!SpecSyntaxRules.IsValidOverflowMode(cleaned))
         {
             throw new SpecParseException(
-                $"Invalid overflow mode '{cleaned}'. Expected one of: unbounded, int, checked, bv32, bv64.",
+                $"Invalid overflow mode '{cleaned}'. Expected one of: unbounded, checked, bv.",
                 lineNumber);
         }
 
@@ -79,16 +86,25 @@ internal static class SpecDirectiveParser
         state.HasExplicitOverflow = true;
     }
 
-    private static List<string> ParseCapabilityList(string raw)
+    private static List<string> ParseCapabilityList(string raw, int lineNumber)
     {
         List<string> items = [];
         foreach (string item in raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             string cleaned = item.Trim().Trim('`').Trim();
-            if (cleaned.Length > 0)
+            if (cleaned.Length == 0)
             {
-                items.Add(cleaned);
+                continue;
             }
+
+            if (PermissionRules.IsRemovedCapabilityAlias(cleaned.ToLowerInvariant()))
+            {
+                throw new SpecParseException(
+                    $"Removed VerifiedMark v0.1 capability alias '{cleaned}' is not allowed in '## Permissions'. Use canonical Core capabilities (pure, alloc, io, clock, rng, async, fs, http, db, net), 'tenant', or a .NET interface name.",
+                    lineNumber);
+            }
+
+            items.Add(cleaned);
         }
 
         return items;
@@ -140,7 +156,7 @@ internal static class SpecDirectiveParser
         if (!PermissionRules.IsValidAuthRequirement(normalized))
         {
             throw new SpecParseException(
-                $"Invalid '- Auth:' value '{normalized}'. Expected one of: none, anonymous, authenticated, policy:<Name>, role:<Name>.",
+                $"Invalid '- Auth:' value '{normalized}'. Expected one of: none, authenticated, policy:<Name>, role:<Name>.",
                 lineNumber);
         }
 
@@ -158,7 +174,7 @@ internal static class SpecDirectiveParser
         if (!PermissionRules.IsValidTenantRequirement(cleaned))
         {
             throw new SpecParseException(
-                $"Invalid '- Tenant:' value '{cleaned}'. Expected one of: none, optional, required.",
+                $"Invalid '- Tenant:' value '{cleaned}'. Expected one of: none, required.",
                 lineNumber);
         }
 
@@ -195,6 +211,125 @@ internal static class SpecDirectiveParser
         }
 
         remainder = body[prefix.Length..].Trim();
+        return true;
+    }
+
+    public static void TryParseContractBullet(SpecFunctionBuilder builder, string trimmed, int lineNumber)
+    {
+        if (!trimmed.StartsWith("- ", StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        string afterDash = trimmed[2..].TrimStart();
+        if (afterDash.StartsWith("Param ", StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        if (afterDash.StartsWith("When ", StringComparison.Ordinal) || string.Equals(afterDash, "When", StringComparison.Ordinal))
+        {
+            string whenBody = afterDash.Length > 5 ? afterDash[5..].Trim() : string.Empty;
+            if (!TryParseWhenReturns(whenBody, out string cond, out string post))
+            {
+                throw new SpecParseException(
+                    $"Invalid '- When' contract clause '{trimmed}'. Expected '- When `<cond>`, returns `<post>`'.",
+                    lineNumber);
+            }
+
+            if (SpecTextHelper.ContainsBareResult(cond))
+            {
+                throw new SpecParseException(
+                    "'result' is out of scope inside a '- When' condition; it is valid only in the 'returns' postcondition.",
+                    lineNumber);
+            }
+
+            builder.Contracts.Add(new SpecContract(SpecContractKind.WhenThen, post, cond, lineNumber));
+            return;
+        }
+
+        if (afterDash.StartsWith("Given ", StringComparison.Ordinal) || string.Equals(afterDash, "Given", StringComparison.Ordinal))
+        {
+            string givenBody = afterDash.Length > 6 ? afterDash[6..].Trim() : string.Empty;
+            if (!SpecParser.TryUnwrapBackticks(givenBody, out string givenExpr))
+            {
+                throw new SpecParseException(
+                    $"Invalid '- Given' contract clause '{trimmed}'. Expected '- Given `<expr>`'.",
+                    lineNumber);
+            }
+
+            if (SpecTextHelper.ContainsBareResult(givenExpr))
+            {
+                throw new SpecParseException(
+                    "'result' is out of scope inside a '- Given' precondition.",
+                    lineNumber);
+            }
+
+            builder.Contracts.Add(new SpecContract(SpecContractKind.Given, givenExpr, null, lineNumber));
+            return;
+        }
+
+        if (afterDash.StartsWith("Returns ", StringComparison.Ordinal) || string.Equals(afterDash, "Returns", StringComparison.Ordinal))
+        {
+            string returnsBody = afterDash.Length > 8 ? afterDash[8..].Trim() : string.Empty;
+            if (!SpecParser.TryUnwrapBackticks(returnsBody, out string returnsExpr))
+            {
+                throw new SpecParseException(
+                    $"Invalid '- Returns' contract clause '{trimmed}'. Expected '- Returns `<expr>`'.",
+                    lineNumber);
+            }
+
+            builder.Contracts.Add(new SpecContract(SpecContractKind.Returns, returnsExpr, null, lineNumber));
+            return;
+        }
+
+        if (afterDash.StartsWith("Then ", StringComparison.Ordinal) || string.Equals(afterDash, "Then", StringComparison.Ordinal))
+        {
+            throw new SpecParseException(
+                "'- Then' shorthand in contract clauses was removed in VerifiedMark v0.2; use '- Returns `<expr>`'.",
+                lineNumber);
+        }
+
+        throw new SpecParseException(
+            $"Unrecognized contract bullet '{trimmed}'. Expected '- Given', '- Returns', '- When', or '- Param'.",
+            lineNumber);
+    }
+
+    private static bool TryParseWhenReturns(string body, out string condition, out string postcondition)
+    {
+        condition = string.Empty;
+        postcondition = string.Empty;
+
+        if (!body.StartsWith('`'))
+        {
+            return false;
+        }
+
+        int endCond = body.IndexOf('`', 1);
+        if (endCond <= 1)
+        {
+            return false;
+        }
+
+        string afterCond = body[(endCond + 1)..].TrimStart();
+        if (!afterCond.StartsWith(','))
+        {
+            return false;
+        }
+
+        string afterComma = afterCond[1..].TrimStart();
+        if (!afterComma.StartsWith("returns ", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        string afterKeyword = afterComma[8..].Trim();
+        if (!SpecParser.TryUnwrapBackticks(afterKeyword, out postcondition))
+        {
+            return false;
+        }
+
+        condition = body[1..endCond];
         return true;
     }
 }

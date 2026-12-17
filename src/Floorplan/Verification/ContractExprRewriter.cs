@@ -127,7 +127,7 @@ public static class ContractExprRewriter
 
     private static bool IsConstantLiteral(ContractExpr expr)
     {
-        return expr is IntLiteralExpr or HexLiteralExpr or DecimalLiteralExpr or BoolLiteralExpr or StringLiteralExpr
+        return expr is IntLiteralExpr or HexLiteralExpr or DecimalLiteralExpr or BoolLiteralExpr or StringLiteralExpr or CharLiteralExpr
             || expr is UnaryContractExpr { Operator: ContractUnaryOp.Negate, Operand: IntLiteralExpr or DecimalLiteralExpr };
     }
 }

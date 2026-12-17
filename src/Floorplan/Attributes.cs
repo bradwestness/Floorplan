@@ -68,8 +68,8 @@ public sealed class FloorplanSpecPermissionsAttribute : Attribute
     /// <param name="mode">Permission mode (<c>only</c>, <c>allow</c>, <c>deny</c>, or <c>unspecified</c>).</param>
     /// <param name="allowed">Comma-separated allowed capability tokens or interface names.</param>
     /// <param name="denied">Comma-separated explicitly denied capability tokens or interface names.</param>
-    /// <param name="auth">Optional endpoint authentication requirement (<c>authenticated</c>, <c>policy:...</c>, <c>role:...</c>, <c>anonymous</c>, or <c>none</c>).</param>
-    /// <param name="tenant">Optional tenant isolation requirement (<c>required</c>, <c>optional</c>, or <c>none</c>).</param>
+    /// <param name="auth">Optional endpoint authentication requirement (<c>authenticated</c>, <c>policy:...</c>, <c>role:...</c>, or <c>none</c>).</param>
+    /// <param name="tenant">Optional tenant isolation requirement (<c>required</c> or <c>none</c>).</param>
     public FloorplanSpecPermissionsAttribute(
         string specFileName,
         string mode,

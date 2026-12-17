@@ -1,6 +1,6 @@
 # payments/gateway
 
-Abstract payment gateway interface contract for VerifiedMark Core Level 2 conformance.
+Abstract payment gateway interface contract for VerifiedMark Core conformance.
 
 ## Permissions
 - Only: `alloc`

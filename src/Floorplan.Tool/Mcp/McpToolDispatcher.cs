@@ -24,7 +24,7 @@ internal static class McpToolDispatcher
     public const int InvalidParamsError = -32602;
     public const int ResourceNotFoundError = -32002;
 
-    private static readonly ImmutableArray<string> VerifyAllowedKeys = ["path", "overflow", "no_cache"];
+    private static readonly ImmutableArray<string> VerifyAllowedKeys = ["path", "implementation_path", "overflow", "seed", "no_cache"];
     private static readonly ImmutableArray<string> ProveFnAllowedKeys = ["path", "function", "functions", "overflow", "no_cache"];
     private static readonly ImmutableArray<string> ParseAllowedKeys = ["path", "markdown"];
     private static readonly ImmutableArray<string> GuideAllowedKeys = ["topic"];
@@ -144,6 +144,32 @@ internal static class McpToolDispatcher
             return InvalidParams(cacheErr);
         }
 
+        string? implementationPath = null;
+        ulong? seedOverride = null;
+        if (!targetedProve)
+        {
+            bool hasImpl = McpArgumentParser.TryGetOptionalString(arguments, "implementation_path", out string? rawImpl, out string? implErr);
+            if (implErr is not null)
+            {
+                return InvalidParams(implErr);
+            }
+
+            if (hasImpl && rawImpl is not null)
+            {
+                if (!McpArgumentParser.TryResolveFullPath(rawImpl, out string resolvedImpl))
+                {
+                    return InvalidParams($"Invalid implementation_path '{rawImpl}'.");
+                }
+
+                implementationPath = resolvedImpl;
+            }
+
+            if (!McpArgumentParser.TryReadOptionalSeed(arguments, out seedOverride, out string? seedErr))
+            {
+                return InvalidParams(seedErr);
+            }
+        }
+
         HashSet<string>? functionFilter = null;
         if (targetedProve && !McpArgumentParser.TryReadFunctionFilter(arguments, out functionFilter, out string? fnErr))
         {
@@ -162,7 +188,9 @@ internal static class McpToolDispatcher
             effectiveSolver ?? new Z3Solver(),
             overflowOverride,
             functionFilter,
-            skipExamplesAndFsm: targetedProve).ConfigureAwait(false);
+            skipExamplesAndFsm: targetedProve,
+            implementationPath: implementationPath,
+            seedOverride: seedOverride).ConfigureAwait(false);
 
         JsonObject payload = VerifiedMarkReportFormatter.ToReportJsonObject(report);
         return WrapToolPayload(payload);

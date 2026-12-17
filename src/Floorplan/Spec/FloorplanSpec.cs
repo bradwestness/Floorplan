@@ -20,8 +20,20 @@ public enum SpecSectionKind
     /// <summary><c>## Limits</c> verification and budget section.</summary>
     Limits,
 
-    /// <summary><c>## States</c> or <c>## State Machine</c> Mermaid <c>stateDiagram-v2</c> section.</summary>
+    /// <summary><c>## State Machine</c> Mermaid <c>stateDiagram-v2</c> section.</summary>
     States,
+
+    /// <summary><c>## Implements</c> many-to-many interface conformance section.</summary>
+    Implements,
+
+    /// <summary><c>## Imports</c> cross-module / cross-profile federation section.</summary>
+    Imports,
+
+    /// <summary><c>## Bindings</c> single-winner compile-time DI binding section.</summary>
+    Bindings,
+
+    /// <summary><c>## Topology</c> closed-world dependency topology section.</summary>
+    Topology,
 
     /// <summary><c>## Behavior</c> public API and contract section.</summary>
     Behavior,
@@ -53,11 +65,8 @@ public enum OverflowMode
     /// <summary>Checked C# signed integer bounds (<c>int</c>/<c>long</c>) and non-zero divisor proofs.</summary>
     Checked,
 
-    /// <summary>Exact 32-bit signed two's-complement wrapping bit-vectors (<c>(_ BitVec 32)</c>).</summary>
-    BitVec32,
-
-    /// <summary>Exact 64-bit signed two's-complement wrapping bit-vectors (<c>(_ BitVec 64)</c>).</summary>
-    BitVec64,
+    /// <summary>Exact fixed-width signed two's-complement bit-vectors matching each operand's declared bit width (<c>int</c> as 32-bit, <c>long</c> as 64-bit).</summary>
+    BitVec,
 }
 
 /// <summary>
@@ -71,10 +80,10 @@ public enum SpecPermissionMode
     /// <summary>Closed allowlist declared via <c>- Only:</c>.</summary>
     Only,
 
-    /// <summary>Additive allowlist declared via <c>- Allow:</c> / <c>- Allows:</c>.</summary>
+    /// <summary>Additive allowlist declared via <c>- Allow:</c>.</summary>
     Allow,
 
-    /// <summary>Denylist declared via <c>- Deny:</c> / <c>- Denies:</c>.</summary>
+    /// <summary>Denylist declared via <c>- Deny:</c>.</summary>
     Deny,
 }
 
@@ -97,6 +106,9 @@ public enum SpecPermissionMode
 /// <param name="HasExplicitOverflow">Whether an explicit <c>Overflow</c> directive was declared in <c>## Limits</c>.</param>
 /// <param name="AuthRequirement">Optional ASP.NET Core endpoint authentication rule from <c>- Auth:</c>.</param>
 /// <param name="TenantRequirement">Optional tenant isolation rule from <c>- Tenant:</c>.</param>
+/// <param name="Implements">Optional many-to-many interface conformance entries from <c>## Implements</c>.</param>
+/// <param name="Imports">Optional cross-module or cross-profile imports from <c>## Imports</c>.</param>
+/// <param name="Bindings">Optional single-winner interface bindings from <c>## Bindings</c>.</param>
 public sealed record FloorplanSpec(
     string Name,
     string Summary,
@@ -113,7 +125,10 @@ public sealed record FloorplanSpec(
     IReadOnlyList<string>? DeniedPermissions = null,
     bool HasExplicitOverflow = false,
     string? AuthRequirement = null,
-    string? TenantRequirement = null)
+    string? TenantRequirement = null,
+    IReadOnlyList<SpecImplements>? Implements = null,
+    IReadOnlyList<SpecImport>? Imports = null,
+    IReadOnlyList<SpecBinding>? Bindings = null)
 {
     /// <summary>
     /// Gets the finite state machines declared in the specification (empty when none are present).
@@ -146,12 +161,26 @@ public sealed record FloorplanSpec(
     public bool HasExplicitOverflow { get; init; } = HasExplicitOverflow || Overflow != OverflowMode.Unbounded;
 
     /// <summary>
+    /// Gets the many-to-many interface conformance declarations from <c>## Implements</c> (empty when none are present).
+    /// </summary>
+    public IReadOnlyList<SpecImplements> Implements { get; init; } = Implements ?? [];
+
+    /// <summary>
+    /// Gets the cross-module or cross-profile imports from <c>## Imports</c> (empty when none are present).
+    /// </summary>
+    public IReadOnlyList<SpecImport> Imports { get; init; } = Imports ?? [];
+
+    /// <summary>
+    /// Gets the compile-time interface bindings from <c>## Bindings</c> (empty when none are present).
+    /// </summary>
+    public IReadOnlyList<SpecBinding> Bindings { get; init; } = Bindings ?? [];
+
+    /// <summary>
     /// Gets whether this specification declares no external capabilities (pure Z3-provable mode).
     /// </summary>
     public bool IsPure => PermissionMode != SpecPermissionMode.Deny
         && !Permissions.Any(static p =>
-            !string.Equals(p, "pure", StringComparison.OrdinalIgnoreCase)
-            && !string.Equals(p, "none", StringComparison.OrdinalIgnoreCase));
+            !string.Equals(p, "pure", StringComparison.OrdinalIgnoreCase));
 }
 
 /// <summary>
@@ -180,7 +209,7 @@ public sealed record SpecFunction(
     IReadOnlyList<SpecSimulation>? Simulations = null)
 {
     /// <summary>
-    /// Initializes a <see cref="SpecFunction"/> without Level 2 subsections.
+    /// Initializes a <see cref="SpecFunction"/> without executable subsections.
     /// </summary>
     public SpecFunction(
         string Name,
@@ -231,7 +260,7 @@ public enum SpecContractKind
     /// <summary>Unconditional postcondition (<c>- Returns `...`</c>).</summary>
     Returns,
 
-    /// <summary>Conditional postcondition (<c>- When `cond`, then `post`</c>).</summary>
+    /// <summary>Conditional postcondition (<c>- When `cond`, returns `post`</c>).</summary>
     WhenThen,
 }
 

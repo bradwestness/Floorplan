@@ -48,7 +48,7 @@ Guidance for AI agents and contributors working in this repository.
 7. **Spec-first workflow (`*.cs.v.md` before `*.g.cs`):**
    - Whenever adding or changing observable behavior of any Floorplan-verified spec (`BudgetRules`, `SmtSortRules`, `SpecSyntaxRules`, `Z3OutputRules`, `CliRoutingRules`, `MusicStore.Core`, or any new `[FloorplanSpec]` slice), **update its `*.cs.v.md` specification first** (contracts, permissions, constants, invariants, overflow mode, FSMs, examples/fuzz) before editing `*.g.cs`, and verify with `dotnet fp verify`.
    - Prefer moving pure decision/classification/validation logic inside `Floorplan` and `Floorplan.Tool` into self-verified `*.cs.v.md` → `*.g.cs` cores wherever practical.
-   - If `*.cs.v.md` (or VerifiedMark Core `v0.1` / `verifiedmark-dotnet/0.1`) cannot yet express a behavioral contract, explicitly flag that spec-language gap to the user rather than silently relying on out-of-band unit tests.
+   - If `*.cs.v.md` (or VerifiedMark Core `v0.2` / `verifiedmark-dotnet/0.2`) cannot yet express a behavioral contract, explicitly flag that spec-language gap to the user rather than silently relying on out-of-band unit tests.
 8. **Post-feature dogfooding retrospective & upstream feedback:**
    - After implementing any significant feature, parser/verifier pass, analyzer rule, or sample slice, briefly note any rough edges, spec/DSL ergonomics friction, or VerifiedMark Core / `.NET` profile (`../verifiedmark`) gaps encountered while building and dogfooding it—so spec improvements and new conformance fixtures can be fed back upstream to `bradwestness/verifiedmark` and tracked in `ROADMAP.md`.
 

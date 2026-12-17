@@ -15,7 +15,11 @@ Classifies a level-2 Markdown heading inside a VerifiedMark `*.cs.v.md` document
 - When `heading == "Constants"`, returns `result == SpecSectionKind.Constants`
 - When `heading == "Invariants"`, returns `result == SpecSectionKind.Invariants`
 - When `heading == "Limits"`, returns `result == SpecSectionKind.Limits`
-- When `heading == "States" or heading == "State Machine"`, returns `result == SpecSectionKind.States`
+- When `heading == "State Machine"`, returns `result == SpecSectionKind.States`
+- When `heading == "Implements"`, returns `result == SpecSectionKind.Implements`
+- When `heading == "Imports"`, returns `result == SpecSectionKind.Imports`
+- When `heading == "Bindings"`, returns `result == SpecSectionKind.Bindings`
+- When `heading == "Topology"`, returns `result == SpecSectionKind.Topology`
 - When `heading == "Behavior"`, returns `result == SpecSectionKind.Behavior`
 - When `heading == "Interface"`, returns `result == SpecSectionKind.Interface`
 - When `heading == "Tests"`, returns `result == SpecSectionKind.Tests`
@@ -28,8 +32,12 @@ Classifies a level-2 Markdown heading inside a VerifiedMark `*.cs.v.md` document
 | "Constants" | Constants |
 | "Invariants" | Invariants |
 | "Limits" | Limits |
-| "States" | States |
 | "State Machine" | States |
+| "States" | Other |
+| "Implements" | Implements |
+| "Imports" | Imports |
+| "Bindings" | Bindings |
+| "Topology" | Topology |
 | "Behavior" | Behavior |
 | "Interface" | Interface |
 | "Tests" | Tests |
@@ -43,31 +51,29 @@ Classifies a level-2 Markdown heading inside a VerifiedMark `*.cs.v.md` document
 Classifies an `- Overflow:` setting from `## Limits`.
 
 - When `value == "checked"`, returns `result == OverflowMode.Checked`
-- When `value == "bv32"`, returns `result == OverflowMode.BitVec32`
-- When `value == "bv64"`, returns `result == OverflowMode.BitVec64`
-- When `value != "checked" and value != "bv32" and value != "bv64"`, returns `result == OverflowMode.Unbounded`
+- When `value == "bv"`, returns `result == OverflowMode.BitVec`
+- When `value != "checked" and value != "bv"`, returns `result == OverflowMode.Unbounded`
 
 | value | returns |
 | --- | --- |
 | "checked" | Checked |
-| "bv32" | BitVec32 |
-| "bv64" | BitVec64 |
+| "bv" | BitVec |
 | "unbounded" | Unbounded |
-| "int" | Unbounded |
 
 ### `IsValidOverflowMode(value: string) -> bool`
 
-Returns `true` if `value` is a recognized lowercase `- Overflow:` mode (`checked`, `unbounded`, `int`, `bv32`, or `bv64`).
+Returns `true` if `value` is a recognized lowercase `- Overflow:` mode (`checked`, `unbounded`, or `bv`).
 
-- Returns `result == (value == "checked" or value == "unbounded" or value == "int" or value == "bv32" or value == "bv64")`
+- Returns `result == (value == "checked" or value == "unbounded" or value == "bv")`
 
 | value | returns |
 | --- | --- |
 | "checked" | true |
 | "unbounded" | true |
-| "int" | true |
-| "bv32" | true |
-| "bv64" | true |
+| "bv" | true |
+| "int" | false |
+| "bv32" | false |
+| "bv64" | false |
 | "check" | false |
 | "" | false |
 
@@ -160,9 +166,9 @@ Identifies forward-slash-normalized paths inside `/bin/`, `/obj/`, or `/.floorpl
 
 ### `IsSafeRelativeFixturePath(path: string) -> bool`
 
-Rejects empty, leading/trailing-space, absolute, drive-qualified, or parent-traversing `@file(...)` fixture paths.
+Rejects empty, leading/trailing-whitespace, absolute, drive-qualified, or parent-traversing `@file(...)` fixture paths.
 
-- Returns `result == (len(path) > 0 and not starts_with(path, " ") and not ends_with(path, " ") and not starts_with(path, "/") and not starts_with(path, "\\") and not contains(path, "..") and not contains(path, ":"))`
+- Returns `result == (not is_empty(path) and not starts_with(path, " ") and not ends_with(path, " ") and not starts_with(path, "\t") and not ends_with(path, "\t") and not starts_with(path, "\r") and not ends_with(path, "\r") and not starts_with(path, "\n") and not ends_with(path, "\n") and not starts_with(path, "/") and not starts_with(path, "\\") and not contains(path, "..") and not contains(path, ":"))`
 
 | path | returns |
 | --- | --- |
@@ -170,7 +176,23 @@ Rejects empty, leading/trailing-space, absolute, drive-qualified, or parent-trav
 | "../secret.txt" | false |
 | "/etc/passwd" | false |
 | " /etc/passwd" | false |
+| "\tfixtures/a.txt" | false |
 | "C:\\secret.txt" | false |
+| "" | false |
+
+### `IsSafeRelativeImportPath(path: string) -> bool`
+
+Rejects empty, leading/trailing-whitespace, absolute, or drive-qualified `## Imports` paths while permitting `..` segments that are subsequently confined to the workspace root.
+
+- Returns `result == (not is_empty(path) and not starts_with(path, " ") and not ends_with(path, " ") and not starts_with(path, "\t") and not ends_with(path, "\t") and not starts_with(path, "\r") and not ends_with(path, "\r") and not starts_with(path, "\n") and not ends_with(path, "\n") and not starts_with(path, "/") and not starts_with(path, "\\") and not contains(path, ":"))`
+
+| path | returns |
+| --- | --- |
+| "../rust-core/src/pricing.rs.v.md" | true |
+| "sibling.cs.v.md" | true |
+| "/etc/passwd" | false |
+| " ../sibling.cs.v.md" | false |
+| "C:\\secret.v.md" | false |
 | "" | false |
 
 ### `IsValidSimulationBounds(seeds: int, seedStart: long) -> bool`

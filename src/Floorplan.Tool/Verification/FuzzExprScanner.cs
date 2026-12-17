@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Floorplan.Spec;
 
 namespace Floorplan.Tool.Verification;
 
@@ -141,21 +142,11 @@ internal sealed class FuzzExprScanner(string src)
         var sb = new StringBuilder();
         while (Position < Source.Length && Source[Position] != quote)
         {
-            if (Source[Position] == '\\' && Position + 1 < Source.Length)
+            if (Source[Position] == '\\')
             {
-                Position++;
-                sb.Append(Source[Position] switch
-                {
-                    'n' => '\n',
-                    'r' => '\r',
-                    't' => '\t',
-                    '0' => '\0',
-                    '\\' => '\\',
-                    '"' => '"',
-                    '\'' => '\'',
-                    char other => other,
-                });
-                Position++;
+                int pos = Position + 1;
+                sb.Append(SpecTextHelper.ReadEscapeChar(Source, ref pos));
+                Position = pos;
                 continue;
             }
 

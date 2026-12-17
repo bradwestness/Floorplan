@@ -91,7 +91,7 @@ public sealed record SpecScenario(
 /// <param name="Expressions">Boolean property expressions asserted on every seed.</param>
 /// <param name="LineNumber">1-based line number of the <c>#### Simulate</c> heading.</param>
 /// <param name="GivenClauses">Optional <c>- Given</c> virtual host pre-state clauses applied before each seed.</param>
-/// <param name="FaultClauses">Optional <c>- Fault</c> simulator fault-injection directives (<c>verifiedmark-dotnet/0.1</c>).</param>
+/// <param name="FaultClauses">Optional <c>- Fault</c> simulator fault-injection directives (<c>verifiedmark-dotnet/0.2</c>).</param>
 public sealed record SpecSimulation(
     int Seeds,
     ulong SeedStart,
@@ -125,3 +125,32 @@ public sealed record SpecSequence(
 /// <param name="Contains">Optional substring expected in the failure diagnostic.</param>
 /// <param name="LineNumber">1-based line number of the <c>## Expect Failure</c> heading.</param>
 public sealed record SpecExpectFailure(string Stage, string? Contains, int LineNumber);
+
+/// <summary>
+/// Many-to-many interface conformance declaration under <c>## Implements</c>.
+/// </summary>
+/// <param name="Target">Optional concrete type target (null when applying to the whole module).</param>
+/// <param name="InterfaceName">Target interface specification name or path.</param>
+/// <param name="LineNumber">1-based line number in the specification.</param>
+public sealed record SpecImplements(string? Target, string InterfaceName, int LineNumber);
+
+/// <summary>
+/// Single-winner compile-time interface binding declared under <c>## Bindings</c>.
+/// </summary>
+/// <param name="InterfaceName">Left-hand <c>## Interface</c> target.</param>
+/// <param name="Implementation">Right-hand concrete <c>## Behavior</c> module or qualified type.</param>
+/// <param name="LineNumber">1-based line number in the specification.</param>
+public sealed record SpecBinding(string InterfaceName, string Implementation, int LineNumber);
+
+/// <summary>
+/// Cross-module or cross-profile import declared under <c>## Imports</c>.
+/// </summary>
+/// <param name="Alias">Optional local identifier alias.</param>
+/// <param name="Path">Workspace-confined safe relative path to the imported specification.</param>
+/// <param name="AllowedCapabilities">Optional capability attenuation list from <c>(allow: ...)</c>.</param>
+/// <param name="LineNumber">1-based line number in the specification.</param>
+public sealed record SpecImport(
+    string? Alias,
+    string Path,
+    IReadOnlyList<string> AllowedCapabilities,
+    int LineNumber);

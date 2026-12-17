@@ -1,6 +1,6 @@
 # Sessions/TokenCache
 
-Session token service exercising Core Level 2 virtual clock control (`Given clock`, `When advance_clock`),
+Session token service exercising Core virtual clock control (`Given clock`, `When advance_clock`),
 `Given fs[...] is absent`, `Given http ... -> timeout`, `Then stdout contains`, and stateful `#### Simulate` pre-state.
 
 ## Permissions

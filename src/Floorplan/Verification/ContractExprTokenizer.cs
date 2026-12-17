@@ -22,9 +22,9 @@ internal static class ContractExprTokenizer
                 continue;
             }
 
-            if (text[i] == '"')
+            if (text[i] is '"' or '\'')
             {
-                tokens.Add(ReadStringLiteral(text, ref i));
+                tokens.Add(ReadQuotedLiteral(text, ref i, text[i]));
                 continue;
             }
 
@@ -47,25 +47,16 @@ internal static class ContractExprTokenizer
         return tokens;
     }
 
-    private static ContractToken ReadStringLiteral(string text, ref int index)
+    private static ContractToken ReadQuotedLiteral(string text, ref int index, char quote)
     {
         index++;
         var sb = new StringBuilder();
-        while (index < text.Length && text[index] != '"')
+        while (index < text.Length && text[index] != quote)
         {
-            if (text[index] == '\\' && index + 1 < text.Length)
+            if (text[index] == '\\')
             {
                 index++;
-                sb.Append(text[index] switch
-                {
-                    'n' => '\n',
-                    'r' => '\r',
-                    't' => '\t',
-                    '"' => '"',
-                    '\\' => '\\',
-                    _ => text[index],
-                });
-                index++;
+                sb.Append(Spec.SpecTextHelper.ReadEscapeChar(text, ref index));
                 continue;
             }
 
@@ -74,11 +65,15 @@ internal static class ContractExprTokenizer
 
         if (index >= text.Length)
         {
-            throw new FormatException("Unterminated string literal in contract expression.");
+            string kind = quote == '\'' ? "single-quoted" : "string";
+            throw new FormatException($"Unterminated {kind} literal in contract expression.");
         }
 
         index++;
-        return new ContractToken(ContractTokenKind.StringLiteral, sb.ToString());
+        string value = sb.ToString();
+        return quote == '\'' && value.Length == 1
+            ? new ContractToken(ContractTokenKind.CharLiteral, value)
+            : new ContractToken(ContractTokenKind.StringLiteral, value);
     }
 
     private static ContractToken ReadNumber(string text, ref int index)
@@ -144,9 +139,6 @@ internal static class ContractExprTokenizer
             "!=" => ContractTokenKind.Neq,
             "<=" => ContractTokenKind.Le,
             ">=" => ContractTokenKind.Ge,
-            "&&" => ContractTokenKind.And,
-            "||" => ContractTokenKind.Or,
-            "=>" => ContractTokenKind.Implies,
             "<<" => ContractTokenKind.ShiftLeft,
             ">>" => ContractTokenKind.ShiftRight,
             _ => null,
@@ -171,7 +163,6 @@ internal static class ContractExprTokenizer
             ',' => ContractTokenKind.Comma,
             '<' => ContractTokenKind.Lt,
             '>' => ContractTokenKind.Gt,
-            '!' => ContractTokenKind.Not,
             '~' => ContractTokenKind.BitNot,
             '&' => ContractTokenKind.BitAnd,
             '|' => ContractTokenKind.BitOr,

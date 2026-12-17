@@ -69,28 +69,76 @@ public static class Program
 
     private static int RunParse(string[] args, TextWriter stdout, TextWriter stderr)
     {
-        if (args.Length != 1)
+        bool jsonOutput = false;
+        string? path = null;
+        foreach (string arg in args)
         {
-            stderr.WriteLine("Usage: dotnet fp parse <spec.cs.v.md>");
+            if (arg == "--json")
+            {
+                jsonOutput = true;
+            }
+            else if (arg.StartsWith('-'))
+            {
+                stderr.WriteLine($"Unknown option '{arg}' for 'parse'.");
+                stderr.WriteLine("Usage: dotnet fp parse [--json] <spec.cs.v.md>");
+                return 2;
+            }
+            else if (path is null)
+            {
+                path = arg;
+            }
+            else
+            {
+                stderr.WriteLine("Usage: dotnet fp parse [--json] <spec.cs.v.md>");
+                return 2;
+            }
+        }
+
+        if (path is null)
+        {
+            stderr.WriteLine("Usage: dotnet fp parse [--json] <spec.cs.v.md>");
             return 2;
         }
 
-        string path = args[0];
         if (!File.Exists(path))
         {
-            stderr.WriteLine($"Spec file not found: {path}");
+            if (jsonOutput)
+            {
+                stdout.WriteLine(VerifiedMarkAstFormatter.BuildFailurePayload(path, $"Spec file not found: {path}", stage: "tool").ToJsonString(JsonOptions));
+            }
+            else
+            {
+                stderr.WriteLine($"Spec file not found: {path}");
+            }
+
             return 1;
         }
 
         try
         {
             FloorplanSpec spec = SpecParser.Parse(File.ReadAllText(path));
-            stdout.WriteLine(JsonSerializer.Serialize(spec, JsonOptions));
+            if (jsonOutput)
+            {
+                stdout.WriteLine(VerifiedMarkAstFormatter.BuildSuccessPayload(spec).ToJsonString(JsonOptions));
+            }
+            else
+            {
+                stdout.WriteLine(JsonSerializer.Serialize(spec, JsonOptions));
+            }
+
             return 0;
         }
         catch (SpecParseException ex)
         {
-            stderr.WriteLine($"{path}: {ex.Message}");
+            if (jsonOutput)
+            {
+                stdout.WriteLine(VerifiedMarkAstFormatter.BuildFailurePayload(path, ex.Message, ex.LineNumber).ToJsonString(JsonOptions));
+            }
+            else
+            {
+                stderr.WriteLine($"{path}: {ex.Message}");
+            }
+
             return 1;
         }
     }
@@ -154,7 +202,7 @@ public static class Program
         stdout.WriteLine("  dotnet fp setup [--check] [--force] [--json] Verify or provision the pinned Z3 solver binary");
         stdout.WriteLine("  dotnet fp guide [all|spec|core|workflow]   Print version-locked spec format & agent workflow guide");
         stdout.WriteLine("  dotnet fp verify [dir] [--json] [--overflow] [--completeness] [--branch-coverage] [--mutation] Run Roslyn checks, Z3 proofs, FSMs, examples, scenarios, and completeness gates");
-        stdout.WriteLine("  dotnet fp parse <spec.cs.v.md>               Parse a spec and print its JSON AST");
+        stdout.WriteLine("  dotnet fp parse [--json] <spec.cs.v.md>    Parse a spec and print its JSON AST (canonical verifiedmark-ast/0.2 with --json)");
         stdout.WriteLine("  dotnet fp check [path]                     Validate all *.cs.v.md specs under a file or directory");
         stdout.WriteLine("  dotnet fp doc [path] [--output <dir>] [--title <title>] [--logo <path>] [--open] [--watch] Generate static HTML API & specification docs");
         stdout.WriteLine("  dotnet fp mcp [--no-download]              Start the JSON-RPC 2.0 stdio MCP verification oracle");

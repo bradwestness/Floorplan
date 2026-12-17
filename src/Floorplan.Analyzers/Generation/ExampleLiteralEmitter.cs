@@ -279,9 +279,10 @@ internal static class ExampleLiteralEmitter
             return true;
         }
 
-        if (trimmed.Length >= 2 && trimmed[0] == '"')
+        if (trimmed.Length >= 2 && trimmed[0] is '"' or '\'')
         {
-            if (trimmed[trimmed.Length - 1] != '"' || IsEscapedQuoteAt(trimmed, trimmed.Length - 1))
+            char quote = trimmed[0];
+            if (trimmed[trimmed.Length - 1] != quote || IsEscapedQuoteAt(trimmed, trimmed.Length - 1))
             {
                 expression = string.Empty;
                 error = $"Unterminated string literal '{trimmed}'.";

@@ -12,11 +12,12 @@ internal sealed class GuardExprLowerer
 {
     private readonly struct LoweredExpr
     {
-        public LoweredExpr(string code, GuardExprKind kind, ITypeSymbol? type)
+        public LoweredExpr(string code, GuardExprKind kind, ITypeSymbol? type, char? charLiteralValue = null)
         {
             Code = code;
             Kind = kind;
             Type = type;
+            CharLiteralValue = charLiteralValue;
         }
 
         public string Code { get; }
@@ -24,6 +25,8 @@ internal sealed class GuardExprLowerer
         public GuardExprKind Kind { get; }
 
         public ITypeSymbol? Type { get; }
+
+        public char? CharLiteralValue { get; }
     }
 
     private readonly Compilation _compilation;
@@ -53,6 +56,8 @@ internal sealed class GuardExprLowerer
     }
 
     public bool UsedNotNullHelper { get; private set; }
+
+    public bool UsedStringHelpers { get; private set; }
 
     internal static string FormatIdentifier(string name) => GuardTypeHelper.FormatIdentifier(name);
 
@@ -88,7 +93,7 @@ internal sealed class GuardExprLowerer
             GuardDecimalLiteralExpr d => new LoweredExpr(d.RawDigits + "m", GuardExprKind.Numeric, null),
             GuardBoolLiteralExpr b => new LoweredExpr(b.Value ? "true" : "false", GuardExprKind.Bool, null),
             GuardNullLiteralExpr => new LoweredExpr("null", GuardExprKind.Null, null),
-            GuardCharLiteralExpr c => new LoweredExpr(SymbolDisplay.FormatLiteral(c.Value, quote: true), GuardExprKind.Char, null),
+            GuardCharLiteralExpr c => new LoweredExpr(SymbolDisplay.FormatLiteral(c.Value, quote: true), GuardExprKind.Char, null, c.Value),
             GuardStringLiteralExpr s => new LoweredExpr(SymbolDisplay.FormatLiteral(s.Value, quote: true), GuardExprKind.String, null),
             GuardIdentifierExpr id => LowerIdentifier(id.Name, expectedEnumType),
             GuardUnaryExpr u => LowerUnary(u),
@@ -176,6 +181,7 @@ internal sealed class GuardExprLowerer
 
         if (expr.Op is GuardBinaryOp.Equal or GuardBinaryOp.NotEqual)
         {
+            AlignStringAndCharLiterals(ref lhs, ref rhs);
             ValidateNullableEquality(lhs, rhs);
         }
 
@@ -206,16 +212,41 @@ internal sealed class GuardExprLowerer
 
     private LoweredExpr LowerCall(GuardCallExpr call)
     {
-        if (string.Equals(call.Name, "len", StringComparison.Ordinal) && call.Arguments.Length == 1)
+        if (call.Arguments.Length == 1)
         {
-            LoweredExpr target = Lower(call.Arguments[0], expectedEnumType: null);
-            bool isStringOrArray = target.Kind == GuardExprKind.String || target.Type is IArrayTypeSymbol;
-            if (!isStringOrArray)
+            if (string.Equals(call.Name, "len", StringComparison.Ordinal)
+                || string.Equals(call.Name, "is_empty", StringComparison.Ordinal))
             {
-                throw new InvalidOperationException("len(...) requires a string or array operand in Given clause.");
+                LoweredExpr target = CoerceCharLiteralToString(Lower(call.Arguments[0], expectedEnumType: null));
+                if (target.Kind != GuardExprKind.String && target.Type is not IArrayTypeSymbol)
+                {
+                    throw new InvalidOperationException($"{call.Name}(...) requires a string or array operand in Given clause.");
+                }
+
+                return string.Equals(call.Name, "len", StringComparison.Ordinal)
+                    ? new LoweredExpr($"((long)({target.Code}).Length)", GuardExprKind.Numeric, null)
+                    : new LoweredExpr($"(({target.Code}).Length == 0)", GuardExprKind.Bool, null);
             }
 
-            return new LoweredExpr($"((long)({target.Code}).Length)", GuardExprKind.Numeric, null);
+            string? helperName = call.Name switch
+            {
+                "is_ascii" => "__FpIsAscii",
+                "is_ascii_printable" => "__FpIsAsciiPrintable",
+                "is_ascii_alphanumeric" => "__FpIsAsciiAlphanumeric",
+                "has_control_chars" => "__FpHasControlChars",
+                _ => null,
+            };
+            if (helperName is not null)
+            {
+                LoweredExpr target = CoerceCharLiteralToString(Lower(call.Arguments[0], expectedEnumType: null));
+                if (target.Kind != GuardExprKind.String)
+                {
+                    throw new InvalidOperationException($"{call.Name}(...) requires a string operand in Given clause.");
+                }
+
+                UsedStringHelpers = true;
+                return new LoweredExpr($"{helperName}({target.Code})", GuardExprKind.Bool, null);
+            }
         }
 
         if (call.Arguments.Length == 2
@@ -223,8 +254,8 @@ internal sealed class GuardExprLowerer
                 || string.Equals(call.Name, "ends_with", StringComparison.Ordinal)
                 || string.Equals(call.Name, "contains", StringComparison.Ordinal)))
         {
-            LoweredExpr target = Lower(call.Arguments[0], expectedEnumType: null);
-            LoweredExpr arg = Lower(call.Arguments[1], expectedEnumType: null);
+            LoweredExpr target = CoerceCharLiteralToString(Lower(call.Arguments[0], expectedEnumType: null));
+            LoweredExpr arg = CoerceCharLiteralToString(Lower(call.Arguments[1], expectedEnumType: null));
             if (target.Kind != GuardExprKind.String || arg.Kind != GuardExprKind.String)
             {
                 throw new InvalidOperationException($"{call.Name}(...) requires string operands in Given clause.");
@@ -373,5 +404,24 @@ internal sealed class GuardExprLowerer
         }
 
         return currentType;
+    }
+
+    private static void AlignStringAndCharLiterals(ref LoweredExpr lhs, ref LoweredExpr rhs)
+    {
+        if (lhs.Kind == GuardExprKind.String && rhs.CharLiteralValue is not null)
+        {
+            rhs = CoerceCharLiteralToString(rhs);
+        }
+        else if (rhs.Kind == GuardExprKind.String && lhs.CharLiteralValue is not null)
+        {
+            lhs = CoerceCharLiteralToString(lhs);
+        }
+    }
+
+    private static LoweredExpr CoerceCharLiteralToString(LoweredExpr lowered)
+    {
+        return lowered.CharLiteralValue is char ch
+            ? new LoweredExpr(SymbolDisplay.FormatLiteral(ch.ToString(), quote: true), GuardExprKind.String, null)
+            : lowered;
     }
 }

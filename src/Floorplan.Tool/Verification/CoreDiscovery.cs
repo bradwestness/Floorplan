@@ -86,8 +86,7 @@ internal static class CoreDiscovery
             matchedCount++;
             string allowedRaw = attr.ConstructorArguments[2].Value as string ?? string.Empty;
             bool hasNonPure = allowedRaw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Any(static t => !string.Equals(t, "pure", StringComparison.OrdinalIgnoreCase)
-                    && !string.Equals(t, "none", StringComparison.OrdinalIgnoreCase));
+                .Any(static t => !string.Equals(t, "pure", StringComparison.OrdinalIgnoreCase));
             matchedPure = !string.Equals(mode, "deny", StringComparison.OrdinalIgnoreCase) && !hasNonPure;
         }
 

@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **VerifiedMark 0.2.0 Full Conformance (Breaking):**
+  - Updated schema and profile identifiers across the CLI, MCP oracle, docs, and site to `verifiedmark-core/0.2`, `verifiedmark-dotnet/0.2`, `verifiedmark-report/0.2`, `verifiedmark-ast/0.2`, and `verifiedmark-oracle/0.2`, removing the legacy `Level 1` / `Level 2` split and syncing all official `verifiedmark/conformance/` fixtures (`valid/01..10`, `invalid/01..22`, and `profiles/dotnet/`).
+  - Removed all v0.1 aliases across both spec parsers (`SpecParser` and `SpecMarkdownParser`) and all three expression parsers (`ContractExpr*`, `GuardExpr*`, `FuzzExpr*`): dropped `## States` (rejecting unknown `H2` headings), `Allows:`/`Denies:`/`Forbid:`/`Forbids:` (rejecting unrecognized `## Permissions` bullets), legacy capability aliases (`none`, `memory`, `i/o`, `console`, `time`, `random`, `filesystem`, `database`, `network`, `sockets`; `IFloorplanConsole` now uses `io`), `- Then` contract shorthand and `, then` alias on `- When` (rejecting malformed/unrecognized contract bullets while keeping `- Param`), symbolic boolean operators (`&&`, `||`, `=>`, `!`), `SMT mode:`/`Arithmetic:`/`int`/`wrapping`/`bv32`/`bv64`, `Auth: anonymous`, `Tenant: optional`, `text` sort alias (added `i32`/`i64`), `str` fuzz generator alias, and `()` void alias.
+  - Replaced `OverflowMode.BitVec32` / `BitVec64` with unified `OverflowMode.BitVec` (`bv`) using per-operand declared bit widths (`int` as 32-bit, `long` as 64-bit) with widening/narrowing conversions and mixed shift-count support.
+  - Updated `ContractExprParser` and `GuardExprParser` so `==`/`!=` are non-chaining, and fixed `not` precedence in `GuardExprParser` to unary precedence (3).
+  - Updated `verify-report/0.2` output to drop top-level `witness` (keeping `diagnostics[].witness`), move `branch_coverage` and `mutation_completeness` into `summary` as `{ count, total }` pairs, map canonical `coverage`/`mutation`/`dependencies`/`export`/`budget` stages and `coverage`/`mutation` witness kinds, and support optional diagnostic LSP span fields (`file`, `line`, `column`, `end_line`, `end_column`) and federated `reports`.
+  - Updated `ast/0.2` output to emit `implements`, `imports`, and `bindings` arrays and `"overflow": "bv"`, and added `dotnet fp parse --json`.
+  - Updated `oracle-mcp/0.2` to use `overflow` enum `["unbounded","checked","bv"]` and accept optional `implementation_path` and `seed` overrides on `verifiedmark_verify`.
+  - Updated `samples/MusicStore` (`OrderLifecycle.cs.v.md`, `ReceiptChecksum.cs.v.md`, `PricingRules.cs.v.md` with `is_ascii(promoCode)`) and `floorplan-web` template (`CatalogService.cs.v.md` `Auth: none`).
+
+### Added
+- **VerifiedMark 0.2.0 Sections, Soundness & String Predicates:**
+  - Added parsing, validation, and verification for `## Implements` (many-to-many behavioral subtyping; rejected on `## Interface`/`## Tests`), `## Bindings` (rejecting duplicate LHS targets at parse time), `## Imports` (workspace-confined safe relative paths and fail-closed `dependencies`-stage resolution), and `## Topology`, plus rejection of implementation artifacts paired with `## Interface` specs.
+  - Added parse-time rejection of bare `result` inside `- Given` preconditions and `- When` conditions in both `SpecParser` and `SpecMarkdownParser`.
+  - Strengthened modular-call soundness by seeding `ActiveCallStack` with `method.OriginalDefinition` and enforcing `## Limits` monotonicity and callee `- Given` preconditions on cross-spec calls.
+  - Added all 8 portable string predicates (`is_empty`, `starts_with`, `ends_with`, `contains`, `is_ascii`, `is_ascii_printable`, `is_ascii_alphanumeric`, `has_control_chars`) across SMT lowering, guard emission, and fuzz evaluation; added UTF-16 surrogate pair decoding with fail-closed lone-surrogate / `> U+2FFFF` checks in `SmtEncoder.FormatString`; and added BMP-only UTF-16/Unicode-scalar length equivalence obligations for non-emptiness `len(s)` / `string.Length` checks.
+  - Unified the 10 v0.2 string escapes (`\n`, `\r`, `\t`, `\0`, `\"`, `\'`, `\\`, `\|`, `\xNN`, `\uXXXX`), single-quoted `'...'` string literal support in example/guard parsers, and quote/escape-aware table row splitting in `SpecParser`.
+
 ## [0.4.0] - 2026-12-17
 
 ### Changed

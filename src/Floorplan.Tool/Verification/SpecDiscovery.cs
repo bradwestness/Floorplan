@@ -154,7 +154,7 @@ internal static class SpecDiscovery
             }
             catch (SpecParseException ex)
             {
-                issues.Add(new VerifyIssue("parse", Path.GetFileName(file), file, ex.Message));
+                issues.Add(new VerifyIssue("parse", Path.GetFileName(file), file, ex.Message, Line: ex.LineNumber));
             }
         }
 

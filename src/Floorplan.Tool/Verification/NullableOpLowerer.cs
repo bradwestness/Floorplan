@@ -31,7 +31,7 @@ internal static class NullableOpLowerer
         ITypeSymbol targetUnderlying = NullableSmtHelper.TryGetProvableUnderlyingType(unary.Type)
             ?? throw new NotSupportedException($"Lifted unary result type '{unary.Type?.ToDisplayString()}' is not supported in SMT.");
 
-        if (BitVecSmt.GetBitWidth(context.OverflowMode) > 0
+        if (BitVecSmt.IsBitVec(context.OverflowMode)
             && (operandUnderlying.TypeKind == TypeKind.Enum || targetUnderlying.TypeKind == TypeKind.Enum))
         {
             throw new NotSupportedException($"Lifted unary operator '{unary.OperatorKind}' on enum is not supported in '{context.OverflowMode}' mode.");
@@ -61,7 +61,7 @@ internal static class NullableOpLowerer
             UnaryOperatorKind.Not => $"(not {val})",
             UnaryOperatorKind.BitwiseNegation when isBitVec => $"(bvnot {val})",
             UnaryOperatorKind.BitwiseNegation => throw new NotSupportedException(
-                "Bitwise complement '~' requires bit-vector mode ('Overflow: bv32' or 'Overflow: bv64')."),
+                "Bitwise complement '~' requires bit-vector mode ('Overflow: bv')."),
             _ => throw new NotSupportedException($"Lifted unary operator '{unary.OperatorKind}' is not supported in SMT."),
         };
 
@@ -240,8 +240,13 @@ internal static class NullableOpLowerer
             or BinaryOperatorKind.RightShift
             or BinaryOperatorKind.UnsignedRightShift;
 
-        int bvWidth = BitVecSmt.GetBitWidth(context.OverflowMode);
-        if (bvWidth > 0
+        int bvWidth = StructSmtHelper.GetBitVecWidth(leftUnderlying, context.OverflowMode);
+        if (bvWidth == 0)
+        {
+            bvWidth = StructSmtHelper.GetBitVecWidth(targetUnderlying, context.OverflowMode);
+        }
+
+        if (BitVecSmt.IsBitVec(context.OverflowMode)
             && (leftUnderlying?.TypeKind == TypeKind.Enum
                 || rightUnderlying?.TypeKind == TypeKind.Enum
                 || targetUnderlying.TypeKind == TypeKind.Enum))
@@ -343,6 +348,14 @@ internal static class NullableOpLowerer
             return (rHas, inner64);
         }
 
-        throw new NotSupportedException("Lifted 64-bit shift requires a constant shift count or lifted '(int?)long' conversion in 'bv64' mode.");
+        if (NullableSmtHelper.TryGetProvableUnderlyingType(unwrapped.Type)?.SpecialType == SpecialType.System_Int32)
+        {
+            (string rHas, string inner32) = NullableSmtHelper.RequireNullableFields(
+                lowerExprWithPath(unwrapped, pathCondition),
+                "lifted 64-bit shift count");
+            return (rHas, $"((_ zero_extend 32) {inner32})");
+        }
+
+        throw new NotSupportedException("Lifted 64-bit shift requires a constant shift count, 'int?', or lifted '(int?)long' conversion in 'bv' mode.");
     }
 }

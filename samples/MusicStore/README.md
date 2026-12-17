@@ -20,7 +20,7 @@ samples/MusicStore/
      - `Catalog/InventoryRules.cs.v.md` — Checked 32-bit integer arithmetic (`Overflow: checked`) proving zero signed overflow across reservations and restocks.
      - `Orders/OrderLifecycle.cs.v.md` — Mermaid `stateDiagram-v2` finite state machine exhaustively verified by Z3 against both `ApplyEvent` and `CanTransition`, plus `IsRefundableState`.
      - `Orders/RefundRules.cs.v.md` — Multi-tenant refund authorization, cumulative `$500.00` non-admin threshold, exact remaining-balance math, and cross-core helper inlining (`OrderLifecycle.IsRefundableState`).
-     - `Security/ReceiptChecksum.cs.v.md` — Exact 32-bit two's-complement bit-vector (`Overflow: bv32`) integrity tag using hex masks (`0x7FFFFFFF`, `0x5A5A`), XOR, and shifts (`<<`, `>>>`).
+     - `Security/ReceiptChecksum.cs.v.md` — Exact 32-bit two's-complement bit-vector (`Overflow: bv`) integrity tag using hex masks (`0x7FFFFFFF`, `0x5A5A`), XOR, and shifts (`<<`, `>>>`).
    - **Capabilities (`Capabilities/`, `[FloorplanCapability]`):** `IAlbumCatalog`, `IOrderRepository`, and `IPaymentGateway`.
    - **Capability-Confined Service (`Services/MusicStoreService.cs`, `[FloorplanSpec("MusicStoreService.cs.v.md")]`):** Injects **only** `[FloorplanCapability]` interfaces and `TimeProvider` (enforced by `FP0004`/`FP0005`), validates untrusted boundaries via source-generated `*Guards` (`PricingRulesGuards`, `InventoryRulesGuards`, `RefundRulesGuards`), and delegates every business decision to the pure verified specs.
 2. **`src/MusicStore.Web/` — Thin ASP.NET Core Minimal API Host & Adapters**

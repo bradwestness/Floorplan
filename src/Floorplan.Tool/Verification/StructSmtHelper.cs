@@ -39,33 +39,38 @@ internal static class StructSmtHelper
         return named.SpecialType == SpecialType.None && named.TypeKind == TypeKind.Struct;
     }
 
+    public static int GetBitVecWidth(ITypeSymbol? type, OverflowMode overflowMode)
+    {
+        if (overflowMode != OverflowMode.BitVec || type is null)
+        {
+            return 0;
+        }
+
+        return type.SpecialType switch
+        {
+            SpecialType.System_Int32 => 32,
+            SpecialType.System_Int64 => 64,
+            _ => 0,
+        };
+    }
+
     public static bool IsBitVecScalarType(ITypeSymbol? type, OverflowMode overflowMode)
     {
-        return overflowMode switch
-        {
-            OverflowMode.BitVec32 => type?.SpecialType == SpecialType.System_Int32,
-            OverflowMode.BitVec64 => type?.SpecialType == SpecialType.System_Int64,
-            _ => false,
-        };
+        return GetBitVecWidth(type, overflowMode) > 0;
     }
 
     public static void ValidateBitVecIntegerType(ITypeSymbol? type, OverflowMode overflowMode)
     {
-        if (type is null || type.TypeKind == TypeKind.Enum)
+        if (overflowMode != OverflowMode.BitVec || type is null || type.TypeKind == TypeKind.Enum)
         {
             return;
         }
 
-        if (overflowMode == OverflowMode.BitVec32 && IsIntegerSpecialType(type.SpecialType) && type.SpecialType != SpecialType.System_Int32)
+        if (IsIntegerSpecialType(type.SpecialType)
+            && type.SpecialType is not (SpecialType.System_Int32 or SpecialType.System_Int64))
         {
             throw new NotSupportedException(
-                $"Integer type '{type.Name}' is incompatible with 'Overflow: bv32'; use 'int' or switch to 'Overflow: bv64'.");
-        }
-
-        if (overflowMode == OverflowMode.BitVec64 && IsIntegerSpecialType(type.SpecialType) && type.SpecialType != SpecialType.System_Int64)
-        {
-            throw new NotSupportedException(
-                $"Integer type '{type.Name}' is incompatible with 'Overflow: bv64'; use 'long' or switch to 'Overflow: bv32'.");
+                $"Integer type '{type.Name}' is incompatible with 'Overflow: bv'; only 'int' (32-bit) and 'long' (64-bit) are supported.");
         }
     }
 
@@ -260,9 +265,10 @@ internal static class StructSmtHelper
         }
 
         ValidateBitVecIntegerType(type, overflowMode);
-        if (IsBitVecScalarType(type, overflowMode))
+        int bvWidth = GetBitVecWidth(type, overflowMode);
+        if (bvWidth > 0)
         {
-            return BitVecSmt.Zero(BitVecSmt.GetBitWidth(overflowMode));
+            return BitVecSmt.Zero(bvWidth);
         }
 
         return type.SpecialType switch
@@ -285,9 +291,10 @@ internal static class StructSmtHelper
         }
 
         ValidateBitVecIntegerType(type, overflowMode);
-        if (IsBitVecScalarType(type, overflowMode))
+        int bvWidth = GetBitVecWidth(type, overflowMode);
+        if (bvWidth > 0)
         {
-            return BitVecSmt.SortName(BitVecSmt.GetBitWidth(overflowMode));
+            return BitVecSmt.SortName(bvWidth);
         }
 
         return type.SpecialType switch

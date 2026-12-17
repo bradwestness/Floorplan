@@ -40,7 +40,9 @@ internal static class MutationEquivalenceProver
         }
 
         var origContext = new LoweringContext(originalCompilation, effectiveMode);
+        origContext.ActiveCallStack.Add(originalMethod.OriginalDefinition);
         var mutContext = new LoweringContext(mutatedCompilation, effectiveMode);
+        mutContext.ActiveCallStack.Add(mutatedMethod.OriginalDefinition);
         LoweredValue origBody;
         LoweredValue mutBody;
         try
@@ -107,9 +109,10 @@ internal static class MutationEquivalenceProver
         List<VerifyIssue> ignoredIssues = [];
         Func<string, long?> enumResolver = SmtQueryBuilder.BuildEnumResolver(originalMethod);
         HashSet<string> realIdentifiers = SmtQueryBuilder.CollectRealIdentifiers(originalMethod);
-        HashSet<string> bitVecIdentifiers = SmtQueryBuilder.CollectBitVecIdentifiers(originalMethod, overflowMode);
+        HashSet<string> stringIdentifiers = SmtQueryBuilder.CollectStringIdentifiers(originalMethod);
+        Dictionary<string, int> bitVecWidths = SmtQueryBuilder.CollectBitVecWidths(originalMethod, overflowMode);
         Dictionary<string, string> nullableUnderlyingTypes = SmtQueryBuilder.CollectNullableUnderlyingTypes(originalMethod);
-        int bitVecWidth = BitVecSmt.GetBitWidth(overflowMode);
+        int defaultBitVecWidth = BitVecSmt.IsBitVec(overflowMode) ? 32 : 0;
 
         if (!InvariantContractHelper.TryAppendInvariantClauses(
             specFileName,
@@ -118,11 +121,12 @@ internal static class MutationEquivalenceProver
             constants,
             enumResolver,
             realIdentifiers,
-            bitVecWidth,
-            bitVecIdentifiers,
+            defaultBitVecWidth,
+            bitVecWidths,
             preconditions,
             ignoredPosts,
-            ignoredIssues))
+            ignoredIssues,
+            stringIdentifiers: stringIdentifiers))
         {
             return false;
         }
@@ -140,7 +144,7 @@ internal static class MutationEquivalenceProver
                 if (contract.Kind == SpecContractKind.Given)
                 {
                     ContractExpr expr = ContractExprRewriter.SubstituteConstants(ContractExprParser.Parse(contract.Expression), constants, shadowedIdentifiers);
-                    preconditions.Add(SmtEncoder.Encode(expr, enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers, nullableUnderlyingTypes));
+                    preconditions.Add(SmtEncoder.Encode(expr, enumResolver, realIdentifiers, defaultBitVecWidth, null, nullableUnderlyingTypes, bitVecWidths, stringIdentifiers: stringIdentifiers));
                 }
             }
 

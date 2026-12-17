@@ -3,7 +3,7 @@ using System.Globalization;
 namespace Floorplan.Spec;
 
 /// <summary>
-/// Parses VerifiedMark Core v0.1 Level 2 sections (<c>## Constants</c>, <c>## Invariants</c>,
+/// Parses VerifiedMark Core v0.2 sections (<c>## Constants</c>, <c>## Invariants</c>,
 /// <c>## Expect Failure</c>) and <c>####</c> function subsections (<c>State Machine</c>,
 /// <c>Fuzz</c>, <c>Case</c>, <c>Scenario</c>).
 /// </summary>
@@ -16,7 +16,6 @@ internal static class SpecLevel2Parser
         "bytes",
         "ascii",
         "string",
-        "str",
     };
 
     public static void TryRecordSequenceDiagram(SpecParseState state)
@@ -290,7 +289,7 @@ internal static class SpecLevel2Parser
             }
 
             string path = text[(quoteStart + 1)..quoteEnd];
-            if (!SpecSyntaxRules.IsSafeRelativeFixturePath(path) || path.Any(char.IsControl))
+            if (!SpecTextHelper.IsSafeRelativePath(path, allowParentTraversal: false))
             {
                 throw new SpecParseException(
                     $"Unsafe '@file(\"{path}\")' fixture path: absolute paths, drive qualifiers, control characters, and '..' traversal are forbidden.",
@@ -386,7 +385,7 @@ internal static class SpecLevel2Parser
             throw new SpecParseException($"Fuzz 'int' generator bounds '{range}' exceed Int32 range.", lineNumber);
         }
 
-        if (kind is "bytes" or "ascii" or "string" or "str" && (min < 0 || max > 65_536))
+        if (kind is "bytes" or "ascii" or "string" && (min < 0 || max > 65_536))
         {
             throw new SpecParseException($"Fuzz '{kind}' generator length bounds '{range}' must be within 0..=65536.", lineNumber);
         }

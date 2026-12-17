@@ -376,7 +376,7 @@ internal static class NullableSmtHelper
             return;
         }
 
-        if (BitVecSmt.GetBitWidth(overflowMode) > 0)
+        if (BitVecSmt.IsBitVec(overflowMode))
         {
             throw new NotSupportedException(
                 $"Converting '{sourceType.Name}' -> '{targetType.Name}' inside Nullable<T> is not supported in '{overflowMode}' bit-vector mode.");

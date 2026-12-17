@@ -7,7 +7,7 @@ The [`samples/MusicStore`](https://github.com/bradwestness/Floorplan/tree/main/s
 At a glance, `MusicStore.Core` compiles with zero third-party SDK dependencies and verifies automatically via `dotnet fp verify`:
 
 - **5** VerifiedMark specifications (`*.cs.v.md` → `*.g.cs`)
-- **47** Z3 formal proofs (exact `decimal` arithmetic, checked 32-bit overflow, `bv32` bit-vectors, multi-tenant authorization, and cross-core call inlining)
+- **47** Z3 formal proofs (exact `decimal` arithmetic, checked 32-bit overflow, `bv` bit-vectors, multi-tenant authorization, and cross-core call inlining)
 - **1** exhaustively verified Mermaid `stateDiagram-v2` order lifecycle FSM
 - **63** Markdown example rows automatically compiled into native xUnit `[Fact]` tests (plus 10 shell & HTTP integration tests = **73 tests** across `net10.0` & `net11.0`)
 
@@ -59,7 +59,7 @@ samples/MusicStore/
 │   │   │   ├── RefundRules.cs.v.md           # Human spec (multi-tenant auth + cross-core call)
 │   │   │   │   └── RefundRules.g.cs
 │   │   ├── Security/
-│   │   │   ├── ReceiptChecksum.cs.v.md       # Human spec (Overflow: bv32 bit-vector math)
+│   │   │   ├── ReceiptChecksum.cs.v.md       # Human spec (Overflow: bv bit-vector math)
 │   │   │   │   └── ReceiptChecksum.g.cs
 │   │   ├── Capabilities/
 │   │   │   ├── IAlbumCatalog.cs              # [FloorplanCapability(Capability = "db")]
@@ -90,7 +90,7 @@ samples/MusicStore/
 
 ## 3. Inside the Five Pure Verified Specs
 
-Each pure `[FloorplanSpec]` slice (`- Only: pure`) in `MusicStore.Core` exercises a distinct part of `verifiedmark-dotnet/0.1`, enforced statically by `FP0002`–`FP0005` (zero ambient I/O, clock, or randomness) and proved across all inputs by Z3:
+Each pure `[FloorplanSpec]` slice (`- Only: pure`) in `MusicStore.Core` exercises a distinct part of `verifiedmark-dotnet/0.2`, enforced statically by `FP0002`–`FP0005` (zero ambient I/O, clock, or randomness) and proved across all inputs by Z3:
 
 | Spec (`*.cs.v.md`) | Verification Features Demonstrated | Key Contracts Proved |
 | :--- | :--- | :--- |
@@ -98,7 +98,7 @@ Each pure `[FloorplanSpec]` slice (`- Only: pure`) in `MusicStore.Core` exercise
 | **`Catalog/InventoryRules.cs.v.md`** | `## Limits` → `- Overflow: checked` | Path-sensitive proof of zero 32-bit signed integer overflow across `CanReserve`, `ReserveStock`, and `warehouseCap`-clamped `Restock` |
 | **`Orders/OrderLifecycle.cs.v.md`** | Closed-world Mermaid `stateDiagram-v2` FSM | Exhaustive Z3 equivalence of every `(OrderState, OrderEvent)` pair against `ApplyEvent` and `CanTransition`, reachability from `Draft`, and terminal soundness (`Cancelled`, `Refunded`) |
 | **`Orders/RefundRules.cs.v.md`** | Multi-tenant authorization, exact `decimal`, **cross-core call inlining** | Tenant isolation (`actor.TenantId == order.TenantId`), refundable state check delegating to `OrderLifecycle.IsRefundableState`, and cumulative `$500.00` non-admin threshold preventing split-refund bypass |
-| **`Security/ReceiptChecksum.cs.v.md`** | `## Limits` → `- Overflow: bv32` | Exact 32-bit two's-complement wrapping arithmetic, hex masks (`0x7FFFFFFF`, `0x5A5A`), XOR, and shifts (`<<`, `>>>`) proving non-negative integrity tags |
+| **`Security/ReceiptChecksum.cs.v.md`** | `## Limits` → `- Overflow: bv` | Exact 32-bit two's-complement wrapping arithmetic, hex masks (`0x7FFFFFFF`, `0x5A5A`), XOR, and shifts (`<<`, `>>>`) proving non-negative integrity tags |
 
 ### Example: Closed-World Order Lifecycle FSM
 
@@ -170,7 +170,7 @@ public sealed class MusicStoreService(
         int remainingStock = InventoryRulesGuards.ReserveStock(album.StockCount, quantity);
         _catalog.TryUpdateStock(album.Sku, remainingStock);
 
-        // 4. Stamp deterministic bv32 receipt tag and persist
+        // 4. Stamp deterministic bv receipt tag and persist
         int receiptTag = ReceiptChecksum.ComputeTag(orderId, totalCents, actor.TenantId);
         ...
     }
@@ -192,7 +192,7 @@ Suppose a product requirement changes: **Backstage members should receive a 25% 
    - Update `Catalog/PricingRules.cs.v.md` (`Backstage` contract + example table).
    - Update `Orders/RefundRules.cs.v.md` (`500.00` → `750.00` + example rows).
 2. **Agent updates `PricingRules.g.cs` and `RefundRules.g.cs`** and iterates against the mechanical oracle—either from the CLI (`dotnet fp verify src/MusicStore.Core --json`) or via the MCP server (`dotnet fp mcp` calling `verifiedmark_prove_fn` on `RefundRules.cs.v.md` / `CanRefund`).
-3. **If the agent misses a branch** (for example, updating the table but forgetting to update `RefundRules.g.cs`), Z3 immediately returns a structured `verifiedmark-report/0.1` counterexample witness (`amount=600.00`, `actor.IsAdmin=false`, `result=false`) and the auto-generated xUnit `[Fact]` tests fail on `dotnet test`.
+3. **If the agent misses a branch** (for example, updating the table but forgetting to update `RefundRules.g.cs`), Z3 immediately returns a structured `verifiedmark-report/0.2` counterexample witness (`amount=600.00`, `actor.IsAdmin=false`, `result=false`) and the auto-generated xUnit `[Fact]` tests fail on `dotnet test`.
 4. **Pull-request review:** GitHub collapses `PricingRules.g.cs` and `RefundRules.g.cs` automatically (`*.g.cs linguist-generated=true`). The human reviewer reads the 6-line Markdown diff in `PricingRules.cs.v.md` and `RefundRules.cs.v.md`, confirms CI's `dotnet fp verify` and `dotnet test` checks are green, and merges with mathematical certainty that the implementation obeys every contract.
 
 ---
@@ -205,7 +205,7 @@ From the repository root:
 # 1. Run Roslyn boundary checks, 47 Z3 proofs, 1 FSM check, and 63 example rows
 dotnet run --project src/Floorplan.Tool -- verify samples/MusicStore/src/MusicStore.Core
 
-# 2. Emit normative verifiedmark-report/0.1 JSON
+# 2. Emit normative verifiedmark-report/0.2 JSON
 dotnet run --project src/Floorplan.Tool -- verify samples/MusicStore/src/MusicStore.Core --json
 
 # 3. Verify a single spec file (automatically resolves MusicStore.Core.csproj)

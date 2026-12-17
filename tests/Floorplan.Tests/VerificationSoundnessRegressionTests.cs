@@ -94,7 +94,7 @@ public sealed class VerificationSoundnessRegressionTests
             File.WriteAllText(Path.Combine(tempDir, "Toggle.cs.v.md"), """
                 # Demo/Toggle
 
-                ## States
+                ## State Machine
                 - Verify: `Transition`
 
                 ```mermaid
@@ -248,7 +248,7 @@ public sealed class VerificationSoundnessRegressionTests
             File.WriteAllText(Path.Combine(tempDir, "MixedLabels.cs.v.md"), """
                 # Demo/MixedLabels
 
-                ## States
+                ## State Machine
                 - Verify: `Transition`
 
                 ```mermaid
@@ -284,7 +284,7 @@ public sealed class VerificationSoundnessRegressionTests
             File.WriteAllText(Path.Combine(tempDir, "WideEnum.cs.v.md"), """
                 # Demo/WideEnum
 
-                ## States
+                ## State Machine
                 - Verify: `CanStep`
 
                 ```mermaid
@@ -338,7 +338,7 @@ public sealed class VerificationSoundnessRegressionTests
             File.WriteAllText(Path.Combine(tempDir, "OverloadsPass.cs.v.md"), """
                 # Demo/OverloadsPass
 
-                ## States
+                ## State Machine
                 - Verify: `Step`
 
                 ```mermaid
@@ -393,7 +393,7 @@ public sealed class VerificationSoundnessRegressionTests
             File.WriteAllText(Path.Combine(tempDir, "OverloadsFail.cs.v.md"), """
                 # Demo/OverloadsFail
 
-                ## States
+                ## State Machine
                 - Verify: `Check`
 
                 ```mermaid
@@ -451,7 +451,7 @@ public sealed class VerificationSoundnessRegressionTests
         const string markdown = """
             # Demo/StateKeyword
 
-            ## States
+            ## State Machine
 
             ```mermaid
             stateDiagram-v2
@@ -482,7 +482,7 @@ public sealed class VerificationSoundnessRegressionTests
         const string unquotedAlias = """
             # Bad
 
-            ## States
+            ## State Machine
 
             ```mermaid
             stateDiagram-v2
@@ -498,7 +498,7 @@ public sealed class VerificationSoundnessRegressionTests
         const string fourTickSpec = """
             # Demo/FourTicks
 
-            ## Notes
+            ## State Machine
 
             ````markdown
             ```csharp
@@ -506,7 +506,6 @@ public sealed class VerificationSoundnessRegressionTests
             ```
             ````
 
-            ## States
             - Verify: `Transition`
 
             ````mermaid
@@ -525,10 +524,10 @@ public sealed class VerificationSoundnessRegressionTests
 
         string[] invalidVerifySpecs =
         [
-            "# Bad\n## States\n- Verify: `A`\n- Verify: `B`\n```mermaid\nstateDiagram-v2\n    [*] --> Idle\n```\n",
-            "# Bad\n## States\n- Verify: `A`\n## Behavior\n",
-            "# Bad\n## States\n- Verify: `A`\n",
-            "# Bad\n## States\n- Verify: `A`\n```mermaid\nstateDiagram\n    [*] --> Idle\n```\n",
+            "# Bad\n## State Machine\n- Verify: `A`\n- Verify: `B`\n```mermaid\nstateDiagram-v2\n    [*] --> Idle\n```\n",
+            "# Bad\n## State Machine\n- Verify: `A`\n## Behavior\n",
+            "# Bad\n## State Machine\n- Verify: `A`\n",
+            "# Bad\n## State Machine\n- Verify: `A`\n```mermaid\nstateDiagram\n    [*] --> Idle\n```\n",
         ];
 
         foreach (string invalid in invalidVerifySpecs)

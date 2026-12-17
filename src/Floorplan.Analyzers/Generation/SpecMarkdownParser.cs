@@ -28,6 +28,7 @@ internal static class SpecMarkdownParser
             state.Errors.Add($"Line {state.FenceStartLine}: Unclosed fenced code block.");
         }
 
+        state.FlushSimulate();
         state.FlushFunction();
 
         if (state.Title is not string title || string.IsNullOrWhiteSpace(title))
@@ -55,70 +56,59 @@ internal static class SpecMarkdownParser
 
         if (trimmed.StartsWith("# ", StringComparison.Ordinal))
         {
+            state.FlushSimulate();
             state.FlushFunction();
             state.Title = trimmed.Substring(2).Trim();
-            state.InBehavior = false;
-            state.InConstants = false;
-            state.InPermissions = false;
-            state.InLimits = false;
-            state.InAuxiliaryRole = false;
-            state.InSubSection = false;
+            state.ResetSectionFlags();
             return;
         }
 
         if (trimmed.StartsWith("## ", StringComparison.Ordinal))
         {
+            state.FlushSimulate();
             state.FlushFunction();
             string section = trimmed.Substring(3).Trim();
-            SpecLevel2Validator.ValidateDocumentRole(section, ref state.DeclaredRole, lineNumber, state.Errors);
-            state.InBehavior = string.Equals(section, "Behavior", StringComparison.Ordinal);
-            state.InConstants = string.Equals(section, "Constants", StringComparison.Ordinal);
-            state.InPermissions = string.Equals(section, "Permissions", StringComparison.Ordinal);
-            state.InLimits = string.Equals(section, "Limits", StringComparison.Ordinal);
-            state.InAuxiliaryRole = string.Equals(section, "Interface", StringComparison.Ordinal)
-                || string.Equals(section, "Tests", StringComparison.Ordinal);
-            state.InSubSection = false;
-            return;
-        }
-
-        if (state.InPermissions)
-        {
-            SpecLevel2Validator.ValidatePermissionBullet(
-                trimmed,
+            SpecFederationValidator.ValidateSectionHeading(
+                section,
+                ref state.DeclaredRole,
+                ref state.HasImplements,
+                state.SeenSections,
                 lineNumber,
-                ref state.DeclaredPermissionMode,
-                state.AllowedPermissions,
-                state.DeniedPermissions,
-                ref state.AuthRequirement,
-                ref state.TenantRequirement,
                 state.Errors);
+            state.SetSection(section);
             return;
         }
 
-        if (state.InLimits)
+        switch (state.Section)
         {
-            SpecLevel2Validator.ValidateLimitBullet(trimmed, lineNumber, ref state.HasExplicitOverflow, state.Errors);
-            return;
+            case SectionKind.Permissions:
+                SpecLevel2Validator.ValidatePermissionBullet(trimmed, lineNumber, ref state.DeclaredPermissionMode, state.AllowedPermissions, state.DeniedPermissions, ref state.AuthRequirement, ref state.TenantRequirement, state.Errors);
+                return;
+            case SectionKind.Limits:
+                SpecLevel2Validator.ValidateLimitBullet(trimmed, lineNumber, ref state.HasExplicitOverflow, state.Errors);
+                return;
+            case SectionKind.Constants:
+                SpecLevel2Validator.ParseConstantBullet(trimmed, lineNumber, state.Constants, state.Errors);
+                return;
+            case SectionKind.Implements:
+                SpecFederationValidator.ValidateImplementsBullet(trimmed, lineNumber, state.Errors);
+                return;
+            case SectionKind.Bindings:
+                SpecFederationValidator.ValidateBindingBullet(trimmed, lineNumber, state.BindingInterfaces, state.Errors);
+                return;
+            case SectionKind.Imports:
+                SpecFederationValidator.ValidateImportBullet(trimmed, lineNumber, state.Errors);
+                return;
+            case SectionKind.AuxiliaryRole:
+                ProcessAuxiliaryRoleLine(state, trimmed, lineNumber);
+                return;
+            case SectionKind.Behavior:
+                ProcessBehaviorLine(state, trimmed, lineNumber);
+                return;
+            case SectionKind.Header:
+            case SectionKind.Other:
+                return;
         }
-
-        if (state.InConstants)
-        {
-            SpecLevel2Validator.ParseConstantBullet(trimmed, lineNumber, state.Constants, state.Errors);
-            return;
-        }
-
-        if (state.InAuxiliaryRole)
-        {
-            ProcessAuxiliaryRoleLine(state, trimmed, lineNumber);
-            return;
-        }
-
-        if (!state.InBehavior)
-        {
-            return;
-        }
-
-        ProcessBehaviorLine(state, trimmed, lineNumber);
     }
 
     private static bool HandleCodeFence(ParseState state, string trimmed, int lineNumber)
@@ -170,6 +160,7 @@ internal static class SpecMarkdownParser
     {
         if (trimmed.StartsWith("### ", StringComparison.Ordinal))
         {
+            state.InAuxiliarySubSection = false;
             string heading = trimmed.Substring(4).Trim();
             FunctionBuilder? parsed = TryParseFunctionHeading(heading);
             if (parsed is null)
@@ -179,8 +170,21 @@ internal static class SpecMarkdownParser
             else
             {
                 SpecLevel2Validator.ValidateParameters(parsed.Parameters, lineNumber, state.Errors);
+                state.HasAuxiliaryFunction = true;
             }
 
+            return;
+        }
+
+        if (trimmed.StartsWith("#### ", StringComparison.Ordinal))
+        {
+            state.InAuxiliarySubSection = SpecLevel2Validator.IsLevel2SubSection(trimmed.Substring(5).Trim());
+            return;
+        }
+
+        if (state.HasAuxiliaryFunction && !state.InAuxiliarySubSection && trimmed.StartsWith("- ", StringComparison.Ordinal))
+        {
+            SpecFederationValidator.ValidateContractBullet(trimmed, lineNumber, null, state.Errors);
             return;
         }
 
@@ -191,6 +195,7 @@ internal static class SpecMarkdownParser
     {
         if (trimmed.StartsWith("### ", StringComparison.Ordinal))
         {
+            state.FlushSimulate();
             state.FlushFunction();
             state.InSubSection = false;
             string heading = trimmed.Substring(4).Trim();
@@ -214,11 +219,15 @@ internal static class SpecMarkdownParser
 
         if (trimmed.StartsWith("#### ", StringComparison.Ordinal))
         {
+            state.FlushSimulate();
             state.CurrentFunction.EndCurrentTable();
             string subHeading = trimmed.Substring(5).Trim();
             if (SpecLevel2Validator.IsSimulateSubSection(subHeading))
             {
                 SpecLevel2Validator.ValidateSimulateHeading(subHeading, lineNumber, state.Errors);
+                state.InSimulate = true;
+                state.SimulateStartLine = lineNumber;
+                state.SimulateHasProperty = false;
             }
 
             state.InSubSection = SpecLevel2Validator.IsLevel2SubSection(subHeading);
@@ -227,6 +236,17 @@ internal static class SpecMarkdownParser
 
         if (state.InSubSection)
         {
+            if (state.InSimulate && trimmed.StartsWith("- ", StringComparison.Ordinal))
+            {
+                string simBody = trimmed.Substring(2).TrimStart();
+                if (!simBody.StartsWith("Given ", StringComparison.Ordinal)
+                    && !simBody.StartsWith("Fault ", StringComparison.Ordinal)
+                    && simBody.StartsWith("`", StringComparison.Ordinal))
+                {
+                    state.SimulateHasProperty = true;
+                }
+            }
+
             SpecLevel2Validator.ValidateAtFileInLine(trimmed, lineNumber, state.Errors);
             return;
         }
@@ -236,7 +256,7 @@ internal static class SpecMarkdownParser
             state.CurrentFunction.EndCurrentTable();
             if (trimmed.Length > 0)
             {
-                ProcessGivenBullet(state, state.CurrentFunction, trimmed, lineNumber);
+                SpecFederationValidator.ValidateContractBullet(trimmed, lineNumber, state.CurrentFunction.GivenClauses, state.Errors);
             }
 
             return;
@@ -245,69 +265,7 @@ internal static class SpecMarkdownParser
         ParseTableRow(state, state.CurrentFunction, trimmed, lineNumber);
     }
 
-    private static void ProcessGivenBullet(ParseState state, FunctionBuilder function, string trimmed, int lineNumber)
-    {
-        if (!trimmed.StartsWith("- ", StringComparison.Ordinal))
-        {
-            return;
-        }
 
-        string afterDash = trimmed.Substring(2).TrimStart();
-        if (!afterDash.StartsWith("Given ", StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        string body = afterDash.Substring(6).Trim();
-        if (TryUnwrapCodeSpan(body, out string givenExpr))
-        {
-            function.GivenClauses.Add(givenExpr);
-        }
-        else
-        {
-            state.Errors.Add($"Line {lineNumber}: Malformed Given clause '{trimmed}'. Expected backtick-wrapped expression.");
-        }
-    }
-
-    private static bool TryUnwrapCodeSpan(string body, out string inner)
-    {
-        inner = string.Empty;
-        int tickCount = CountLeadingRun(body, '`');
-        if (tickCount == 0 || body.Length <= tickCount * 2)
-        {
-            return false;
-        }
-
-        int trailingCount = 0;
-        while (trailingCount < body.Length && body[body.Length - 1 - trailingCount] == '`')
-        {
-            trailingCount++;
-        }
-
-        if (trailingCount != tickCount)
-        {
-            return false;
-        }
-
-        string candidate = body.Substring(tickCount, body.Length - (tickCount * 2));
-        if (tickCount == 1 && candidate.IndexOf('`') >= 0)
-        {
-            return false;
-        }
-
-        if (candidate.Length >= 2 && candidate[0] == ' ' && candidate[candidate.Length - 1] == ' ')
-        {
-            candidate = candidate.Substring(1, candidate.Length - 2);
-        }
-
-        if (string.IsNullOrWhiteSpace(candidate))
-        {
-            return false;
-        }
-
-        inner = candidate;
-        return true;
-    }
 
     private static FunctionBuilder? TryParseFunctionHeading(string heading)
     {
@@ -390,7 +348,7 @@ internal static class SpecMarkdownParser
         builder.CurrentRows.Add(row);
     }
 
-    private static bool IsValidIdentifier(string value)
+    internal static bool IsValidIdentifier(string value)
     {
         if (value.Length == 0 || !IsIdentStart(value[0]))
         {
@@ -408,26 +366,32 @@ internal static class SpecMarkdownParser
         return true;
     }
 
-    private static bool IsIdentStart(char ch) => (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || ch == '_';
+    internal static bool IsIdentStart(char ch) => (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || ch == '_';
 
-    private static bool IsIdentPart(char ch) => IsIdentStart(ch) || (ch >= '0' && ch <= '9');
+    internal static bool IsIdentPart(char ch) => IsIdentStart(ch) || (ch >= '0' && ch <= '9');
+
+    private enum SectionKind { Header, Behavior, Constants, Permissions, Limits, Implements, Bindings, Imports, AuxiliaryRole, Other }
 
     private sealed class ParseState
     {
         public string? Title;
         public string? DeclaredRole;
+        public bool HasImplements;
+        public HashSet<string> SeenSections { get; } = new(StringComparer.Ordinal);
+        public HashSet<string> BindingInterfaces { get; } = new(StringComparer.Ordinal);
         public string? DeclaredPermissionMode;
         public string? AuthRequirement;
         public string? TenantRequirement;
         public List<string> AllowedPermissions { get; } = [];
         public List<string> DeniedPermissions { get; } = [];
         public bool HasExplicitOverflow;
-        public bool InBehavior;
-        public bool InConstants;
-        public bool InPermissions;
-        public bool InLimits;
-        public bool InAuxiliaryRole;
+        public SectionKind Section;
+        public bool HasAuxiliaryFunction;
+        public bool InAuxiliarySubSection;
         public bool InSubSection;
+        public bool InSimulate;
+        public int SimulateStartLine;
+        public bool SimulateHasProperty;
         public Dictionary<string, string> Constants { get; } = new(StringComparer.Ordinal);
         public char FenceChar;
         public int FenceLength;
@@ -435,6 +399,43 @@ internal static class SpecMarkdownParser
         public FunctionBuilder? CurrentFunction;
         public ImmutableArray<SpecFunctionModel>.Builder Functions { get; } = ImmutableArray.CreateBuilder<SpecFunctionModel>();
         public ImmutableArray<string>.Builder Errors { get; } = ImmutableArray.CreateBuilder<string>();
+
+        public void ResetSectionFlags()
+        {
+            Section = SectionKind.Header;
+            HasAuxiliaryFunction = false;
+            InAuxiliarySubSection = false;
+            InSubSection = false;
+        }
+
+        public void SetSection(string section)
+        {
+            ResetSectionFlags();
+            Section = section switch
+            {
+                "Behavior" => SectionKind.Behavior,
+                "Constants" => SectionKind.Constants,
+                "Permissions" => SectionKind.Permissions,
+                "Limits" => SectionKind.Limits,
+                "Implements" => SectionKind.Implements,
+                "Bindings" => SectionKind.Bindings,
+                "Imports" => SectionKind.Imports,
+                "Interface" or "Tests" => SectionKind.AuxiliaryRole,
+                _ => SectionKind.Other,
+            };
+        }
+
+        public void FlushSimulate()
+        {
+            if (InSimulate && !SimulateHasProperty)
+            {
+                Errors.Add($"Line {SimulateStartLine}: '#### Simulate' block must declare at least one '- `...`' property expression.");
+            }
+
+            InSimulate = false;
+            SimulateStartLine = 0;
+            SimulateHasProperty = false;
+        }
 
         public void FlushFunction()
         {

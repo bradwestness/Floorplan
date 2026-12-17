@@ -25,7 +25,7 @@ Maps a customer's `LoyaltyTier` to an integer discount percentage.
 
 A promo code is valid if it begins with `"VINYL-"` and is at least 9 characters long.
 
-- Given `len(promoCode) >= 0`
+- Given `is_ascii(promoCode)`
 - Returns `result == (len(promoCode) >= 9 and starts_with(promoCode, "VINYL-"))`
 
 | promoCode | returns |
@@ -40,7 +40,7 @@ A promo code is valid if it begins with `"VINYL-"` and is at least 9 characters 
 Computes the loyalty discount plus a `$5.00` promo bonus when the promo code is valid and `subtotal >= 25.00`, capped at `subtotal`.
 
 - Given `0.00 <= subtotal <= 10000000.00`
-- Given `len(promoCode) >= 0`
+- Given `is_ascii(promoCode)`
 - Given `tier == LoyaltyTier.Standard or tier == LoyaltyTier.Collector or tier == LoyaltyTier.Backstage`
 - When `tier == LoyaltyTier.Standard and not (len(promoCode) >= 9 and starts_with(promoCode, "VINYL-") and subtotal >= 25.00)`, returns `result == 0.00`
 - When `tier == LoyaltyTier.Standard and len(promoCode) >= 9 and starts_with(promoCode, "VINYL-") and subtotal >= 25.00`, returns `result == 5.00`
@@ -65,7 +65,7 @@ Computes exact decimal subtotal, discount, tax, and grand total for a music stor
 - Given `0.00 <= quote.UnitPrice <= 100000.00`
 - Given `1 <= quote.Quantity <= 50`
 - Given `0 <= taxPercent <= 25`
-- Given `len(quote.PromoCode) >= 0`
+- Given `is_ascii(quote.PromoCode)`
 - Given `quote.Tier == LoyaltyTier.Standard or quote.Tier == LoyaltyTier.Collector or quote.Tier == LoyaltyTier.Backstage`
 - Returns `result.Subtotal == quote.UnitPrice * quote.Quantity`
 - Returns `result.Discount >= 0.00 and result.Discount <= result.Subtotal`
