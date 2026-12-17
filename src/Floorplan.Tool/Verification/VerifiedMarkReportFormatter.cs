@@ -271,6 +271,6 @@ internal static class VerifiedMarkReportFormatter
         }
 
         Version? version = typeof(VerifiedMarkReportFormatter).Assembly.GetName().Version;
-        return version is not null ? $"{version.Major}.{version.Minor}.{version.Build}" : "0.3.0";
+        return version is not null ? $"{version.Major}.{version.Minor}.{version.Build}" : "0.4.0";
     }
 }
