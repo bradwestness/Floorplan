@@ -16,7 +16,11 @@ internal sealed record VerifyReport(
     int StateMachinesVerified = 0,
     int FuzzRuns = 0,
     int ScenariosPassed = 0,
-    int SimulationsRun = 0);
+    int SimulationsRun = 0,
+    int? BranchesCovered = null,
+    int? BranchesTotal = null,
+    int? MutantsKilled = null,
+    int? MutantsTotal = null);
 
 /// <summary>
 /// A single verification diagnostic emitted by <c>dotnet fp verify</c>.
@@ -48,7 +52,7 @@ internal static class VerifyCommand
         if (!TryParseArgs(args, out VerifyOptions options, out string? error))
         {
             stderr.WriteLine(error);
-            stderr.WriteLine("Usage: dotnet fp verify [path] [--json] [--overflow] [--no-cache] [--cache-dir <dir>] [--no-download]");
+            stderr.WriteLine("Usage: dotnet fp verify [path] [--json] [--overflow] [--no-cache] [--cache-dir <dir>] [--no-download] [--branch-coverage] [--min-branch-coverage <0..100>] [--mutation] [--min-mutation-score <0..100>] [--completeness]");
             return CliRoutingRules.ComputeExitCode(usageError: true, failureCount: 0);
         }
 
@@ -73,7 +77,7 @@ internal static class VerifyCommand
         }
 
         VerifyReport report = await CoreProofRunner
-            .VerifyDirectoryAsync(options.TargetPath, effectiveSolver, options.ForceOverflow)
+            .VerifyDirectoryAsync(options.TargetPath, effectiveSolver, options.ForceOverflow, options.Completeness)
             .ConfigureAwait(false);
 
         WriteReport(report, options.JsonOutput, stdout, stderr);
@@ -148,6 +152,10 @@ internal static class VerifyCommand
         bool disableCache = false;
         bool disableDownload = false;
         string? cacheDir = null;
+        bool checkBranchCoverage = false;
+        int minBranchCoverage = 100;
+        bool checkMutations = false;
+        int minMutationScore = 100;
         error = null;
         bool hasPath = false;
 
@@ -169,6 +177,38 @@ internal static class VerifyCommand
             else if (arg == "--no-download")
             {
                 disableDownload = true;
+            }
+            else if (arg == "--branch-coverage")
+            {
+                checkBranchCoverage = true;
+            }
+            else if (arg == "--mutation")
+            {
+                checkMutations = true;
+            }
+            else if (arg == "--completeness")
+            {
+                checkBranchCoverage = true;
+                checkMutations = true;
+            }
+            else if (arg is "--min-branch-coverage" or "--min-mutation-score")
+            {
+                if (!TryConsumePercent(args, ref i, arg, out int pct, out error))
+                {
+                    options = default;
+                    return false;
+                }
+
+                if (arg == "--min-branch-coverage")
+                {
+                    checkBranchCoverage = true;
+                    minBranchCoverage = pct;
+                }
+                else
+                {
+                    checkMutations = true;
+                    minMutationScore = pct;
+                }
             }
             else if (arg == "--cache-dir")
             {
@@ -210,7 +250,30 @@ internal static class VerifyCommand
             return false;
         }
 
-        options = new VerifyOptions(fullTargetPath, jsonOutput, forceOverflow, disableCache, disableDownload, cacheDir);
+        var completeness = new CompletenessOptions(checkBranchCoverage, minBranchCoverage, checkMutations, minMutationScore);
+        options = new VerifyOptions(fullTargetPath, jsonOutput, forceOverflow, disableCache, disableDownload, cacheDir, completeness);
+        return true;
+    }
+
+    private static bool TryConsumePercent(string[] args, ref int optionIndex, string flag, out int percent, out string? error)
+    {
+        percent = 100;
+        if (IsMissingOptionValue(args, optionIndex))
+        {
+            error = $"Option '{flag}' requires an integer percentage between 0 and 100.";
+            return false;
+        }
+
+        string raw = args[++optionIndex];
+        if (!int.TryParse(raw, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int parsed)
+            || !CompletenessRules.IsValidThresholdPercent(parsed))
+        {
+            error = $"Invalid value '{raw}' for '{flag}'; expected an integer between 0 and 100.";
+            return false;
+        }
+
+        percent = parsed;
+        error = null;
         return true;
     }
 
@@ -273,8 +336,14 @@ internal static class VerifyCommand
         {
             string cacheSuffix = report.ProofsCached > 0 ? $" ({report.ProofsCached} cached)" : string.Empty;
             string fsmSuffix = report.StateMachinesVerified > 0 ? $", {report.StateMachinesVerified} state machine(s) verified" : string.Empty;
+            string branchSuffix = report.BranchesTotal is int bt
+                ? $", {report.BranchesCovered ?? 0}/{bt} branch(es) covered ({CompletenessRules.ComputeWholePercent(report.BranchesCovered ?? 0, bt)}%)"
+                : string.Empty;
+            string mutationSuffix = report.MutantsTotal is int mt
+                ? $", {report.MutantsKilled ?? 0}/{mt} mutant(s) killed ({CompletenessRules.ComputeWholePercent(report.MutantsKilled ?? 0, mt)}%)"
+                : string.Empty;
             stdout.WriteLine(
-                $"PASS  Verified {report.SpecsChecked} spec(s): {report.ProofsProved} Z3 proof(s) proved{cacheSuffix}, {report.ExampleRowsChecked} example row(s) passed{fsmSuffix}.");
+                $"PASS  Verified {report.SpecsChecked} spec(s): {report.ProofsProved} Z3 proof(s) proved{cacheSuffix}, {report.ExampleRowsChecked} example row(s) passed{fsmSuffix}{branchSuffix}{mutationSuffix}.");
             return;
         }
 
@@ -295,5 +364,6 @@ internal static class VerifyCommand
         bool ForceOverflow,
         bool DisableCache,
         bool DisableDownload,
-        string? CacheDirectory);
+        string? CacheDirectory,
+        CompletenessOptions Completeness);
 }

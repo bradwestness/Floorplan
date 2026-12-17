@@ -149,8 +149,8 @@ public static class McpProtocolRules
         {
             "parse" or "generator" => "parse",
             "analyzer" or "boundary" or "capabilities" => "capabilities",
-            "proof" or "overflow" or "fsm" => "proof",
-            "examples" or "fuzz" or "scenario" => "scenario",
+            "proof" or "overflow" or "fsm" or "mutation" => "proof",
+            "examples" or "fuzz" or "scenario" or "branch-coverage" => "scenario",
             "simulate" => "simulate",
             "discover" or "solver" or "tool" => "tool",
             _ => "check",

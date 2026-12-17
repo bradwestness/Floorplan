@@ -60,9 +60,21 @@ internal static class SpecCoreVerifier
             }
 
             matchedFunctions?.Add(fn.Name);
-            MethodDeclarationSyntax? methodSyntax = FindMethodSyntax(core.Syntax, fn.Name);
+            MethodDeclarationSyntax? methodSyntax = CompletenessMethodResolver.FindMatchingMethod(
+                compilation,
+                core.Type,
+                fn,
+                out SemanticModel? methodModel,
+                out IMethodSymbol? methodSymbol);
 
-            if (methodSyntax is null || core.Model.GetDeclaredSymbol(methodSyntax) is not IMethodSymbol methodSymbol)
+            if (methodSyntax is null || methodModel is null || methodSymbol is null)
+            {
+                methodSyntax = FindMethodSyntax(core.Syntax, fn.Name);
+                methodModel = core.Model;
+                methodSymbol = methodSyntax is not null ? core.Model.GetDeclaredSymbol(methodSyntax) : null;
+            }
+
+            if (methodSyntax is null || methodSymbol is null)
             {
                 issues.Add(new VerifyIssue("signature", specFileName, fn.Name, $"Method '{fn.Name}' declared in '{specFileName}' was not found on '{core.Type.Name}'."));
                 continue;
@@ -78,7 +90,7 @@ internal static class SpecCoreVerifier
                 specFileName,
                 fn,
                 methodSymbol,
-                core.Model,
+                methodModel,
                 methodSyntax,
                 overflowMode,
                 solver,
@@ -134,7 +146,7 @@ internal static class SpecCoreVerifier
         bool suppressInProcessExecution,
         EmittedCoreAssembly? emittedAssembly)
     {
-        string typeFullName = core.Type.ToDisplayString();
+        string typeFullName = CompletenessMethodResolver.GetClrMetadataName(core.Type);
 
         if (fn.Examples is not null && fn.Examples.Rows.Count > 0)
         {

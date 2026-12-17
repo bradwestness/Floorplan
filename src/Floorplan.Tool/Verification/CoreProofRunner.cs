@@ -14,10 +14,11 @@ internal static class CoreProofRunner
     public static Task<VerifyReport> VerifyDirectoryAsync(
         string targetPath,
         Z3Solver solver,
-        bool forceOverflowCheck = false)
+        bool forceOverflowCheck = false,
+        CompletenessOptions completeness = default)
     {
         OverflowMode? overflowOverride = forceOverflowCheck ? OverflowMode.Checked : null;
-        return VerifyTargetAsync(targetPath, solver, overflowOverride);
+        return VerifyTargetAsync(targetPath, solver, overflowOverride, completeness: completeness);
     }
 
     public static bool HasEligibleSpecs(string fullTarget) => SpecDiscovery.HasEligibleSpecs(fullTarget);
@@ -29,7 +30,8 @@ internal static class CoreProofRunner
         Z3Solver solver,
         OverflowMode? overflowOverride = null,
         IReadOnlySet<string>? functionFilter = null,
-        bool skipExamplesAndFsm = false)
+        bool skipExamplesAndFsm = false,
+        CompletenessOptions completeness = default)
     {
         string fullTarget = Path.GetFullPath(targetPath);
         if (!SpecDiscovery.TryResolveTargets(fullTarget, targetPath, out List<VerificationScope>? scopes, out VerifyReport? discoveryError))
@@ -38,13 +40,15 @@ internal static class CoreProofRunner
         }
 
         var totals = new VerificationTotals(functionFilter);
+        var completenessSession = new CompletenessSession(completeness);
         foreach (VerificationScope scope in scopes)
         {
-            await VerifyScopeAsync(scope, solver, overflowOverride, functionFilter, skipExamplesAndFsm, totals)
+            await VerifyScopeAsync(scope, solver, overflowOverride, functionFilter, skipExamplesAndFsm, completeness, completenessSession, totals)
                 .ConfigureAwait(false);
         }
 
         ReportUnmatchedFunctions(fullTarget, totals.SpecsChecked, totals.DeclaredFunctions, functionFilter, totals.MatchedFunctions, totals.Issues);
+        completenessSession.EnforceAggregateThresholds(totals.Issues);
 
         return new VerifyReport(
             totals.Issues.Count == 0,
@@ -56,7 +60,11 @@ internal static class CoreProofRunner
             totals.StateMachinesVerified,
             totals.FuzzRuns,
             totals.ScenariosPassed,
-            totals.SimulationsRun);
+            totals.SimulationsRun,
+            completenessSession.BranchesCovered,
+            completenessSession.BranchesTotal,
+            completenessSession.MutantsKilled,
+            completenessSession.MutantsTotal);
     }
 
     private static async Task VerifyScopeAsync(
@@ -65,8 +73,11 @@ internal static class CoreProofRunner
         OverflowMode? overflowOverride,
         IReadOnlySet<string>? functionFilter,
         bool skipExamplesAndFsm,
+        CompletenessOptions completeness,
+        CompletenessSession completenessSession,
         VerificationTotals totals)
     {
+        int issuesBeforeScope = totals.Issues.Count;
         Dictionary<string, FloorplanSpec> parsedSpecs = SpecDiscovery.ParseAllSpecs(scope.SpecFiles, totals.Issues);
         totals.SpecsChecked += parsedSpecs.Count;
         List<string> sourceFiles = SpecDiscovery.DiscoverProjectFiles(scope.CompilationRoot, "*.cs");
@@ -148,6 +159,20 @@ internal static class CoreProofRunner
                 skipExamplesAndFsm: skipExamplesAndFsm,
                 suppressInProcessExecution: coreHasCapabilityViolation,
                 emittedAssembly: emittedCore);
+        }
+
+        if (!skipExamplesAndFsm && completeness.IsAnyEnabled && totals.Issues.Count == issuesBeforeScope)
+        {
+            completenessSession.RunScope(
+                compilation,
+                parsedSpecs,
+                coreMap,
+                shellMap,
+                violatedTrees,
+                overflowOverride,
+                solver,
+                functionFilter,
+                totals.Issues);
         }
     }
 
