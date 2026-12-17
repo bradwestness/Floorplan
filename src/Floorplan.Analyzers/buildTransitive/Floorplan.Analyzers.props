@@ -1,5 +1,6 @@
 <Project>
   <ItemGroup>
+    <CompilerVisibleProperty Include="ProjectDir" />
     <CompilerVisibleProperty Include="FloorplanAnalyzersEnabled" />
     <CompilerVisibleProperty Include="FloorplanGenerateGuards" />
     <CompilerVisibleProperty Include="FloorplanGenerateTests" />
