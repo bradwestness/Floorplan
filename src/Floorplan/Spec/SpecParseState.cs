@@ -285,7 +285,13 @@ internal sealed class SpecFunctionBuilder(string name, List<SpecParameter> param
                 throw new SpecParseException("'#### Simulate' block must declare at least one '- `...`' property expression.", CurrentSimulation.LineNumber);
             }
 
-            Simulations.Add(new SpecSimulation(CurrentSimulation.Seeds, CurrentSimulation.SeedStart, CurrentSimulation.Expressions, CurrentSimulation.LineNumber));
+            Simulations.Add(new SpecSimulation(
+                CurrentSimulation.Seeds,
+                CurrentSimulation.SeedStart,
+                CurrentSimulation.Expressions,
+                CurrentSimulation.LineNumber,
+                CurrentSimulation.GivenClauses,
+                CurrentSimulation.FaultClauses));
             CurrentSimulation = null;
         }
 
@@ -340,6 +346,10 @@ internal sealed class SpecSimulationBuilder(int seeds, ulong seedStart, int line
     public ulong SeedStart { get; } = seedStart;
 
     public int LineNumber { get; } = lineNumber;
+
+    public List<string> GivenClauses { get; } = [];
+
+    public List<string> FaultClauses { get; } = [];
 
     public List<string> Expressions { get; } = [];
 }

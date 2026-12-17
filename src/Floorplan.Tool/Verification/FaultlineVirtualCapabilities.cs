@@ -57,19 +57,29 @@ internal sealed class VirtualFileSystem(SimFileSystem simFs) : IFloorplanFileSys
         // SimFileStream overrides Read() directly; avoid FileStream.CopyTo which bypasses Stream.Read.
         using FileStream stream = simFs.OpenFileStream(key, FileMode.Open, FileAccess.Read);
         using var ms = new MemoryStream();
-        byte[] buffer = new byte[4096];
-        int read;
-        while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
-        {
-            ms.Write(buffer, 0, read);
-        }
-
+        stream.CopyTo(ms);
         return ms.ToArray();
     }
 
     public void WriteAllText(string path, string content)
     {
         WriteAllBytes(path, Encoding.UTF8.GetBytes(content));
+    }
+
+    public void SeedDurable(string path, string content)
+    {
+        if (!TryNormalizeKey(path, out string key))
+        {
+            throw new ArgumentException($"Invalid virtual filesystem path '{path}'.", nameof(path));
+        }
+
+        using (FileStream stream = simFs.OpenFileStream(key, FileMode.Create, FileAccess.Write))
+        {
+            stream.Write(Encoding.UTF8.GetBytes(content));
+            stream.Flush(flushToDisk: true);
+        }
+
+        _deleted.Remove(key);
     }
 
     public void WriteAllBytes(string path, ReadOnlySpan<byte> data)
@@ -82,10 +92,26 @@ internal sealed class VirtualFileSystem(SimFileSystem simFs) : IFloorplanFileSys
         using (FileStream stream = simFs.OpenFileStream(key, FileMode.Create, FileAccess.Write))
         {
             stream.Write(data);
-            stream.Flush();
+            stream.Flush(flushToDisk: false);
         }
 
         _deleted.Remove(key);
+    }
+
+    public void Flush(string path)
+    {
+        if (!TryNormalizeKey(path, out string key) || _deleted.Contains(key) || !simFs.Exists(key))
+        {
+            return;
+        }
+
+        using FileStream stream = simFs.OpenFileStream(key, FileMode.Open, FileAccess.ReadWrite);
+        stream.Flush(flushToDisk: true);
+    }
+
+    public void OnCrash()
+    {
+        _deleted.Clear();
     }
 
     public bool Delete(string path)
@@ -155,39 +181,48 @@ internal sealed class VirtualFileSystem(SimFileSystem simFs) : IFloorplanFileSys
 
 internal sealed class VirtualHttpClient(SimWorld world) : IFloorplanHttpClient
 {
-    private readonly Dictionary<(string Method, string Url), Queue<FloorplanHttpResponse>> _stubs = [];
-    private readonly Dictionary<(string Method, string Url), FloorplanHttpResponse> _lastStub = [];
+    private readonly record struct StubOutcome(FloorplanHttpResponse? Response, bool IsTimeout);
+
+    private readonly Dictionary<(string Method, string Url), Queue<StubOutcome>> _stubs = [];
+    private readonly Dictionary<(string Method, string Url), StubOutcome> _lastStub = [];
     private readonly List<VirtualHttpCall> _calls = [];
 
     public IReadOnlyList<VirtualHttpCall> Calls => _calls;
 
+    public double FailRate { get; set; }
+
+    public TimeSpan MinLatency { get; set; }
+
+    public TimeSpan MaxLatency { get; set; }
+
     public void RegisterStub(string method, string url, FloorplanHttpResponse response)
     {
-        (string, string) key = (method.ToUpperInvariant(), url);
-        if (!_stubs.TryGetValue(key, out Queue<FloorplanHttpResponse>? queue))
-        {
-            queue = new Queue<FloorplanHttpResponse>();
-            _stubs[key] = queue;
-        }
+        EnqueueOutcome(method, url, new StubOutcome(response, IsTimeout: false));
+    }
 
-        queue.Enqueue(response);
-        _lastStub[key] = response;
+    public void RegisterTimeout(string method, string url)
+    {
+        EnqueueOutcome(method, url, new StubOutcome(Response: null, IsTimeout: true));
     }
 
     public FloorplanHttpResponse Send(string method, string url, string? body = null)
     {
         string normalizedMethod = method.ToUpperInvariant();
         _calls.Add(new VirtualHttpCall(normalizedMethod, url, body ?? string.Empty));
-        (string, string) key = (normalizedMethod, url);
-
-        if (_stubs.TryGetValue(key, out Queue<FloorplanHttpResponse>? queue) && queue.Count > 0)
+        if (FailRate > 0.0 && world.Random.NextDouble() < FailRate)
         {
-            return queue.Dequeue();
+            throw new HttpRequestException($"Simulated transient HTTP failure for {normalizedMethod} {url}.");
         }
 
-        if (_lastStub.TryGetValue(key, out FloorplanHttpResponse repeat))
+        (string, string) key = (normalizedMethod, url);
+        if (_stubs.TryGetValue(key, out Queue<StubOutcome>? queue) && queue.Count > 0)
         {
-            return repeat;
+            return ResolveOutcome(queue.Dequeue(), normalizedMethod, url);
+        }
+
+        if (_lastStub.TryGetValue(key, out StubOutcome repeat))
+        {
+            return ResolveOutcome(repeat, normalizedMethod, url);
         }
 
         return new FloorplanHttpResponse(404, string.Empty);
@@ -200,8 +235,58 @@ internal sealed class VirtualHttpClient(SimWorld world) : IFloorplanHttpClient
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        await world.YieldAsync();
+        TimeSpan delay = SampleLatency();
+        if (delay > TimeSpan.Zero)
+        {
+            await world.DelayAsync(delay, cancellationToken);
+        }
+        else
+        {
+            await world.YieldAsync();
+        }
+
         return Send(method, url, body);
+    }
+
+    private void EnqueueOutcome(string method, string url, StubOutcome outcome)
+    {
+        (string, string) key = (method.ToUpperInvariant(), url);
+        if (!_stubs.TryGetValue(key, out Queue<StubOutcome>? queue))
+        {
+            queue = new Queue<StubOutcome>();
+            _stubs[key] = queue;
+        }
+
+        queue.Enqueue(outcome);
+        _lastStub[key] = outcome;
+    }
+
+    private static FloorplanHttpResponse ResolveOutcome(StubOutcome outcome, string method, string url)
+    {
+        if (outcome.IsTimeout)
+        {
+            throw new TimeoutException($"Simulated HTTP timeout for {method} {url}.");
+        }
+
+        return outcome.Response ?? new FloorplanHttpResponse(404, string.Empty);
+    }
+
+    private TimeSpan SampleLatency()
+    {
+        if (MaxLatency <= TimeSpan.Zero)
+        {
+            return TimeSpan.Zero;
+        }
+
+        if (MaxLatency <= MinLatency)
+        {
+            return MinLatency;
+        }
+
+        long spanTicks = MaxLatency.Ticks - MinLatency.Ticks;
+        double unit = world.Random.NextDouble();
+        long offset = checked((long)(unit * spanTicks));
+        return TimeSpan.FromTicks(MinLatency.Ticks + offset);
     }
 }
 

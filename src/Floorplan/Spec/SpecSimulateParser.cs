@@ -55,7 +55,58 @@ internal static class SpecSimulateParser
             return;
         }
 
-        if (!SpecParser.TryUnwrapBackticks(trimmed[2..].Trim(), out string expr))
+        string body = trimmed[2..].Trim();
+        if (body.StartsWith("Given ", StringComparison.Ordinal))
+        {
+            if (simulation.Expressions.Count > 0)
+            {
+                throw new SpecParseException(
+                    "'#### Simulate' '- Given' directives must appear before property bullets.",
+                    lineNumber);
+            }
+
+            if (!SpecParser.TryUnwrapBackticks(body[6..].Trim(), out string givenExpr))
+            {
+                throw new SpecParseException(
+                    $"Invalid simulation Given directive '{trimmed}'. Expected '- Given `...`'.",
+                    lineNumber);
+            }
+
+            string trimmedGiven = givenExpr.Trim();
+            if (trimmedGiven.StartsWith("seed", StringComparison.Ordinal)
+                && trimmedGiven[4..].TrimStart().StartsWith('='))
+            {
+                throw new SpecParseException(
+                    "'#### Simulate' '- Given' must not declare 'seed = ...'; seed range is controlled by the Simulate header.",
+                    lineNumber);
+            }
+
+            SpecLevel2Parser.ValidateAtFileValue(givenExpr, lineNumber);
+            simulation.GivenClauses.Add(givenExpr);
+            return;
+        }
+
+        if (body.StartsWith("Fault ", StringComparison.Ordinal))
+        {
+            if (simulation.Expressions.Count > 0)
+            {
+                throw new SpecParseException(
+                    "'#### Simulate' '- Fault' directives must appear before property bullets.",
+                    lineNumber);
+            }
+
+            if (!SpecParser.TryUnwrapBackticks(body[6..].Trim(), out string faultExpr))
+            {
+                throw new SpecParseException(
+                    $"Invalid simulation Fault directive '{trimmed}'. Expected '- Fault `...`'.",
+                    lineNumber);
+            }
+
+            simulation.FaultClauses.Add(faultExpr);
+            return;
+        }
+
+        if (!SpecParser.TryUnwrapBackticks(body, out string expr))
         {
             throw new SpecParseException(
                 $"Invalid simulation property '{trimmed}'. Expected '- `expr`'.",

@@ -27,6 +27,11 @@ internal static class ScenarioClauseParser
             }
         }
 
+        if (ScenarioFaultParser.TryParseGivenClock(trimmed, out GivenClockClause? clockClause) && clockClause is not null)
+        {
+            return clockClause;
+        }
+
         if (TryParseIndexedTarget(trimmed, "db", out string dbKey, out string dbRest))
         {
             return ParseGivenStoreTarget(isDb: true, dbKey, dbRest, trimmed);
@@ -45,9 +50,14 @@ internal static class ScenarioClauseParser
         throw new FormatException($"Unsupported scenario Given clause: '{trimmed}'.");
     }
 
-    public static WhenInvokeClause ParseWhen(string expr)
+    public static ParsedScenarioClause ParseWhen(string expr)
     {
         string trimmed = expr.Trim();
+        if (ScenarioFaultParser.TryParseSpecialWhen(trimmed, out ParsedScenarioClause? special) && special is not null)
+        {
+            return special;
+        }
+
         int open = trimmed.IndexOf('(', StringComparison.Ordinal);
         if (open <= 0 || !trimmed.EndsWith(')'))
         {
@@ -96,6 +106,11 @@ internal static class ScenarioClauseParser
             return ParseThenStdout(stdoutRest, trimmed);
         }
 
+        if (ScenarioFaultParser.TryParseGivenClock(trimmed, out GivenClockClause? clockClause) && clockClause is not null)
+        {
+            return clockClause;
+        }
+
         if (TryParseIndexedTarget(trimmed, "db", out string dbKey, out string dbRest))
         {
             return ParseThenStoreTarget(isDb: true, dbKey, dbRest, trimmed);
@@ -141,7 +156,7 @@ internal static class ScenarioClauseParser
         throw new FormatException($"Invalid scenario Given store clause: '{original}'.");
     }
 
-    private static GivenHttpStubClause ParseGivenHttp(string rest, string original)
+    private static ParsedScenarioClause ParseGivenHttp(string rest, string original)
     {
         int pos = 0;
         string method = ReadWord(rest, ref pos, original);
@@ -160,6 +175,17 @@ internal static class ScenarioClauseParser
         pos += 2;
         SkipWs(rest, ref pos);
         string statusToken = ReadWord(rest, ref pos, original);
+        if (string.Equals(statusToken, "timeout", StringComparison.Ordinal))
+        {
+            SkipWs(rest, ref pos);
+            if (pos < rest.Length)
+            {
+                throw new FormatException($"Unexpected trailing text after 'timeout' in '{original}'.");
+            }
+
+            return new GivenHttpTimeoutClause(method.ToUpperInvariant(), url);
+        }
+
         if (!int.TryParse(statusToken, NumberStyles.Integer, CultureInfo.InvariantCulture, out int statusCode))
         {
             throw new FormatException($"Invalid HTTP status code '{statusToken}' in '{original}'.");
@@ -416,7 +442,7 @@ internal static class ScenarioClauseParser
                     throw new FormatException($"Unterminated escape sequence in '{text}'.");
                 }
 
-                sb.Append(ReadEscapeChar(text, ref pos));
+                sb.Append(ScenarioFaultParser.ReadEscapeChar(text, ref pos));
             }
             else
             {
@@ -425,42 +451,6 @@ internal static class ScenarioClauseParser
         }
 
         throw new FormatException($"Unterminated string literal in '{text}'.");
-    }
-
-    private static char ReadEscapeChar(string text, ref int pos)
-    {
-        char next = text[pos++];
-        return next switch
-        {
-            'n' => '\n',
-            'r' => '\r',
-            't' => '\t',
-            '0' => '\0',
-            '\\' => '\\',
-            '"' => '"',
-            '\'' => '\'',
-            '|' => '|',
-            'x' => ReadHexEscape(text, ref pos, digits: 2),
-            'u' => ReadHexEscape(text, ref pos, digits: 4),
-            _ => throw new FormatException($"Unsupported escape sequence '\\{next}' in '{text}'."),
-        };
-    }
-
-    private static char ReadHexEscape(string text, ref int pos, int digits)
-    {
-        if (pos + digits > text.Length)
-        {
-            throw new FormatException($"Incomplete hex escape sequence in '{text}'.");
-        }
-
-        string hex = text[pos..(pos + digits)];
-        if (!int.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int code))
-        {
-            throw new FormatException($"Invalid hex escape '\\{(digits == 2 ? 'x' : 'u')}{hex}' in '{text}'.");
-        }
-
-        pos += digits;
-        return (char)code;
     }
 
     private static string ReadWord(string text, ref int pos, string original)

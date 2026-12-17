@@ -534,7 +534,7 @@ public sealed class ScenarioAndSimulateTests
         // 2. ScenarioClauseParser handles single-quoted escapes, hex/unicode escapes, and rejects malformed invocations.
         GivenDbSetClause escaped = Assert.IsType<GivenDbSetClause>(ScenarioClauseParser.ParseGiven("db[\"k\"] = 'Alice\\'s \\u0041\\x42'"));
         Assert.Equal("Alice's AB", escaped.Value);
-        WhenInvokeClause invoked = ScenarioClauseParser.ParseWhen("Save('Alice\\'s, note', 1)");
+        WhenInvokeClause invoked = Assert.IsType<WhenInvokeClause>(ScenarioClauseParser.ParseWhen("Save('Alice\\'s, note', 1)"));
         Assert.Equal(["'Alice\\'s, note'", "1"], invoked.RawArguments);
         Assert.Throws<FormatException>(() => ScenarioClauseParser.ParseWhen("Foo(1) + Bar(2)"));
         Assert.Throws<FormatException>(() => ScenarioClauseParser.ParseWhen("Foo(1, )"));
@@ -1001,6 +1001,197 @@ public sealed class ScenarioAndSimulateTests
             VerifyReport failReport = await CoreProofRunner.VerifyDirectoryAsync(dir, solver);
             Assert.False(failReport.Passed);
             Assert.Contains(failReport.Issues, static i => i.Stage == "simulate" && i.Message.Contains("sim boom", StringComparison.Ordinal));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task ScenarioAndSimulate_SupportClockControlHttpTimeoutCrashAndFaultInjection()
+    {
+        string dir = CreateTempDir();
+        try
+        {
+            string specMarkdown = """
+                # Demo/ResilientLedger
+
+                ## Permissions
+                - Only: `db`, `fs`, `http`, `console`, `clock`, `rng`
+
+                ## Behavior
+
+                ### `CheckSession(token: string) -> string`
+
+                #### Scenario: virtual clock expires token and HTTP timeout is handled deterministically
+                - Given `clock = "2026-01-01T00:00:00Z"`
+                - Given `db["sess:tok1"] = "300"`
+                - Given `fs["/cache/revoked.txt"] is absent`
+                - Given `http GET "https://auth.test/check/tok1" -> timeout`
+                - When `CheckSession("tok1")`
+                - Then `returns == "valid:timeout"`
+                - Then `stdout contains "tok1"`
+                - When `advance_clock(6m)`
+                - When `CheckSession("tok1")`
+                - Then `returns == "expired"`
+
+                ### `WriteAndCrash() -> string`
+
+                #### Scenario: flushed file survives crash while unflushed scratch file and memory counter reset
+                - Given `clock = "2026-01-01T00:00:00Z"`
+                - Given `fs["/seed/config.txt"] = "seeded"`
+                - When `WriteAndCrash()`
+                - Then `returns == "call-1"`
+                - When `crash`
+                - Then `fs["/seed/config.txt"] == "seeded"`
+                - Then `fs["/ledger/durable.txt"] == "committed"`
+                - Then `fs["/tmp/scratch.txt"] is absent`
+                - When `WriteAndCrash()`
+                - Then `returns == "call-1"`
+
+                ### `SettleAsync(id: string) -> bool`
+
+                #### Simulate (15 seeds, seed_start: 100)
+                - Given `clock = "2026-01-01T00:00:00Z"`
+                - Given `http POST "https://pay.test/settle" -> 200 "ok"`
+                - Fault `http fail_rate = 0.5`
+                - Fault `http latency = 5ms..50ms`
+                - Fault `fs torn_write_rate = 0.1`
+                - Fault `fs latency = 0ms..2ms`
+                - `SettleAsync("ord-1") == true`
+
+                ### `WriteUnderDiskFull() -> string`
+
+                #### Scenario: disk_full fault triggers IOException deterministically
+                - Fault `fs disk_full = true`
+                - When `WriteUnderDiskFull()`
+                - Then `returns == "disk-full"`
+                """;
+
+            File.WriteAllText(Path.Combine(dir, "ResilientLedger.cs.v.md"), specMarkdown);
+            File.WriteAllText(Path.Combine(dir, "ResilientLedger.g.cs"), """
+                using System.Net.Http;
+                using Floorplan;
+                using Floorplan.Simulation;
+
+                namespace Demo;
+
+                [FloorplanShell("ResilientLedger.cs.v.md")]
+                public sealed class ResilientLedger(
+                    IFloorplanKeyValueStore db,
+                    IFloorplanFileSystem fs,
+                    IFloorplanHttpClient http,
+                    IFloorplanConsole console,
+                    TimeProvider clock)
+                {
+                    private static readonly DateTimeOffset Epoch = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+                    private int _calls;
+
+                    public string CheckSession(string token)
+                    {
+                        string? ttlRaw = db.GetString($"sess:{token}");
+                        if (ttlRaw is null)
+                        {
+                            return "missing";
+                        }
+
+                        long ttlSeconds = long.Parse(ttlRaw, System.Globalization.CultureInfo.InvariantCulture);
+                        if ((clock.GetUtcNow() - Epoch).TotalSeconds > ttlSeconds)
+                        {
+                            return "expired";
+                        }
+
+                        console.WriteLine($"checked:{token}");
+                        try
+                        {
+                            _ = http.Send("GET", $"https://auth.test/check/{token}");
+                            return "valid:ok";
+                        }
+                        catch (TimeoutException)
+                        {
+                            return "valid:timeout";
+                        }
+                    }
+
+                    public string WriteAndCrash()
+                    {
+                        _calls++;
+                        fs.WriteAllText("/ledger/durable.txt", "committed");
+                        fs.Flush("/ledger/durable.txt");
+                        fs.WriteAllText("/tmp/scratch.txt", "ephemeral");
+                        return $"call-{_calls}";
+                    }
+
+                    public async Task<bool> SettleAsync(string id)
+                    {
+                        try
+                        {
+                            FloorplanHttpResponse res = await http.SendAsync("POST", "https://pay.test/settle", id);
+                            return res.StatusCode == 200;
+                        }
+                        catch (HttpRequestException)
+                        {
+                            return true;
+                        }
+                    }
+
+                    public string WriteUnderDiskFull()
+                    {
+                        try
+                        {
+                            fs.WriteAllText("/ledger/fail.txt", "x");
+                            return "ok";
+                        }
+                        catch (IOException)
+                        {
+                            return "disk-full";
+                        }
+                    }
+                }
+                """);
+
+            // Verify AST emits given & faults on simulate nodes.
+            FloorplanSpec parsed = SpecParser.Parse(specMarkdown);
+            string astJson = VerifiedMarkAstFormatter.BuildSuccessPayload(parsed).ToJsonString();
+            using JsonDocument doc = JsonDocument.Parse(astJson);
+            JsonElement settleSim = doc.RootElement.GetProperty("spec").GetProperty("functions")[2].GetProperty("simulate")[0];
+            Assert.Equal(2, settleSim.GetProperty("given").GetArrayLength());
+            Assert.Equal(4, settleSim.GetProperty("faults").GetArrayLength());
+
+            var solver = new Z3Solver(cacheDirectory: null);
+            VerifyReport report = await CoreProofRunner.VerifyDirectoryAsync(dir, solver);
+            Assert.True(report.Passed, string.Join("; ", report.Issues.Select(static i => i.Message)));
+            Assert.Equal(3, report.ScenariosPassed);
+            Assert.Equal(15, report.SimulationsRun);
+
+            // Parser & validation error coverage for new clock/duration/fault/pre-state rules.
+            Assert.Equal(TimeSpan.FromMilliseconds(250), ScenarioFaultParser.ParseDuration("250ms", "test"));
+            Assert.Equal(TimeSpan.FromSeconds(15), ScenarioFaultParser.ParseDuration("15s", "test"));
+            Assert.Equal(TimeSpan.FromHours(2), ScenarioFaultParser.ParseDuration("2h", "test"));
+            Assert.Throws<FormatException>(() => ScenarioFaultParser.ParseDuration("10d", "test"));
+            Assert.Throws<FormatException>(() => ScenarioFaultParser.ParseDuration("-5s", "test"));
+            Assert.Throws<FormatException>(() => ScenarioFaultParser.ParseFault("unknown x = 1"));
+            Assert.Throws<FormatException>(() => ScenarioFaultParser.ParseFault("http fail_rate = 1.5"));
+            Assert.Throws<FormatException>(() => ScenarioFaultParser.ParseFault("http latency = 50ms..10ms"));
+            Assert.Throws<FormatException>(() => ScenarioFaultParser.ParseFault("http bogus = 1"));
+            Assert.Throws<FormatException>(() => ScenarioFaultParser.ParseFault("fs disk_full = maybe"));
+            Assert.Throws<FormatException>(() => ScenarioFaultParser.ParseFault("fs bogus = 1"));
+            Assert.Throws<FormatException>(() => ScenarioClauseParser.ParseGiven("clock = \"not-a-date\""));
+            Assert.Throws<FormatException>(() => ScenarioClauseParser.ParseGiven("clock = unquoted"));
+            Assert.Throws<FormatException>(() => ScenarioClauseParser.ParseGiven("http GET \"https://a\" -> timeout extra"));
+
+            foreach (string badSim in new[]
+            {
+                "# T/A\n## Behavior\n### `F() -> bool`\n#### Simulate (2 seeds)\n- Given `seed = 5`\n- `F()`\n",
+                "# T/A\n## Behavior\n### `F() -> bool`\n#### Simulate (2 seeds)\n- `F()`\n- Given `clock = \"2026-01-01T00:00:00Z\"`\n",
+                "# T/A\n## Behavior\n### `F() -> bool`\n#### Simulate (2 seeds)\n- `F()`\n- Fault `http fail_rate = 0.1`\n",
+                "# T/A\n## Behavior\n### `F() -> bool`\n#### Simulate (2 seeds)\n- Given unquoted\n- `F()`\n",
+                "# T/A\n## Behavior\n### `F() -> bool`\n#### Simulate (2 seeds)\n- Fault unquoted\n- `F()`\n",
+            })
+            {
+                Assert.Throws<SpecParseException>(() => SpecParser.Parse(badSim));
+            }
         }
         finally
         {

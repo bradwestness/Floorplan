@@ -26,7 +26,7 @@ internal sealed class ScenarioExecutionState(
 {
     public Type TargetType { get; } = targetType;
 
-    public object? Instance { get; } = instance;
+    public object? Instance { get; set; } = instance;
 
     public FaultlineVirtualHost Host { get; } = host;
 
@@ -109,12 +109,12 @@ internal static class ScenarioRunner
             return new ScenarioFailure($"Scenario '{scenario.Label}' declared no Given/When/Then steps.");
         }
 
-        if (!TryParseSteps(scenario, out List<(SpecScenarioStep Raw, ParsedScenarioClause Parsed)> parsedSteps, out ulong seed, out bool hasSeed, out ScenarioFailure? parseError))
+        if (!TryParseSteps(scenario, out List<(SpecScenarioStep Raw, ParsedScenarioClause Parsed)> parsedSteps, out ulong seed, out bool hasSeed, out DateTimeOffset? startTime, out ScenarioFailure? parseError))
         {
             return parseError;
         }
 
-        using FaultlineVirtualHost host = FaultlineVirtualHost.Create(seed);
+        using FaultlineVirtualHost host = FaultlineVirtualHost.Create(seed, startTime);
         object? instance;
         try
         {
@@ -145,11 +145,13 @@ internal static class ScenarioRunner
         out List<(SpecScenarioStep Raw, ParsedScenarioClause Parsed)> parsedSteps,
         out ulong seed,
         out bool hasSeed,
+        out DateTimeOffset? startTime,
         out ScenarioFailure? error)
     {
         parsedSteps = [];
         seed = 1;
         hasSeed = false;
+        startTime = null;
         error = null;
 
         bool seenWhenOrThen = false;
@@ -162,24 +164,12 @@ internal static class ScenarioRunner
                     "Given" => ScenarioClauseParser.ParseGiven(step.Expression),
                     "When" => ScenarioClauseParser.ParseWhen(step.Expression),
                     "Then" => ScenarioClauseParser.ParseThen(step.Expression),
+                    "Fault" => ScenarioFaultParser.ParseFault(step.Expression),
                     _ => throw new FormatException($"Unknown scenario step kind '{step.Kind}'."),
                 };
-                if (clause is GivenSeedClause seedClause)
+                if (!ValidateHeaderOrder(scenario.Label, step.LineNumber, clause, seenWhenOrThen, ref seed, ref hasSeed, ref startTime, out error))
                 {
-                    if (seenWhenOrThen)
-                    {
-                        error = new ScenarioFailure($"Scenario '{scenario.Label}' (line {step.LineNumber}): 'Given seed = ...' must appear before any 'When' or 'Then' step.");
-                        return false;
-                    }
-
-                    if (hasSeed)
-                    {
-                        error = new ScenarioFailure($"Scenario '{scenario.Label}' (line {step.LineNumber}): duplicate 'Given seed = ...' directive in scenario.");
-                        return false;
-                    }
-
-                    seed = seedClause.Seed;
-                    hasSeed = true;
+                    return false;
                 }
 
                 if (step.Kind is "When" or "Then")
@@ -199,31 +189,88 @@ internal static class ScenarioRunner
         return true;
     }
 
+    private static bool ValidateHeaderOrder(
+        string label,
+        int lineNumber,
+        ParsedScenarioClause clause,
+        bool seenWhenOrThen,
+        ref ulong seed,
+        ref bool hasSeed,
+        ref DateTimeOffset? startTime,
+        out ScenarioFailure? error)
+    {
+        error = null;
+        if (clause is GivenSeedClause seedClause)
+        {
+            if (seenWhenOrThen)
+            {
+                error = new ScenarioFailure($"Scenario '{label}' (line {lineNumber}): 'Given seed = ...' must appear before any 'When' or 'Then' step.");
+                return false;
+            }
+
+            if (hasSeed)
+            {
+                error = new ScenarioFailure($"Scenario '{label}' (line {lineNumber}): duplicate 'Given seed = ...' directive in scenario.");
+                return false;
+            }
+
+            seed = seedClause.Seed;
+            hasSeed = true;
+        }
+        else if (clause is GivenClockClause clockClause)
+        {
+            if (seenWhenOrThen)
+            {
+                error = new ScenarioFailure($"Scenario '{label}' (line {lineNumber}): 'Given clock = ...' must appear before any 'When' or 'Then' step.");
+                return false;
+            }
+
+            if (startTime is not null)
+            {
+                error = new ScenarioFailure($"Scenario '{label}' (line {lineNumber}): duplicate 'Given clock = ...' directive in scenario.");
+                return false;
+            }
+
+            startTime = clockClause.StartTime;
+        }
+
+        return true;
+    }
+
     private static ScenarioFailure? ExecuteStep(ScenarioExecutionState state, int lineNumber, ParsedScenarioClause clause)
     {
+        if (ScenarioFaultParser.TryApplySetupOrFault(state.Host, clause))
+        {
+            return null;
+        }
+
         switch (clause)
         {
-            case GivenSeedClause:
+            case WhenAdvanceClockClause advance:
+                state.Host.AdvanceClock(advance.Duration);
                 return null;
-            case GivenDbSetClause dbSet:
-                state.Host.Db.SetString(dbSet.Key, dbSet.Value);
-                return null;
-            case GivenDbAbsentClause dbAbsent:
-                state.Host.Db.Delete(dbAbsent.Key);
-                return null;
-            case GivenFsSetClause fsSet:
-                state.Host.Fs.WriteAllText(fsSet.Path, fsSet.Value);
-                return null;
-            case GivenFsAbsentClause fsAbsent:
-                state.Host.Fs.Delete(fsAbsent.Path);
-                return null;
-            case GivenHttpStubClause httpStub:
-                state.Host.RegisterHttpStub(httpStub.Method, httpStub.Url, httpStub.StatusCode, httpStub.Body);
-                return null;
+            case WhenCrashClause:
+                return ExecuteCrash(state, lineNumber);
             case WhenInvokeClause whenClause:
                 return ExecuteWhen(state, lineNumber, whenClause);
             default:
                 return ScenarioAssertions.Evaluate(state, lineNumber, clause);
+        }
+    }
+
+    private static ScenarioFailure? ExecuteCrash(ScenarioExecutionState state, int lineNumber)
+    {
+        try
+        {
+            state.Host.CrashAndRestart();
+            state.Instance = state.Host.CreateTargetInstance(state.TargetType);
+            return null;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return new ScenarioFailure(
+                $"Scenario '{state.Label}' (line {lineNumber}): failed to restart '{state.TargetType.Name}' after crash: {ex.Message}",
+                Seed: state.WitnessSeed);
         }
     }
 

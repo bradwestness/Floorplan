@@ -23,15 +23,16 @@ internal sealed class FaultlineVirtualHost : IDisposable
     private readonly VirtualConsole _console;
     private readonly VirtualRandom _random;
 
-    private FaultlineVirtualHost(ulong seed, int maxSteps)
+    private FaultlineVirtualHost(ulong seed, DateTimeOffset? startTime, int maxSteps)
     {
         Seed = seed;
         World = new SimWorld(new SimWorldOptions
         {
             Seed = seed,
+            StartTime = startTime ?? new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero),
             MaxSteps = maxSteps,
         });
-        Host = World.AddHost("sut");
+        Host = World.AddHost("sut", static _ => Task.CompletedTask);
         Host.FileSystem.Config.MinLatency = TimeSpan.Zero;
         Host.FileSystem.Config.MaxLatency = TimeSpan.Zero;
 
@@ -64,14 +65,66 @@ internal sealed class FaultlineVirtualHost : IDisposable
 
     public string StepStdout => _console.StepOutput;
 
-    public static FaultlineVirtualHost Create(ulong seed, int maxSteps = DefaultMaxSteps)
+    public static FaultlineVirtualHost Create(ulong seed, DateTimeOffset? startTime = null, int maxSteps = DefaultMaxSteps)
     {
-        return new FaultlineVirtualHost(seed, maxSteps);
+        return new FaultlineVirtualHost(seed, startTime, maxSteps);
     }
 
     public void RegisterHttpStub(string method, string url, int statusCode, string body)
     {
         _http.RegisterStub(method, url, new FloorplanHttpResponse(statusCode, body));
+    }
+
+    public void RegisterHttpTimeout(string method, string url)
+    {
+        _http.RegisterTimeout(method, url);
+    }
+
+    public void SeedFileDurable(string path, string content)
+    {
+        _fs.SeedDurable(path, content);
+    }
+
+    public void ConfigureHttpFailRate(double rate)
+    {
+        _http.FailRate = rate;
+    }
+
+    public void ConfigureHttpLatency(TimeSpan min, TimeSpan max)
+    {
+        _http.MinLatency = min;
+        _http.MaxLatency = max;
+    }
+
+    public void ConfigureFsDiskFull(bool isDiskFull)
+    {
+        Host.FileSystem.Config.IsDiskFull = isDiskFull;
+    }
+
+    public void ConfigureFsTornWriteRate(double rate)
+    {
+        Host.FileSystem.Config.TornWriteProbability = rate;
+    }
+
+    public void ConfigureFsLatency(TimeSpan min, TimeSpan max)
+    {
+        Host.FileSystem.Config.MinLatency = min;
+        Host.FileSystem.Config.MaxLatency = max;
+    }
+
+    public void AdvanceClock(TimeSpan duration)
+    {
+        if (duration > TimeSpan.Zero)
+        {
+            World.Run(async sim => await sim.DelayAsync(duration));
+        }
+    }
+
+    public void CrashAndRestart()
+    {
+        Host.Crash();
+        Host.Restart();
+        _fs.OnCrash();
     }
 
     public void BeginInvocationStep()
