@@ -49,7 +49,7 @@
     "floorplan-version": {
       "type": "parameter",
       "datatype": "string",
-      "defaultValue": "0.1.0",
+      "defaultValue": "0.2.0",
       "replaces": "FLOORPLAN_VERSION",
       "description": "Floorplan NuGet package version to reference."
     }
