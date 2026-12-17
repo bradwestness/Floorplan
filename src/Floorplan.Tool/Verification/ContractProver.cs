@@ -55,7 +55,8 @@ internal static class ContractProver
         List<VerifyIssue> issues,
         ref int cachedCount,
         IReadOnlyDictionary<string, ContractExpr>? constants = null,
-        IReadOnlyList<ResolvedInvariant>? invariants = null)
+        IReadOnlyList<ResolvedInvariant>? invariants = null,
+        IReadOnlyDictionary<string, FloorplanSpec>? workspaceSpecs = null)
     {
         IReadOnlyDictionary<string, ContractExpr> effectiveConstants = constants ?? new Dictionary<string, ContractExpr>(StringComparer.Ordinal);
         IReadOnlyList<ResolvedInvariant> effectiveInvariants = invariants ?? [];
@@ -64,7 +65,8 @@ internal static class ContractProver
         if (specFn.Contracts.Count == 0
             && overflowMode == OverflowMode.Unbounded
             && !InvariantContractHelper.HasReturnInvariant(method.ReturnType, effectiveInvariants)
-            && !UsesNullableValueType(method, bodyOp))
+            && !UsesNullableValueType(method, bodyOp)
+            && !CallsFloorplanSpec(bodyOp))
         {
             return 0;
         }
@@ -75,7 +77,8 @@ internal static class ContractProver
             return 0;
         }
 
-        var context = new LoweringContext(compilation, overflowMode);
+        var context = new LoweringContext(compilation, overflowMode, workspaceSpecs);
+        context.ActiveCallStack.Add(method.OriginalDefinition);
         LoweredValue loweredBody;
         try
         {
@@ -87,42 +90,19 @@ internal static class ContractProver
             return 0;
         }
 
-        List<string> preconditions = [];
-        List<string> postconditions = [];
-        Func<string, long?> enumResolver = SmtQueryBuilder.BuildEnumResolver(method);
-        HashSet<string> realIdentifiers = SmtQueryBuilder.CollectRealIdentifiers(method);
-        HashSet<string> bitVecIdentifiers = SmtQueryBuilder.CollectBitVecIdentifiers(method, overflowMode);
-        Dictionary<string, string> nullableUnderlyingTypes = SmtQueryBuilder.CollectNullableUnderlyingTypes(method);
-        int bitVecWidth = BitVecSmt.GetBitWidth(overflowMode);
-
-        if (!InvariantContractHelper.TryAppendInvariantClauses(
+        if (!ContractEncoderHelper.TryEncodeAll(
             specFileName,
+            specFn,
             method,
-            effectiveInvariants,
+            overflowMode,
             effectiveConstants,
-            enumResolver,
-            realIdentifiers,
-            bitVecWidth,
-            bitVecIdentifiers,
-            preconditions,
-            postconditions,
+            effectiveInvariants,
+            context.SafetyObligations,
+            out List<string> preconditions,
+            out List<string> postconditions,
             issues))
         {
             return 0;
-        }
-
-        HashSet<string> shadowedIdentifiers = ["result"];
-        foreach (IParameterSymbol param in method.Parameters)
-        {
-            shadowedIdentifiers.Add(param.Name);
-        }
-
-        foreach (SpecContract contract in specFn.Contracts)
-        {
-            if (!TryEncodeContract(specFileName, specFn.Name, contract, effectiveConstants, shadowedIdentifiers, enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers, nullableUnderlyingTypes, preconditions, postconditions, issues))
-            {
-                return 0;
-            }
         }
 
         int proved = 0;
@@ -130,6 +110,12 @@ internal static class ContractProver
         {
             foreach (SafetyObligation safety in context.SafetyObligations)
             {
+                if (SmtStringHelper.IsDischargedBmpObligation(safety.AssertionSmt, preconditions))
+                {
+                    proved++;
+                    continue;
+                }
+
                 string query = SmtQueryBuilder.BuildQuery(specFn, method, loweredBody, overflowMode, preconditions, safety.AssertionSmt);
                 proved += EvaluateVerdict(solver.Check(query), specFileName, specFn.Name, safety.Description, issues, ref cachedCount);
             }
@@ -182,51 +168,6 @@ internal static class ContractProver
         return 0;
     }
 
-    private static bool TryEncodeContract(
-        string specFileName,
-        string fnName,
-        SpecContract contract,
-        IReadOnlyDictionary<string, ContractExpr> constants,
-        IReadOnlySet<string> shadowedIdentifiers,
-        Func<string, long?> enumResolver,
-        HashSet<string> realIdentifiers,
-        int bitVecWidth,
-        HashSet<string> bitVecIdentifiers,
-        Dictionary<string, string> nullableUnderlyingTypes,
-        List<string> preconditions,
-        List<string> postconditions,
-        List<VerifyIssue> issues)
-    {
-        try
-        {
-            if (contract.Kind == SpecContractKind.Given)
-            {
-                ContractExpr expr = ContractExprRewriter.SubstituteConstants(ContractExprParser.Parse(contract.Expression), constants, shadowedIdentifiers);
-                preconditions.Add(SmtEncoder.Encode(expr, enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers, nullableUnderlyingTypes));
-                return true;
-            }
-
-            if (contract.Kind == SpecContractKind.Returns)
-            {
-                ContractExpr expr = ContractExprRewriter.SubstituteConstants(ContractExprParser.Parse(contract.Expression), constants, shadowedIdentifiers);
-                postconditions.Add(SmtEncoder.Encode(expr, enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers, nullableUnderlyingTypes));
-                return true;
-            }
-
-            ContractExpr condExpr = ContractExprRewriter.SubstituteConstants(ContractExprParser.Parse(contract.Condition ?? "true"), constants, shadowedIdentifiers);
-            ContractExpr postExpr = ContractExprRewriter.SubstituteConstants(ContractExprParser.Parse(contract.Expression), constants, shadowedIdentifiers);
-            string condSmt = SmtEncoder.Encode(condExpr, enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers, nullableUnderlyingTypes);
-            string postSmt = SmtEncoder.Encode(postExpr, enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers, nullableUnderlyingTypes);
-            postconditions.Add($"(=> {condSmt} {postSmt})");
-            return true;
-        }
-        catch (Exception ex) when (ex is FormatException or NotSupportedException)
-        {
-            issues.Add(new VerifyIssue("contract", specFileName, fnName, ex.Message));
-            return false;
-        }
-    }
-
     private static bool UsesNullableValueType(IMethodSymbol method, IOperation? bodyOp)
     {
         if (NullableSmtHelper.IsAnyNullableType(method.ReturnType)
@@ -243,6 +184,26 @@ internal static class ContractProver
         foreach (IOperation op in bodyOp.DescendantsAndSelf())
         {
             if (NullableSmtHelper.IsAnyNullableType(op.Type))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool CallsFloorplanSpec(IOperation? bodyOp)
+    {
+        if (bodyOp is null)
+        {
+            return false;
+        }
+
+        foreach (IOperation op in bodyOp.DescendantsAndSelf())
+        {
+            if (op is IInvocationOperation inv
+                && inv.TargetMethod.IsStatic
+                && CoreDiscovery.IsPureFloorplanSpecType(inv.TargetMethod.ContainingType))
             {
                 return true;
             }

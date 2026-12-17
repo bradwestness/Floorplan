@@ -13,11 +13,7 @@ public sealed class SpecParserTests
             Determines whether an order refund is permitted.
 
             ## Permissions
-            - Note: pure domain logic
-            - Only: `pure`, `time`
-
-            ## Notes
-            Arbitrary narrative section ignored by the parser.
+            - Only: `pure`, `clock`
 
             ## Behavior
 
@@ -44,7 +40,7 @@ public sealed class SpecParserTests
 
         Assert.Equal("Orders/RefundRules", spec.Name);
         Assert.Equal("Determines whether an order refund is permitted.", spec.Summary);
-        Assert.Equal(["pure", "time"], spec.Permissions);
+        Assert.Equal(["pure", "clock"], spec.Permissions);
 
         Assert.Equal(2, spec.Functions.Count);
         SpecFunction fn = spec.Functions[0];

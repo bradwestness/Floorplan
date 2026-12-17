@@ -31,12 +31,24 @@ internal static class CoreProofRunner
         OverflowMode? overflowOverride = null,
         IReadOnlySet<string>? functionFilter = null,
         bool skipExamplesAndFsm = false,
-        CompletenessOptions completeness = default)
+        CompletenessOptions completeness = default,
+        string? implementationPath = null,
+        ulong? seedOverride = null)
     {
         string fullTarget = Path.GetFullPath(targetPath);
         if (!SpecDiscovery.TryResolveTargets(fullTarget, targetPath, out List<VerificationScope>? scopes, out VerifyReport? discoveryError))
         {
             return discoveryError ?? new VerifyReport(false, 0, 0, 0, [new VerifyIssue("discover", targetPath, targetPath, $"Path not found: {fullTarget}")]);
+        }
+
+        string? fullImplPath = null;
+        if (!string.IsNullOrWhiteSpace(implementationPath))
+        {
+            fullImplPath = Path.GetFullPath(implementationPath);
+            if (!File.Exists(fullImplPath))
+            {
+                return new VerifyReport(false, 0, 0, 0, [new VerifyIssue("discover", targetPath, implementationPath, $"Implementation file not found: {fullImplPath}")]);
+            }
         }
 
         var totals = new VerificationTotals(functionFilter);
@@ -52,6 +64,9 @@ internal static class CoreProofRunner
             await VerifyProjectNodeAsync(
                 plan,
                 node,
+                fullTarget,
+                fullImplPath,
+                seedOverride,
                 solver,
                 overflowOverride,
                 functionFilter,
@@ -85,6 +100,9 @@ internal static class CoreProofRunner
     private static async Task VerifyProjectNodeAsync(
         ProjectVerificationPlan plan,
         ProjectGraphNode node,
+        string fullTarget,
+        string? fullImplPath,
+        ulong? seedOverride,
         Z3Solver solver,
         OverflowMode? overflowOverride,
         IReadOnlySet<string>? functionFilter,
@@ -94,6 +112,10 @@ internal static class CoreProofRunner
         VerificationTotals totals)
     {
         List<string> sourceFiles = SpecDiscovery.DiscoverProjectFiles(node.CompilationRoot, "*.cs");
+        if (fullImplPath is not null && node.Scope is not null && !sourceFiles.Contains(fullImplPath, StringComparer.OrdinalIgnoreCase))
+        {
+            sourceFiles.Add(fullImplPath);
+        }
         bool hasViolatedDependency = plan.HasViolatedDependency(node);
         if (node.Scope is not VerificationScope scope)
         {
@@ -137,69 +159,38 @@ internal static class CoreProofRunner
             plan.MarkViolated(node);
         }
 
+        string workspaceRoot = FederationVerifier.ResolveWorkspaceRoot(node.CompilationRoot, fullTarget);
         using var emittedCore = new EmittedCoreAssembly(compilation);
         foreach ((string specPath, FloorplanSpec spec) in parsedSpecs)
         {
-            foreach (SpecFunction fn in spec.Functions)
-            {
-                totals.DeclaredFunctions.Add(fn.Name);
-            }
-
-            string specFileName = Path.GetFileName(specPath);
-            if (!coreMap.TryGetValue(specPath, out CoreBinding? core))
-            {
-                if (shellMap.TryGetValue(specPath, out List<INamedTypeSymbol>? shellTypes) && shellTypes.Count > 0)
-                {
-                    ShellSpecVerifier.VerifyShellSpec(
-                        compilation,
-                        specFileName,
-                        spec,
-                        shellTypes,
-                        violatedTrees,
-                        functionFilter,
-                        totals.MatchedFunctions,
-                        skipExamplesAndFsm,
-                        emittedCore,
-                        totals.Issues,
-                        ref totals.ScenariosPassed,
-                        ref totals.SimulationsRun,
-                        hasViolatedDependency);
-                }
-                else
-                {
-                    ShellSpecVerifier.VerifyUnboundSpec(compilation, specFileName, spec, totals.Issues);
-                }
-
-                continue;
-            }
-
-            OverflowMode effectiveOverflow = McpProtocolRules.ResolveEffectiveOverflow(
-                spec.Overflow,
-                spec.HasExplicitOverflow,
-                overflowOverride ?? OverflowMode.Unbounded,
-                hasOverride: overflowOverride is not null);
-            bool coreHasCapabilityViolation = hasViolatedDependency || violatedTrees.Count > 0;
-            SpecCoreVerifier.VerifySpecAgainstCore(
+            VerifySingleSpec(
                 compilation,
-                specFileName,
+                specPath,
                 spec,
-                core,
-                effectiveOverflow,
+                parsedSpecs,
+                coreMap,
+                shellMap,
+                violatedTrees,
+                workspaceRoot,
+                hasViolatedDependency,
+                overflowOverride,
+                seedOverride,
                 solver,
-                totals.Issues,
-                ref totals.Proved,
-                ref totals.Cached,
-                ref totals.ExampleRows,
-                ref totals.StateMachinesVerified,
-                ref totals.FuzzRuns,
-                ref totals.ScenariosPassed,
-                ref totals.SimulationsRun,
                 functionFilter,
-                totals.MatchedFunctions,
-                skipExamplesAndFsm: skipExamplesAndFsm,
-                suppressInProcessExecution: coreHasCapabilityViolation,
-                emittedAssembly: emittedCore);
+                skipExamplesAndFsm,
+                emittedCore,
+                totals);
         }
+
+        FederationVerifier.VerifyRefinements(
+            compilation,
+            parsedSpecs,
+            coreMap,
+            overflowOverride,
+            solver,
+            totals.Issues,
+            ref totals.Proved,
+            ref totals.Cached);
 
         if (!skipExamplesAndFsm && completeness.IsAnyEnabled && !hasViolatedDependency && totals.Issues.Count == issuesBeforeScope)
         {
@@ -214,6 +205,94 @@ internal static class CoreProofRunner
                 functionFilter,
                 totals.Issues);
         }
+    }
+
+    private static void VerifySingleSpec(
+        CSharpCompilation compilation,
+        string specPath,
+        FloorplanSpec spec,
+        Dictionary<string, FloorplanSpec> parsedSpecs,
+        Dictionary<string, CoreBinding> coreMap,
+        Dictionary<string, List<INamedTypeSymbol>> shellMap,
+        HashSet<string> violatedTrees,
+        string workspaceRoot,
+        bool hasViolatedDependency,
+        OverflowMode? overflowOverride,
+        ulong? seedOverride,
+        Z3Solver solver,
+        IReadOnlySet<string>? functionFilter,
+        bool skipExamplesAndFsm,
+        EmittedCoreAssembly emittedCore,
+        VerificationTotals totals)
+    {
+        foreach (SpecFunction fn in spec.Functions)
+        {
+            totals.DeclaredFunctions.Add(fn.Name);
+        }
+
+        string specFileName = Path.GetFileName(specPath);
+        FederationVerifier.VerifyImports(specPath, specFileName, spec, workspaceRoot, totals.Issues);
+
+        if (FederationVerifier.HasPairedInterfaceArtifact(specPath, specFileName, spec, coreMap, shellMap, totals.Issues))
+        {
+            return;
+        }
+
+        if (!coreMap.TryGetValue(specPath, out CoreBinding? core))
+        {
+            if (shellMap.TryGetValue(specPath, out List<INamedTypeSymbol>? shellTypes) && shellTypes.Count > 0)
+            {
+                ShellSpecVerifier.VerifyShellSpec(
+                    compilation,
+                    specFileName,
+                    spec,
+                    shellTypes,
+                    violatedTrees,
+                    functionFilter,
+                    totals.MatchedFunctions,
+                    skipExamplesAndFsm,
+                    emittedCore,
+                    totals.Issues,
+                    ref totals.ScenariosPassed,
+                    ref totals.SimulationsRun,
+                    hasViolatedDependency,
+                    seedOverride);
+            }
+            else
+            {
+                ShellSpecVerifier.VerifyUnboundSpec(compilation, specFileName, spec, totals.Issues);
+            }
+
+            return;
+        }
+
+        OverflowMode effectiveOverflow = McpProtocolRules.ResolveEffectiveOverflow(
+            spec.Overflow,
+            spec.HasExplicitOverflow,
+            overflowOverride ?? OverflowMode.Unbounded,
+            hasOverride: overflowOverride is not null);
+        SpecCoreVerifier.VerifySpecAgainstCore(
+            compilation,
+            specFileName,
+            spec,
+            core,
+            effectiveOverflow,
+            solver,
+            totals.Issues,
+            ref totals.Proved,
+            ref totals.Cached,
+            ref totals.ExampleRows,
+            ref totals.StateMachinesVerified,
+            ref totals.FuzzRuns,
+            ref totals.ScenariosPassed,
+            ref totals.SimulationsRun,
+            functionFilter,
+            totals.MatchedFunctions,
+            skipExamplesAndFsm: skipExamplesAndFsm,
+            suppressInProcessExecution: hasViolatedDependency || violatedTrees.Count > 0,
+            emittedAssembly: emittedCore,
+            workspaceSpecs: parsedSpecs,
+            seedOverride: seedOverride);
     }
 
     private static HashSet<string> CollectSpecFileNames(Dictionary<string, FloorplanSpec> parsedSpecs)

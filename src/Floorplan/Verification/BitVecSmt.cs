@@ -9,19 +9,11 @@ namespace Floorplan.Verification;
 public static class BitVecSmt
 {
     /// <summary>
-    /// Returns the bit width (<c>32</c> or <c>64</c>) for bit-vector overflow modes, or <c>0</c> otherwise.
+    /// Returns <see langword="true"/> when <paramref name="mode"/> is <see cref="OverflowMode.BitVec"/>.
     /// </summary>
     /// <param name="mode">Configured overflow mode.</param>
-    /// <returns><c>32</c>, <c>64</c>, or <c>0</c>.</returns>
-    public static int GetBitWidth(OverflowMode mode)
-    {
-        return mode switch
-        {
-            OverflowMode.BitVec32 => 32,
-            OverflowMode.BitVec64 => 64,
-            _ => 0,
-        };
-    }
+    /// <returns><see langword="true"/> for bit-vector mode; otherwise <see langword="false"/>.</returns>
+    public static bool IsBitVec(OverflowMode mode) => mode == OverflowMode.BitVec;
 
     /// <summary>
     /// Returns the SMT-LIB2 sort name for a fixed-width bit-vector (<c>(_ BitVec 32)</c> or <c>(_ BitVec 64)</c>).
@@ -49,7 +41,7 @@ public static class BitVecSmt
             if (value < int.MinValue || value > int.MaxValue)
             {
                 throw new NotSupportedException(
-                    $"Signed integer literal '{value}' is outside Int32 range for 'Overflow: bv32' (use a hex literal like '0x...' for unsigned bit patterns).");
+                    $"Signed integer literal '{value}' is outside Int32 range for 'Overflow: bv' (use a hex literal like '0x...' for unsigned bit patterns).");
             }
 
             uint bits = unchecked((uint)(int)value);
@@ -73,7 +65,7 @@ public static class BitVecSmt
         {
             if (value > uint.MaxValue)
             {
-                throw new NotSupportedException($"Hexadecimal literal '0x{value:x}' exceeds 32-bit width for 'Overflow: bv32'.");
+                throw new NotSupportedException($"Hexadecimal literal '0x{value:x}' exceeds 32-bit width for 'Overflow: bv'.");
             }
 
             return $"#x{checked((uint)value):x8}";

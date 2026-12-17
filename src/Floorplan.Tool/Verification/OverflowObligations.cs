@@ -86,8 +86,8 @@ internal static class OverflowObligations
 
         if (operatorKind is BinaryOperatorKind.Add or BinaryOperatorKind.Subtract or BinaryOperatorKind.Multiply)
         {
-            int bvWidth = BitVecSmt.GetBitWidth(context.OverflowMode);
-            if (bvWidth > 0 && isChecked && StructSmtHelper.IsBitVecScalarType(resultType, context.OverflowMode))
+            int bvWidth = StructSmtHelper.GetBitVecWidth(resultType, context.OverflowMode);
+            if (bvWidth > 0 && isChecked)
             {
                 RecordCheckedBitVecBinaryObligation(context, operatorKind, syntax, leftSmt, rightSmt, resultSmt, bvWidth, pathCondition);
                 return;
@@ -136,8 +136,8 @@ internal static class OverflowObligations
             return;
         }
 
-        int bvWidth = BitVecSmt.GetBitWidth(context.OverflowMode);
-        if (bvWidth > 0 && isChecked && StructSmtHelper.IsBitVecScalarType(resultType, context.OverflowMode))
+        int bvWidth = StructSmtHelper.GetBitVecWidth(resultType, context.OverflowMode);
+        if (bvWidth > 0 && isChecked)
         {
             string noNegMinBv = WrapWithPath(pathCondition, $"(not (= {operandSmt} {BitVecSmt.SignedMinValue(bvWidth)}))");
             context.SafetyObligations.Add(new SafetyObligation(
@@ -188,7 +188,9 @@ internal static class OverflowObligations
         string pathCondition)
     {
         bool isDecimal = IsDecimalType(resultType) || IsDecimalType(leftType);
-        int bvWidth = isDecimal ? 0 : BitVecSmt.GetBitWidth(context.OverflowMode);
+        int bvWidth = isDecimal
+            ? 0
+            : StructSmtHelper.GetBitVecWidth(resultType ?? leftType, context.OverflowMode);
 
         string zeroLit = isDecimal
             ? "0.0"

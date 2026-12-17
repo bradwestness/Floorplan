@@ -80,7 +80,8 @@ internal static class SpecDocRenderer
 
         if (spec.HasExplicitOverflow)
         {
-            body.Append("  <span class=\"pill\">overflow: ").Append(Enc(spec.Overflow.ToString().ToLowerInvariant())).AppendLine("</span>");
+            string overflowLabel = spec.Overflow == Floorplan.Spec.OverflowMode.BitVec ? "bv" : spec.Overflow.ToString().ToLowerInvariant();
+            body.Append("  <span class=\"pill\">overflow: ").Append(Enc(overflowLabel)).AppendLine("</span>");
         }
 
         if (!string.IsNullOrWhiteSpace(spec.AuthRequirement))

@@ -1,6 +1,6 @@
 # Core/BitMath
 
-Pure bitwise helper contracts exercising VerifiedMark Core v0.1 shift (`<<`, `>>`) and bitwise (`&`, `^`, `|`) contract operators.
+Pure bitwise helper contracts exercising VerifiedMark Core v0.2 shift (`<<`, `>>`) and bitwise (`&`, `^`, `|`) contract operators.
 
 ## Permissions
 - Only: `pure`

@@ -13,8 +13,8 @@ Maps a Floorplan or C# type name to `"Bool"`, `"Int"`, `"Real"`, `"String"`, or 
 
 - When `typeName == "bool" or typeName == "Boolean" or typeName == "System.Boolean"`, returns `result == "Bool"`
 - When `typeName == "decimal" or typeName == "Decimal" or typeName == "System.Decimal"`, returns `result == "Real"`
-- When `typeName == "string" or typeName == "String" or typeName == "System.String" or typeName == "text"`, returns `result == "String"`
-- When `typeName == "int" or typeName == "long" or typeName == "Int32" or typeName == "Int64"`, returns `result == "Int"`
+- When `typeName == "string" or typeName == "String" or typeName == "System.String"`, returns `result == "String"`
+- When `typeName == "int" or typeName == "long" or typeName == "i32" or typeName == "i64" or typeName == "Int32" or typeName == "Int64"`, returns `result == "Int"`
 - Returns `result == "Bool" or result == "Int" or result == "Real" or result == "String" or result == ""`
 
 | typeName | returns |
@@ -22,9 +22,11 @@ Maps a Floorplan or C# type name to `"Bool"`, `"Int"`, `"Real"`, `"String"`, or 
 | "bool" | "Bool" |
 | "int" | "Int" |
 | "long" | "Int" |
+| "i32" | "Int" |
+| "i64" | "Int" |
 | "decimal" | "Real" |
 | "string" | "String" |
-| "text" | "String" |
+| "text" | "" |
 | "Guid" | "" |
 
 ### `UnaryOperatorSymbol(op: ContractUnaryOp) -> string`

@@ -61,8 +61,7 @@ internal sealed class SpecPermissionsModel : IEquatable<SpecPermissionsModel>
 
             foreach (string item in Allowed)
             {
-                if (!string.Equals(item, "pure", StringComparison.OrdinalIgnoreCase)
-                    && !string.Equals(item, "none", StringComparison.OrdinalIgnoreCase))
+                if (!string.Equals(item, "pure", StringComparison.OrdinalIgnoreCase))
                 {
                     return false;
                 }

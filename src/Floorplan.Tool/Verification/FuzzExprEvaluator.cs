@@ -3,7 +3,7 @@ using System.Reflection;
 namespace Floorplan.Tool.Verification;
 
 /// <summary>
-/// Evaluates VerifiedMark Level 2 <c>#### Fuzz</c> boolean expressions with short-circuiting
+/// Evaluates VerifiedMark <c>#### Fuzz</c> boolean expressions with short-circuiting
 /// <c>implies</c>/<c>and</c>/<c>or</c>, standard equality-vs-comparison precedence, core method
 /// calls, struct literals (<c>Counter { value: v }</c>), and member access.
 /// </summary>
@@ -52,7 +52,7 @@ internal sealed class FuzzExprEvaluator
     {
         object? left = ParseOr(evaluate);
         _scan.SkipWs();
-        if (_scan.MatchKeyword("implies") || _scan.MatchOperator("=>"))
+        if (_scan.MatchKeyword("implies"))
         {
             bool evalRight = evaluate && FuzzValueOps.ToBool(left);
             object? right = ParseImplies(evalRight);
@@ -68,7 +68,7 @@ internal sealed class FuzzExprEvaluator
         while (true)
         {
             _scan.SkipWs();
-            if (_scan.MatchKeyword("or") || _scan.MatchOperator("||"))
+            if (_scan.MatchKeyword("or"))
             {
                 bool leftTrue = evaluate && FuzzValueOps.ToBool(left);
                 object? right = ParseAnd(evaluate && !leftTrue);
@@ -87,7 +87,7 @@ internal sealed class FuzzExprEvaluator
         while (true)
         {
             _scan.SkipWs();
-            if (_scan.MatchKeyword("and") || _scan.MatchOperator("&&"))
+            if (_scan.MatchKeyword("and"))
             {
                 bool leftTrue = evaluate && FuzzValueOps.ToBool(left);
                 object? right = ParseEquality(evaluate && leftTrue);
@@ -203,13 +203,6 @@ internal sealed class FuzzExprEvaluator
         _scan.SkipWs();
         if (_scan.MatchKeyword("not"))
         {
-            object? operand = ParseUnary(evaluate);
-            return evaluate ? !FuzzValueOps.ToBool(operand) : null;
-        }
-
-        if (_scan.Peek() == '!' && _scan.Peek(1) != '=')
-        {
-            _scan.Position++;
             object? operand = ParseUnary(evaluate);
             return evaluate ? !FuzzValueOps.ToBool(operand) : null;
         }
@@ -353,14 +346,9 @@ internal sealed class FuzzExprEvaluator
             return null;
         }
 
-        if (string.Equals(name, "len", StringComparison.Ordinal) && args.Count == 1)
+        if (FuzzStringBuiltins.TryEvaluate(name, args, out object? builtinResult))
         {
-            return args[0] switch
-            {
-                string s => s.Length,
-                byte[] b => b.Length,
-                _ => throw new NotSupportedException("len() expects a string or byte[]."),
-            };
+            return builtinResult;
         }
 
         if (_customMethodInvoker is not null)

@@ -16,7 +16,7 @@ internal sealed record SimulateFailure(
     string? Actual = null);
 
 /// <summary>
-/// Executes VerifiedMark Core v0.1 Level 2 <c>#### Simulate (N seeds, seed_start: M)</c> blocks
+/// Executes VerifiedMark Core v0.2 <c>#### Simulate (N seeds, seed_start: M)</c> blocks
 /// across sequential Faultline <see cref="FaultlineVirtualHost"/> worlds, enforcing the normative
 /// two-run Replay Determinism Gate on the first seed.
 /// </summary>
@@ -28,7 +28,8 @@ internal static class SimulateRunner
         SpecFunction specFunction,
         IReadOnlyList<SpecConstant> constants,
         out int seedsExecuted,
-        EmittedCoreAssembly? emittedAssembly = null)
+        EmittedCoreAssembly? emittedAssembly = null,
+        ulong? seedOverride = null)
     {
         seedsExecuted = 0;
         if (specFunction.Simulations.Count == 0)
@@ -55,7 +56,8 @@ internal static class SimulateRunner
             var failures = new List<SimulateFailure>();
             foreach (SpecSimulation sim in specFunction.Simulations)
             {
-                SimulateFailure? failure = ExecuteSimulationBlock(assembly, targetType, sim, baseEnv, ref seedsExecuted);
+                SpecSimulation effectiveSim = seedOverride is ulong ov ? sim with { SeedStart = ov } : sim;
+                SimulateFailure? failure = ExecuteSimulationBlock(assembly, targetType, effectiveSim, baseEnv, ref seedsExecuted);
                 if (failure is not null)
                 {
                     failures.Add(failure);
@@ -82,7 +84,7 @@ internal static class SimulateRunner
             return parseFailure;
         }
 
-        // Normative Replay Determinism Gate (VerifiedMark Core v0.1 §8.5):
+        // Normative Replay Determinism Gate (VerifiedMark Core v0.2 §8.5):
         // Execute the first seed twice in isolated Faultline worlds and assert identical outcomes and state.
         seedsExecuted++;
         SeedRunResult firstRun = ExecuteSeed(assembly, targetType, sim, sim.SeedStart, baseEnv, setupClauses, startTime);

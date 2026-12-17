@@ -1,6 +1,6 @@
 # Floorplan/Tool/Mcp/McpProtocolRules
 
-Z3-proved JSON-RPC 2.0 MCP method routing, tool dispatch classification, guide resource URI parsing, canonical `verifiedmark-report/0.1` stage normalization, and anti-cheat overflow ceiling rules for `dotnet fp mcp`.
+Z3-proved JSON-RPC 2.0 MCP method routing, tool dispatch classification, guide resource URI parsing, canonical `verifiedmark-report/0.2` stage normalization, and anti-cheat overflow ceiling rules for `dotnet fp mcp`.
 
 ## Permissions
 - Only: `pure`
@@ -68,33 +68,43 @@ Resolves a version-locked `floorplan://guide/*` MCP resource URI to its guide to
 
 ### `NormalizeReportStage(rawStage: string) -> string`
 
-Normalizes an internal Floorplan verification stage to a normative `verifiedmark-report/0.1` pipeline stage (`parse`, `check`, `capabilities`, `proof`, `scenario`, `simulate`, `tool`).
+Normalizes an internal Floorplan verification stage to a normative `verifiedmark-report/0.2` pipeline stage (`parse`, `dependencies`, `check`, `capabilities`, `export`, `proof`, `budget`, `scenario`, `simulate`, `coverage`, `mutation`, `tool`).
 
 - When `rawStage == "parse" or rawStage == "generator"`, returns `result == "parse"`
+- When `rawStage == "dependencies" or rawStage == "imports"`, returns `result == "dependencies"`
 - When `rawStage == "analyzer" or rawStage == "boundary" or rawStage == "capabilities"`, returns `result == "capabilities"`
-- When `rawStage == "proof" or rawStage == "overflow" or rawStage == "fsm" or rawStage == "mutation"`, returns `result == "proof"`
-- When `rawStage == "examples" or rawStage == "fuzz" or rawStage == "scenario" or rawStage == "branch-coverage"`, returns `result == "scenario"`
+- When `rawStage == "export" or rawStage == "signature"`, returns `result == "export"`
+- When `rawStage == "proof" or rawStage == "overflow" or rawStage == "fsm"`, returns `result == "proof"`
+- When `rawStage == "budget"`, returns `result == "budget"`
+- When `rawStage == "examples" or rawStage == "fuzz" or rawStage == "scenario"`, returns `result == "scenario"`
 - When `rawStage == "simulate"`, returns `result == "simulate"`
+- When `rawStage == "branch-coverage" or rawStage == "coverage"`, returns `result == "coverage"`
+- When `rawStage == "mutation"`, returns `result == "mutation"`
 - When `rawStage == "discover" or rawStage == "solver" or rawStage == "tool"`, returns `result == "tool"`
 
 | rawStage | returns |
 | --- | --- |
 | "parse" | "parse" |
 | "generator" | "parse" |
+| "dependencies" | "dependencies" |
+| "imports" | "dependencies" |
 | "analyzer" | "capabilities" |
 | "boundary" | "capabilities" |
 | "capabilities" | "capabilities" |
 | "compile" | "check" |
 | "binding" | "check" |
-| "signature" | "check" |
+| "signature" | "export" |
+| "export" | "export" |
 | "proof" | "proof" |
 | "overflow" | "proof" |
 | "fsm" | "proof" |
-| "mutation" | "proof" |
+| "budget" | "budget" |
 | "examples" | "scenario" |
 | "fuzz" | "scenario" |
 | "scenario" | "scenario" |
-| "branch-coverage" | "scenario" |
+| "branch-coverage" | "coverage" |
+| "coverage" | "coverage" |
+| "mutation" | "mutation" |
 | "simulate" | "simulate" |
 | "discover" | "tool" |
 | "solver" | "tool" |
@@ -111,9 +121,9 @@ Enforces monotonic anti-cheat overflow selection: an explicit `## Limits` overfl
 | --- | --- | --- | --- | --- |
 | Unbounded | false | Checked | false | Unbounded |
 | Unbounded | false | Checked | true | Checked |
-| Unbounded | false | BitVec32 | true | BitVec32 |
-| Unbounded | true | BitVec32 | true | Unbounded |
+| Unbounded | false | BitVec | true | BitVec |
+| Unbounded | true | BitVec | true | Unbounded |
 | Checked | false | Unbounded | true | Checked |
 | Checked | true | Unbounded | true | Checked |
-| BitVec32 | true | Checked | true | BitVec32 |
-| BitVec64 | true | Unbounded | true | BitVec64 |
+| BitVec | true | Checked | true | BitVec |
+| BitVec | true | Unbounded | true | BitVec |

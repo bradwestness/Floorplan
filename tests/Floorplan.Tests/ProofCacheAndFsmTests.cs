@@ -109,7 +109,7 @@ public sealed class ProofCacheAndFsmTests
             Assert.Equal(0, await Program.RunAsync(["verify", tempDir, "--json"], firstOut, firstErr));
             using (JsonDocument doc1 = JsonDocument.Parse(firstOut.ToString()))
             {
-                Assert.Equal("verifiedmark-report/0.1", doc1.RootElement.GetProperty("schema_version").GetString());
+                Assert.Equal("verifiedmark-report/0.2", doc1.RootElement.GetProperty("schema_version").GetString());
                 Assert.True(doc1.RootElement.GetProperty("passed").GetBoolean());
                 Assert.Equal("ok", doc1.RootElement.GetProperty("stage").GetString());
                 JsonElement summary1 = doc1.RootElement.GetProperty("summary");
@@ -172,12 +172,11 @@ public sealed class ProofCacheAndFsmTests
             ## Permissions
             - Only: `pure`
 
-            ## Notes
+            ## State Machine
             ```csharp
             // # Not a top-level heading
             ```
 
-            ## States
             - Note: lifecycle overview
             - Verify: `Transition`
 
@@ -214,17 +213,17 @@ public sealed class ProofCacheAndFsmTests
     }
 
     [Theory]
-    [InlineData("# Bad\n## States\n```mermaid\nstateDiagram-v2\n    A --> B\n")]
-    [InlineData("# Bad\n## States\n```mermaid\nstateDiagram-v2\n    A -> B\n```\n")]
-    [InlineData("# Bad\n## States\n```mermaid\nstateDiagram-v2\n    A --> B --> C\n```\n")]
-    [InlineData("# Bad\n## States\n```mermaid\nstateDiagram-v2\n    A --> B :\n```\n")]
-    [InlineData("# Bad\n## States\n```mermaid\nstateDiagram-v2\n    [*] --> [*]\n```\n")]
-    [InlineData("# Bad\n## States\n```mermaid\nstateDiagram-v2\n    1Bad --> Good\n```\n")]
-    [InlineData("# Bad\n## States\n```mermaid\nstateDiagram-v2\n```\n")]
-    [InlineData("# Bad\n## States\n```mermaid\nstateDiagram-v2\n    not a valid line\n```\n")]
-    [InlineData("# Bad\n## States\n```mermaid\nstateDiagram-v2\n    state broken\n```\n")]
-    [InlineData("# Bad\n## States\n```mermaid\nstateDiagram-v2\n    state \"Label\" as 123Bad\n```\n")]
-    [InlineData("# Bad\n## States\n- Verify: `123Bad`\n")]
+    [InlineData("# Bad\n## State Machine\n```mermaid\nstateDiagram-v2\n    A --> B\n")]
+    [InlineData("# Bad\n## State Machine\n```mermaid\nstateDiagram-v2\n    A -> B\n```\n")]
+    [InlineData("# Bad\n## State Machine\n```mermaid\nstateDiagram-v2\n    A --> B --> C\n```\n")]
+    [InlineData("# Bad\n## State Machine\n```mermaid\nstateDiagram-v2\n    A --> B :\n```\n")]
+    [InlineData("# Bad\n## State Machine\n```mermaid\nstateDiagram-v2\n    [*] --> [*]\n```\n")]
+    [InlineData("# Bad\n## State Machine\n```mermaid\nstateDiagram-v2\n    1Bad --> Good\n```\n")]
+    [InlineData("# Bad\n## State Machine\n```mermaid\nstateDiagram-v2\n```\n")]
+    [InlineData("# Bad\n## State Machine\n```mermaid\nstateDiagram-v2\n    not a valid line\n```\n")]
+    [InlineData("# Bad\n## State Machine\n```mermaid\nstateDiagram-v2\n    state broken\n```\n")]
+    [InlineData("# Bad\n## State Machine\n```mermaid\nstateDiagram-v2\n    state \"Label\" as 123Bad\n```\n")]
+    [InlineData("# Bad\n## State Machine\n- Verify: `123Bad`\n")]
     public void SpecParser_InvalidMermaidStateDiagram_ThrowsSpecParseException(string markdown)
     {
         SpecParseException ex = Assert.Throws<SpecParseException>(() => SpecParser.Parse(markdown));
@@ -273,7 +272,7 @@ public sealed class ProofCacheAndFsmTests
                 ## Permissions
                 - Only: `pure`
 
-                ## States
+                ## State Machine
 
                 ```mermaid
                 stateDiagram-v2
@@ -350,7 +349,7 @@ public sealed class ProofCacheAndFsmTests
                 ## Permissions
                 - Only: `pure`
 
-                ## States
+                ## State Machine
                 - Verify: `CanAdvance`
 
                 ```mermaid
@@ -422,7 +421,7 @@ public sealed class ProofCacheAndFsmTests
             File.WriteAllText(Path.Combine(tempDir, "BuggyFsm.cs.v.md"), """
                 # Orders/BuggyFsm
 
-                ## States
+                ## State Machine
 
                 ```mermaid
                 stateDiagram-v2
@@ -502,7 +501,7 @@ public sealed class ProofCacheAndFsmTests
             File.WriteAllText(Path.Combine(tempDir, "BrokenGraph.cs.v.md"), """
                 # Graph/BrokenGraph
 
-                ## States
+                ## State Machine
 
                 ```mermaid
                 stateDiagram-v2
@@ -521,7 +520,7 @@ public sealed class ProofCacheAndFsmTests
             File.WriteAllText(Path.Combine(tempDir, "EnumMismatch.cs.v.md"), """
                 # Graph/EnumMismatch
 
-                ## States
+                ## State Machine
                 - Verify: `BadTransition`
 
                 ```mermaid
@@ -551,7 +550,7 @@ public sealed class ProofCacheAndFsmTests
             File.WriteAllText(Path.Combine(tempDir, "BindingIssues.cs.v.md"), """
                 # Graph/BindingIssues
 
-                ## States
+                ## State Machine
                 - Verify: `MissingMethod`
 
                 ```mermaid
@@ -616,7 +615,7 @@ public sealed class ProofCacheAndFsmTests
             File.WriteAllText(Path.Combine(tempDir, "EventErrors.cs.v.md"), """
                 # Graph/EventErrors
 
-                ## States
+                ## State Machine
                 - Verify: `Apply`
 
                 ```mermaid
@@ -647,7 +646,7 @@ public sealed class ProofCacheAndFsmTests
             File.WriteAllText(Path.Combine(tempDir, "BadSig.cs.v.md"), """
                 # Graph/BadSig
 
-                ## States
+                ## State Machine
                 - Verify: `WrongSig`
 
                 ```mermaid

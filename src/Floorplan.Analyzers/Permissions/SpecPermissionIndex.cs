@@ -92,12 +92,6 @@ internal sealed class SpecPermissionPolicy
             {
                 expanded.Add(raw);
             }
-
-            if (string.Equals(canonical, "console", StringComparison.Ordinal))
-            {
-                expanded.Add("alloc");
-                expanded.Add("io");
-            }
         }
 
         return expanded;
@@ -313,15 +307,7 @@ internal sealed class SpecPermissionIndex
         string lower = trimmed.ToLowerInvariant();
         return lower switch
         {
-            "database" => "db",
-            "time" => "clock",
-            "random" => "rng",
-            "filesystem" => "fs",
-            "network" or "sockets" => "net",
-            "i/o" => "io",
-            "memory" => "alloc",
-            "none" or "pure" => "pure",
-            "db" or "clock" or "rng" or "fs" or "net" or "io" or "alloc" or "http" or "async" or "console" or "tenant" => lower,
+            "pure" or "alloc" or "io" or "clock" or "rng" or "async" or "fs" or "http" or "db" or "net" or "tenant" => lower,
             _ => trimmed,
         };
     }
@@ -443,14 +429,6 @@ internal sealed class SpecPermissionIndex
     private static void AddExpandedToken(string raw, ImmutableHashSet<string>.Builder set)
     {
         string canonical = CanonicalizeToken(raw);
-        if (string.Equals(canonical, "console", StringComparison.Ordinal))
-        {
-            set.Add("console");
-            set.Add("alloc");
-            set.Add("io");
-            return;
-        }
-
         if (!string.Equals(canonical, "pure", StringComparison.Ordinal) && canonical.Length > 0)
         {
             set.Add(canonical);

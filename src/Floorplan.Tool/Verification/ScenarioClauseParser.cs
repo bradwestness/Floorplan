@@ -4,7 +4,7 @@ using System.Text;
 namespace Floorplan.Tool.Verification;
 
 /// <summary>
-/// Parses VerifiedMark Core v0.1 <c>#### Scenario:</c> <c>Given</c>, <c>When</c>, and <c>Then</c> clauses,
+/// Parses VerifiedMark Core v0.2 <c>#### Scenario:</c> <c>Given</c>, <c>When</c>, and <c>Then</c> clauses,
 /// supporting both double-quoted (<c>"..."</c>) and single-quoted (<c>'...'</c>) string literals.
 /// </summary>
 internal static class ScenarioClauseParser

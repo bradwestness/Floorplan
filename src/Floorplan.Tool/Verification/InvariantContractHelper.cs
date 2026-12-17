@@ -94,11 +94,13 @@ internal static class InvariantContractHelper
         IReadOnlyDictionary<string, ContractExpr> constants,
         Func<string, long?> enumResolver,
         HashSet<string> realIdentifiers,
-        int bitVecWidth,
-        HashSet<string> bitVecIdentifiers,
+        int defaultBitVecWidth,
+        IReadOnlyDictionary<string, int> bitVecWidths,
         List<string> preconditions,
         List<string> postconditions,
-        List<VerifyIssue> issues)
+        List<VerifyIssue> issues,
+        ICollection<string>? stringLengthOperands = null,
+        IReadOnlySet<string>? stringIdentifiers = null)
     {
         if (invariants.Count == 0)
         {
@@ -116,10 +118,12 @@ internal static class InvariantContractHelper
                 constants,
                 enumResolver,
                 realIdentifiers,
-                bitVecWidth,
-                bitVecIdentifiers,
+                defaultBitVecWidth,
+                bitVecWidths,
                 preconditions,
-                issues))
+                issues,
+                stringLengthOperands,
+                stringIdentifiers))
             {
                 return false;
             }
@@ -134,10 +138,72 @@ internal static class InvariantContractHelper
             constants,
             enumResolver,
             realIdentifiers,
-            bitVecWidth,
-            bitVecIdentifiers,
+            defaultBitVecWidth,
+            bitVecWidths,
             postconditions,
+            issues,
+            stringLengthOperands,
+            stringIdentifiers);
+    }
+
+    public static bool TryEncodeCalleeParameterInvariants(
+        Compilation compilation,
+        IMethodSymbol callee,
+        FloorplanSpec calleeSpec,
+        IReadOnlyDictionary<string, ContractExpr> constants,
+        Func<string, long?> enumResolver,
+        HashSet<string> realIdentifiers,
+        int defaultBitVecWidth,
+        IReadOnlyDictionary<string, int> bitVecWidths,
+        List<string> parameterClauses,
+        ICollection<string>? stringLengthOperands,
+        out string? error,
+        IReadOnlySet<string>? stringIdentifiers = null)
+    {
+        error = null;
+        if (calleeSpec.Invariants.Count == 0)
+        {
+            return true;
+        }
+
+        var issues = new List<VerifyIssue>();
+        List<ResolvedInvariant> resolved = ResolveAndValidateInvariants(
+            compilation,
+            callee.ContainingType,
+            calleeSpec.Name,
+            calleeSpec,
+            constants,
             issues);
+        if (issues.Count > 0)
+        {
+            error = issues[0].Message;
+            return false;
+        }
+
+        foreach (IParameterSymbol param in callee.Parameters)
+        {
+            if (!TryEncodeInvariantsForValue(
+                calleeSpec.Name,
+                callee.Name,
+                param.Name,
+                param.Type,
+                resolved,
+                constants,
+                enumResolver,
+                realIdentifiers,
+                defaultBitVecWidth,
+                bitVecWidths,
+                parameterClauses,
+                issues,
+                stringLengthOperands,
+                stringIdentifiers))
+            {
+                error = issues.Count > 0 ? issues[0].Message : $"Failed to encode invariant for parameter '{param.Name}'.";
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static bool TryEncodeInvariantsForValue(
@@ -149,10 +215,12 @@ internal static class InvariantContractHelper
         IReadOnlyDictionary<string, ContractExpr> constants,
         Func<string, long?> enumResolver,
         HashSet<string> realIdentifiers,
-        int bitVecWidth,
-        HashSet<string> bitVecIdentifiers,
+        int defaultBitVecWidth,
+        IReadOnlyDictionary<string, int> bitVecWidths,
         List<string> targetClauses,
-        List<VerifyIssue> issues)
+        List<VerifyIssue> issues,
+        ICollection<string>? stringLengthOperands,
+        IReadOnlySet<string>? stringIdentifiers)
     {
         foreach (ResolvedInvariant invariant in invariants)
         {
@@ -171,7 +239,7 @@ internal static class InvariantContractHelper
                     invariant.FieldNames,
                     constants,
                     enumResolver);
-                targetClauses.Add(SmtEncoder.Encode(qualified, enumResolver, realIdentifiers, bitVecWidth, bitVecIdentifiers));
+                targetClauses.Add(SmtEncoder.Encode(qualified, enumResolver, realIdentifiers, defaultBitVecWidth, null, null, bitVecWidths, stringLengthOperands, stringIdentifiers));
             }
             catch (Exception ex) when (ex is FormatException or NotSupportedException)
             {

@@ -92,6 +92,7 @@ internal static class FsmVerifier
         }
 
         var context = new LoweringContext(compilation, overflowMode);
+        context.ActiveCallStack.Add(binding.Method.OriginalDefinition);
         LoweredValue loweredBody;
         try
         {

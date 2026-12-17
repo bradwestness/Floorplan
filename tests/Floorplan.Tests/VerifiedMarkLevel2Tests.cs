@@ -21,6 +21,9 @@ public sealed class VerifiedMarkLevel2Tests
     [InlineData("05_interface_and_scenarios.v.md")]
     [InlineData("06_stateful_scenarios.v.md")]
     [InlineData("07_bitwise_contracts.v.md")]
+    [InlineData("08_clock_and_simulate.v.md")]
+    [InlineData("09_string_predicates_and_implies.v.md")]
+    [InlineData("10_implements_and_imports.v.md")]
     public void OfficialValidConformanceFixturesParseCleanlyInCoreAndAnalyzer(string fileName)
     {
         string path = Path.Combine(ConformanceRoot, "valid", fileName);
@@ -46,6 +49,16 @@ public sealed class VerifiedMarkLevel2Tests
     [InlineData("10_invalid_overflow_mode.v.md")]
     [InlineData("11_duplicate_overflow_mode.v.md")]
     [InlineData("12_conflicting_permissions.v.md")]
+    [InlineData("13_invalid_simulate_bounds.v.md")]
+    [InlineData("14_empty_simulate.v.md")]
+    [InlineData("15_result_in_when_condition.v.md")]
+    [InlineData("16_implements_on_interface.v.md")]
+    [InlineData("17_duplicate_binding_interface.v.md")]
+    [InlineData("18_unsafe_import_path.v.md")]
+    [InlineData("19_removed_states_heading.v.md")]
+    [InlineData("20_removed_then_in_behavior.v.md")]
+    [InlineData("21_removed_permission_alias.v.md")]
+    [InlineData("22_removed_overflow_alias.v.md")]
     public void OfficialInvalidConformanceFixturesFailInCoreAndAnalyzer(string fileName)
     {
         string path = Path.Combine(ConformanceRoot, "invalid", fileName);
@@ -93,10 +106,27 @@ public sealed class VerifiedMarkLevel2Tests
         Assert.Equal(8, svc.Functions[0].Scenarios[0].Steps.Count);
     }
 
+    [Theory]
+    [InlineData("01_decimal_and_fsm.cs.v.md")]
+    [InlineData("02_nullable_and_bitvec.cs.v.md")]
+    [InlineData("03_shell_permissions_and_auth.cs.v.md")]
+    [InlineData("04_faultline_chaos_simulate.cs.v.md")]
+    public void OfficialDotnetProfileConformanceFixturesParseCleanlyInCoreAndAnalyzer(string fileName)
+    {
+        string path = Path.Combine(ConformanceRoot, "profiles", "dotnet", fileName);
+        string markdown = File.ReadAllText(path);
+
+        FloorplanSpec spec = SpecParser.Parse(markdown);
+        Assert.False(string.IsNullOrWhiteSpace(spec.Name));
+
+        ImmutableArray<Diagnostic> analyzerDiagnostics = RunSpecGenerator(fileName, markdown);
+        Assert.Empty(analyzerDiagnostics);
+    }
+
     [Fact]
     public void SpecParserHandlesBomThenShorthandAllowPermissionsAndCaseFences()
     {
-        string markdown = "\uFEFF# Demo/Misc\n\n## Permissions\n- Allow: `alloc, io`\n\n## Behavior\n\n### `Echo(x: int) -> int`\n- Then `>= 0`\n\n#### Case: multi-line body\n- `input`:\n```text\nhello\nworld\n```\n- `returns`: `@file(\"fixtures/out.txt\")`\n";
+        string markdown = "\uFEFF# Demo/Misc\n\n## Permissions\n- Allow: `alloc, io`\n\n## Behavior\n\n### `Echo(x: int) -> int`\n- Returns `result >= 0`\n\n#### Case: multi-line body\n- `input`:\n```text\nhello\nworld\n```\n- `returns`: `@file(\"fixtures/out.txt\")`\n";
 
         FloorplanSpec spec = SpecParser.Parse(markdown);
         Assert.Equal(["alloc", "io"], spec.Permissions);
@@ -477,7 +507,7 @@ public sealed class VerifiedMarkLevel2Tests
                 #### Fuzz (10 runs, `x`: int(-50..=50), `y`: int(-5..=5), `b`: bytes(0..=8), `s`: ascii(0..=6), `big`: long(-10..=10))
                 - `y != 0 implies SafeDiv(x, y) * y + x % y == x`
                 - `IsPositive(x) == x > 0`
-                - `(not!FLAG) and (FLAG or (1 / 0 == 0)) and (false and (1 / 0 == 0)) == false`
+                - `(not (not FLAG)) and (FLAG or (1 / 0 == 0)) and ((false and (1 / 0 == 0)) == false)`
                 - `len(b) >= 0 and len(s) >= 0 and EchoStr(s) == len(s)`
                 - `AddDec(1.25, RATE) == 2.75 and (AddDec(2.50, 0.50) - 0.50) * 2.00 / 2.00 == 2.50`
                 - `FromUInt(5) == 5 and Unbox(Box(1, 2)).A == 1 and Unbox(Box { A: 3, B: 4 }).B == 4`
@@ -577,7 +607,7 @@ public sealed class VerifiedMarkLevel2Tests
                 - `NestedBox`: `Count >= 0`
 
                 ## Limits
-                - Overflow: bv64
+                - Overflow: bv
 
                 ## Behavior
 
@@ -620,7 +650,7 @@ public sealed class VerifiedMarkLevel2Tests
         Assert.Throws<SpecParseException>(() => SpecParser.Parse("# C\n\n## Constants\n- `result = 1`\n"));
 
         // M2: dangling Terminal check rejected
-        Assert.Throws<SpecParseException>(() => SpecParser.Parse("# D\n\n## States\n- Terminal check: `IsDone`\n"));
+        Assert.Throws<SpecParseException>(() => SpecParser.Parse("# D\n\n## State Machine\n- Terminal check: `IsDone`\n"));
 
         // M6: missing Stage in Expect Failure rejected
         Assert.Throws<SpecParseException>(() => SpecParser.Parse("# E\n\n## Expect Failure\n- Contains: `foo`\n"));

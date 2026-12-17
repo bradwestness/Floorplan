@@ -76,7 +76,7 @@ public sealed class GuardAndTestAuditRegressionTests
             - Given `hasCoupon implies len(coupon) > 0`
             - Given `not hasCoupon or starts_with(coupon, "SAVE")`
             - Given `len(customer.Name) > 0 and len(items) > 0`
-            - Given `not ex == -1 and amount >= -2147483648 and +amount >= -2147483648`
+            - Given `not (ex == -1) and amount >= -2147483648 and +amount >= -2147483648`
             - Given `true or false`
 
             ### `CheckLength(s: string) -> bool`

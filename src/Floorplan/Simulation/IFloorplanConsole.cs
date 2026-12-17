@@ -4,7 +4,7 @@ namespace Floorplan.Simulation;
 /// Deterministic stdout capture capability (<c>console</c>) automatically provisioned by Floorplan's
 /// virtual host during <c>#### Scenario:</c> and <c>#### Simulate</c> verification.
 /// </summary>
-[FloorplanCapability(Capability = "console")]
+[FloorplanCapability(Capability = "io")]
 public interface IFloorplanConsole
 {
     /// <summary>

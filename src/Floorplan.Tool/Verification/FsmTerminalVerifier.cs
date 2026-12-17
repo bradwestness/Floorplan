@@ -7,7 +7,7 @@ namespace Floorplan.Tool.Verification;
 
 /// <summary>
 /// Exhaustively verifies <c>- Terminal check: `MethodName`</c> predicates declared under
-/// <c>#### State Machine</c> or <c>## States</c> via Z3.
+/// <c>#### State Machine</c> or <c>## State Machine</c> via Z3.
 /// </summary>
 internal static class FsmTerminalVerifier
 {

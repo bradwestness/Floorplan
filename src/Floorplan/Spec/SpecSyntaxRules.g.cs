@@ -30,7 +30,11 @@ public static class SpecSyntaxRules
             "Constants" => SpecSectionKind.Constants,
             "Invariants" => SpecSectionKind.Invariants,
             "Limits" => SpecSectionKind.Limits,
-            "States" or "State Machine" => SpecSectionKind.States,
+            "State Machine" => SpecSectionKind.States,
+            "Implements" => SpecSectionKind.Implements,
+            "Imports" => SpecSectionKind.Imports,
+            "Bindings" => SpecSectionKind.Bindings,
+            "Topology" => SpecSectionKind.Topology,
             "Behavior" => SpecSectionKind.Behavior,
             "Interface" => SpecSectionKind.Interface,
             "Tests" => SpecSectionKind.Tests,
@@ -50,8 +54,7 @@ public static class SpecSyntaxRules
         return value switch
         {
             "checked" => OverflowMode.Checked,
-            "bv32" => OverflowMode.BitVec32,
-            "bv64" => OverflowMode.BitVec64,
+            "bv" => OverflowMode.BitVec,
             _ => OverflowMode.Unbounded,
         };
     }
@@ -63,7 +66,7 @@ public static class SpecSyntaxRules
     /// <returns><see langword="true"/> if recognized; otherwise <see langword="false"/>.</returns>
     public static bool IsValidOverflowMode(string value)
     {
-        return value is "checked" or "unbounded" or "int" or "bv32" or "bv64";
+        return value is "checked" or "unbounded" or "bv";
     }
 
     /// <summary>
@@ -157,9 +160,38 @@ public static class SpecSyntaxRules
         return path.Length > 0
             && !path.StartsWith(" ", StringComparison.Ordinal)
             && !path.EndsWith(" ", StringComparison.Ordinal)
+            && !path.StartsWith("\t", StringComparison.Ordinal)
+            && !path.EndsWith("\t", StringComparison.Ordinal)
+            && !path.StartsWith("\r", StringComparison.Ordinal)
+            && !path.EndsWith("\r", StringComparison.Ordinal)
+            && !path.StartsWith("\n", StringComparison.Ordinal)
+            && !path.EndsWith("\n", StringComparison.Ordinal)
             && !path.StartsWith("/", StringComparison.Ordinal)
             && !path.StartsWith("\\", StringComparison.Ordinal)
             && !path.Contains("..", StringComparison.Ordinal)
+            && !path.Contains(":", StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Returns <see langword="true"/> when a <c>## Imports</c> path is non-empty, relative,
+    /// and contains no leading/trailing whitespace or drive specifier (allowing <c>..</c> segments
+    /// for subsequent workspace-root confinement checks).
+    /// </summary>
+    /// <param name="path">Raw path extracted from <c>## Imports</c>.</param>
+    /// <returns><see langword="true"/> if syntactically safe; otherwise <see langword="false"/>.</returns>
+    public static bool IsSafeRelativeImportPath(string path)
+    {
+        return path.Length > 0
+            && !path.StartsWith(" ", StringComparison.Ordinal)
+            && !path.EndsWith(" ", StringComparison.Ordinal)
+            && !path.StartsWith("\t", StringComparison.Ordinal)
+            && !path.EndsWith("\t", StringComparison.Ordinal)
+            && !path.StartsWith("\r", StringComparison.Ordinal)
+            && !path.EndsWith("\r", StringComparison.Ordinal)
+            && !path.StartsWith("\n", StringComparison.Ordinal)
+            && !path.EndsWith("\n", StringComparison.Ordinal)
+            && !path.StartsWith("/", StringComparison.Ordinal)
+            && !path.StartsWith("\\", StringComparison.Ordinal)
             && !path.Contains(":", StringComparison.Ordinal);
     }
 

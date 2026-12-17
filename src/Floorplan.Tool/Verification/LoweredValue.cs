@@ -53,8 +53,8 @@ internal sealed record SafetyObligation(string Description, string AssertionSmt)
 /// </summary>
 internal sealed class LoweringContext
 {
-    public LoweringContext(Compilation compilation, OverflowMode overflowMode)
-        : this(compilation, overflowMode, [], new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default))
+    public LoweringContext(Compilation compilation, OverflowMode overflowMode, IReadOnlyDictionary<string, FloorplanSpec>? workspaceSpecs = null)
+        : this(compilation, overflowMode, [], new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default), workspaceSpecs, new Dictionary<string, FloorplanSpec?>(StringComparer.OrdinalIgnoreCase))
     {
     }
 
@@ -62,13 +62,19 @@ internal sealed class LoweringContext
         Compilation compilation,
         OverflowMode overflowMode,
         List<SafetyObligation> safetyObligations,
-        HashSet<IMethodSymbol> activeCallStack)
+        HashSet<IMethodSymbol> activeCallStack,
+        IReadOnlyDictionary<string, FloorplanSpec>? workspaceSpecs,
+        Dictionary<string, FloorplanSpec?> specCache)
     {
         Compilation = compilation;
         OverflowMode = overflowMode;
         SafetyObligations = safetyObligations;
         ActiveCallStack = activeCallStack;
+        WorkspaceSpecs = workspaceSpecs;
+        _specCache = specCache;
     }
+
+    private readonly Dictionary<string, FloorplanSpec?> _specCache;
 
     public Compilation Compilation { get; }
 
@@ -78,6 +84,8 @@ internal sealed class LoweringContext
 
     public HashSet<IMethodSymbol> ActiveCallStack { get; }
 
+    public IReadOnlyDictionary<string, FloorplanSpec>? WorkspaceSpecs { get; }
+
     public LoweringContext WithCompilation(Compilation compilation)
     {
         if (ReferenceEquals(compilation, Compilation))
@@ -85,6 +93,95 @@ internal sealed class LoweringContext
             return this;
         }
 
-        return new LoweringContext(compilation, OverflowMode, SafetyObligations, ActiveCallStack);
+        return new LoweringContext(compilation, OverflowMode, SafetyObligations, ActiveCallStack, WorkspaceSpecs, _specCache);
+    }
+
+    public FloorplanSpec? TryResolveSpecForType(INamedTypeSymbol? type, string? sourceFilePath)
+    {
+        string? attrPath = GetSpecAttributePath(type);
+        if (attrPath is null)
+        {
+            return null;
+        }
+
+        string cacheKey = $"{sourceFilePath ?? string.Empty}|{attrPath}";
+        if (_specCache.TryGetValue(cacheKey, out FloorplanSpec? cached))
+        {
+            return cached;
+        }
+
+        FloorplanSpec? resolved = TryFindSpecInWorkspace(attrPath) ?? TryLoadSpecFromDisk(sourceFilePath, attrPath);
+        _specCache[cacheKey] = resolved;
+        return resolved;
+    }
+
+    public static bool HasSpecAttribute(INamedTypeSymbol? type) => GetSpecAttributePath(type) is not null;
+
+    public static string? GetSpecAttributePath(INamedTypeSymbol? type)
+    {
+        if (type is null)
+        {
+            return null;
+        }
+
+        foreach (AttributeData attr in type.GetAttributes())
+        {
+            if (string.Equals(attr.AttributeClass?.ToDisplayString(), "Floorplan.FloorplanSpecAttribute", StringComparison.Ordinal)
+                && attr.ConstructorArguments.Length > 0
+                && attr.ConstructorArguments[0].Value is string raw
+                && !string.IsNullOrWhiteSpace(raw))
+            {
+                return raw.Trim();
+            }
+        }
+
+        return null;
+    }
+
+    private FloorplanSpec? TryFindSpecInWorkspace(string attrPath)
+    {
+        if (WorkspaceSpecs is null)
+        {
+            return null;
+        }
+
+        string normalized = attrPath.Replace('\\', '/');
+        bool hasDir = normalized.Contains('/', StringComparison.Ordinal);
+        foreach ((string path, FloorplanSpec spec) in WorkspaceSpecs)
+        {
+            string normPath = path.Replace('\\', '/');
+            if (normPath.EndsWith("/" + normalized, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(normPath, normalized, StringComparison.OrdinalIgnoreCase)
+                || (!hasDir && string.Equals(Path.GetFileName(normPath), normalized, StringComparison.OrdinalIgnoreCase)))
+            {
+                return spec;
+            }
+        }
+
+        return null;
+    }
+
+    private static FloorplanSpec? TryLoadSpecFromDisk(string? sourceFilePath, string attrPath)
+    {
+        string? dir = string.IsNullOrWhiteSpace(sourceFilePath) ? null : Path.GetDirectoryName(sourceFilePath);
+        if (string.IsNullOrEmpty(dir))
+        {
+            return null;
+        }
+
+        string candidate = Path.GetFullPath(Path.Combine(dir, attrPath));
+        if (!File.Exists(candidate))
+        {
+            return null;
+        }
+
+        try
+        {
+            return SpecParser.Parse(File.ReadAllText(candidate));
+        }
+        catch (Exception ex) when (ex is SpecParseException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 }

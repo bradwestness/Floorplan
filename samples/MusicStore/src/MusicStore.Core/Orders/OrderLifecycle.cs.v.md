@@ -5,7 +5,7 @@ Closed-world finite state machine for Music Store orders, verified exhaustively 
 ## Permissions
 - Only: `pure`
 
-## States
+## State Machine
 
 ```mermaid
 stateDiagram-v2

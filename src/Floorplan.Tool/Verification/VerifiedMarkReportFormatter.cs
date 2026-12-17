@@ -7,12 +7,12 @@ namespace Floorplan.Tool.Verification;
 
 /// <summary>
 /// Serializes Floorplan <see cref="VerifyReport"/> outcomes into the normative
-/// <c>verifiedmark-report/0.1</c> JSON Schema format.
+/// <c>verifiedmark-report/0.2</c> JSON Schema format.
 /// </summary>
 internal static class VerifiedMarkReportFormatter
 {
-    public const string ReportSchemaVersion = "verifiedmark-report/0.1";
-    public const string ProfileId = "verifiedmark-dotnet/0.1";
+    public const string ReportSchemaVersion = "verifiedmark-report/0.2";
+    public const string ProfileId = "verifiedmark-dotnet/0.2";
     public const string ToolName = "floorplan";
 
     private static readonly JsonSerializerOptions IndentedOptions = new()
@@ -38,12 +38,7 @@ internal static class VerifiedMarkReportFormatter
             ["message"] = BuildSummaryMessage(report),
         };
 
-        if (!report.Passed && report.Issues.Count > 0 && TryBuildWitness(report.Issues[0]) is JsonObject topWitness)
-        {
-            root["witness"] = topWitness;
-        }
-
-        root["summary"] = new JsonObject
+        var summary = new JsonObject
         {
             ["specs_checked"] = report.SpecsChecked,
             ["proofs_proved"] = report.ProofsProved,
@@ -53,6 +48,30 @@ internal static class VerifiedMarkReportFormatter
             ["fuzz_runs"] = report.FuzzRuns,
             ["simulations_run"] = report.SimulationsRun,
         };
+
+        if (report.BranchesTotal is int branchesTotal && report.BranchesCovered is int branchesCovered)
+        {
+            int total = Math.Max(0, branchesTotal);
+            int count = Math.Clamp(branchesCovered, 0, total);
+            summary["branch_coverage"] = new JsonObject
+            {
+                ["count"] = count,
+                ["total"] = total,
+            };
+        }
+
+        if (report.MutantsTotal is int mutantsTotal && report.MutantsKilled is int mutantsKilled)
+        {
+            int total = Math.Max(0, mutantsTotal);
+            int count = Math.Clamp(mutantsKilled, 0, total);
+            summary["mutation_completeness"] = new JsonObject
+            {
+                ["count"] = count,
+                ["total"] = total,
+            };
+        }
+
+        root["summary"] = summary;
 
         var diagnostics = new JsonArray();
         foreach (VerifyIssue issue in report.Issues)
@@ -72,9 +91,15 @@ internal static class VerifiedMarkReportFormatter
 
         root["diagnostics"] = diagnostics;
 
-        if (BuildCompletenessExtensions(report) is JsonObject extensions)
+        if (report.Reports is { Count: > 0 } childReports)
         {
-            root["extensions"] = extensions;
+            var reportsArray = new JsonArray();
+            foreach (VerifyReport child in childReports)
+            {
+                reportsArray.Add(ToReportJsonObject(child));
+            }
+
+            root["reports"] = reportsArray;
         }
 
         return root;
@@ -147,9 +172,34 @@ internal static class VerifiedMarkReportFormatter
             diag["spec"] = issue.Spec;
         }
 
+        if (!string.IsNullOrWhiteSpace(issue.File))
+        {
+            diag["file"] = issue.File;
+        }
+
         if (!string.IsNullOrWhiteSpace(issue.Target))
         {
             diag["target"] = issue.Target;
+        }
+
+        if (issue.Line is >= 1)
+        {
+            diag["line"] = issue.Line.Value;
+        }
+
+        if (issue.Column is >= 1)
+        {
+            diag["column"] = issue.Column.Value;
+        }
+
+        if (issue.EndLine is >= 1 && (issue.Line is null || issue.EndLine.Value >= issue.Line.Value))
+        {
+            diag["end_line"] = issue.EndLine.Value;
+        }
+
+        if (issue.EndColumn is >= 1)
+        {
+            diag["end_column"] = issue.EndColumn.Value;
         }
 
         diag["message"] = string.IsNullOrWhiteSpace(issue.Message) ? "Verification failed." : issue.Message;
@@ -176,7 +226,8 @@ internal static class VerifiedMarkReportFormatter
             "examples" => "example",
             "fuzz" => "fuzz",
             "scenario" => "scenario",
-            "branch-coverage" => "scenario",
+            "branch-coverage" or "coverage" => "coverage",
+            "mutation" => "mutation",
             "simulate" => "simulate",
             _ => "smt",
         };
@@ -226,38 +277,7 @@ internal static class VerifiedMarkReportFormatter
             && char.IsAsciiDigit(target[5]);
     }
 
-    private static JsonObject? BuildCompletenessExtensions(VerifyReport report)
-    {
-        bool hasBranch = report.BranchesTotal is int && report.BranchesCovered is int;
-        bool hasMutation = report.MutantsTotal is int && report.MutantsKilled is int;
-        if (!hasBranch && !hasMutation)
-        {
-            return null;
-        }
 
-        var extensions = new JsonObject();
-        if (report.BranchesTotal is int branchesTotal && report.BranchesCovered is int branchesCovered)
-        {
-            extensions["branch_coverage"] = new JsonObject
-            {
-                ["covered"] = branchesCovered,
-                ["total"] = branchesTotal,
-                ["percent"] = CompletenessRules.ComputeWholePercent(branchesCovered, branchesTotal),
-            };
-        }
-
-        if (report.MutantsTotal is int mutantsTotal && report.MutantsKilled is int mutantsKilled)
-        {
-            extensions["mutation_completeness"] = new JsonObject
-            {
-                ["killed"] = mutantsKilled,
-                ["total"] = mutantsTotal,
-                ["percent"] = CompletenessRules.ComputeWholePercent(mutantsKilled, mutantsTotal),
-            };
-        }
-
-        return extensions;
-    }
 
     private static string ResolveToolVersion()
     {

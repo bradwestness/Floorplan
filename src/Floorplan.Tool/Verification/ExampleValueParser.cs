@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Reflection;
-using System.Text;
+using Floorplan.Spec;
 
 namespace Floorplan.Tool.Verification;
 
@@ -173,14 +173,15 @@ internal static class ExampleValueParser
             return null;
         }
 
-        if (trimmed.Length >= 2 && trimmed[0] == '"')
+        if (trimmed.Length >= 2 && trimmed[0] is '"' or '\'')
         {
-            if (trimmed[^1] != '"' || IsEscapedQuoteAt(trimmed, trimmed.Length - 1))
+            char quote = trimmed[0];
+            if (trimmed[^1] != quote || SpecTextHelper.IsEscapedAt(trimmed, trimmed.Length - 1))
             {
                 throw new FormatException($"Unterminated string literal '{trimmed}'.");
             }
 
-            return Unescape(trimmed[1..^1]);
+            return SpecTextHelper.Unescape(trimmed[1..^1]);
         }
 
         return trimmed;
@@ -201,7 +202,7 @@ internal static class ExampleValueParser
                 throw new FormatException($"Invalid char literal '{trimmed}'.");
             }
 
-            string decoded = Unescape(body);
+            string decoded = SpecTextHelper.Unescape(body);
             if (decoded.Length == 1)
             {
                 return decoded[0];
@@ -253,64 +254,7 @@ internal static class ExampleValueParser
         return trimmed;
     }
 
-    private static bool IsEscapedQuoteAt(string text, int index)
-    {
-        int slashes = 0;
-        for (int i = index - 1; i >= 0 && text[i] == '\\'; i--)
-        {
-            slashes++;
-        }
 
-        return (slashes & 1) == 1;
-    }
-
-    private static string Unescape(string text)
-    {
-        var sb = new StringBuilder(text.Length);
-        int i = 0;
-        while (i < text.Length)
-        {
-            char ch = text[i++];
-            if (ch != '\\')
-            {
-                sb.Append(ch);
-                continue;
-            }
-
-            if (i >= text.Length)
-            {
-                throw new FormatException("Trailing backslash in literal.");
-            }
-
-            char esc = text[i++];
-            sb.Append(esc switch
-            {
-                '\\' => '\\',
-                '"' => '"',
-                '\'' => '\'',
-                'n' => '\n',
-                'r' => '\r',
-                't' => '\t',
-                '0' => '\0',
-                'u' => ReadUnicodeEscape(text, ref i),
-                _ => throw new FormatException($"Unsupported escape sequence '\\{esc}'."),
-            });
-        }
-
-        return sb.ToString();
-    }
-
-    private static char ReadUnicodeEscape(string text, ref int index)
-    {
-        if (index + 4 > text.Length)
-        {
-            throw new FormatException("Incomplete \\uXXXX escape sequence.");
-        }
-
-        string hex = text.Substring(index, 4);
-        index += 4;
-        return checked((char)ushort.Parse(hex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture));
-    }
 
     private static int ParseInt32(string numeric)
     {

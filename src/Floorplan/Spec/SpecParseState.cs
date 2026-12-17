@@ -52,6 +52,16 @@ internal sealed class SpecParseState
 
     public List<SpecSequence> Sequences { get; } = [];
 
+    public List<SpecImplements> Implements { get; } = [];
+
+    public List<SpecImport> Imports { get; } = [];
+
+    public List<SpecBinding> Bindings { get; } = [];
+
+    public HashSet<string> BindingInterfaces { get; } = new(StringComparer.Ordinal);
+
+    public bool HasImplementsSection { get; private set; }
+
     public string CurrentSequenceLabel { get; set; } = string.Empty;
 
     public SpecExpectFailureBuilder? ExpectFailure { get; set; }
@@ -86,6 +96,16 @@ internal sealed class SpecParseState
 
     public void RegisterSectionHeading(SpecSectionKind kind, string rawHeading, int lineNumber)
     {
+        if (kind == SpecSectionKind.Other)
+        {
+            if (string.Equals(rawHeading, "States", StringComparison.Ordinal))
+            {
+                throw new SpecParseException("The '## States' heading was removed in VerifiedMark v0.2; use '## State Machine'.", lineNumber);
+            }
+
+            throw new SpecParseException($"Unrecognized top-level section heading '## {rawHeading}'.", lineNumber);
+        }
+
         if (kind is SpecSectionKind.Behavior or SpecSectionKind.Interface or SpecSectionKind.Tests)
         {
             SpecDocumentKind docKind = kind switch
@@ -102,10 +122,28 @@ internal sealed class SpecParseState
                     lineNumber);
             }
 
+            if (HasImplementsSection && docKind is SpecDocumentKind.Interface or SpecDocumentKind.Tests)
+            {
+                throw new SpecParseException(
+                    $"'## Implements' cannot appear on a '## {docKind}' specification.",
+                    lineNumber);
+            }
+
             DeclaredDocumentKind = docKind;
         }
+        else if (kind == SpecSectionKind.Implements)
+        {
+            if (DeclaredDocumentKind is SpecDocumentKind.Interface or SpecDocumentKind.Tests)
+            {
+                throw new SpecParseException(
+                    $"'## Implements' cannot appear on a '## {DeclaredDocumentKind}' specification.",
+                    lineNumber);
+            }
 
-        if (kind is not SpecSectionKind.States and not SpecSectionKind.Sequence and not SpecSectionKind.Other
+            HasImplementsSection = true;
+        }
+
+        if (kind is not SpecSectionKind.States and not SpecSectionKind.Sequence
             && !_seenSingleSections.Add(kind))
         {
             throw new SpecParseException($"Duplicate '## {rawHeading}' section.", lineNumber);

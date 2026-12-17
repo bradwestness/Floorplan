@@ -102,7 +102,7 @@ internal static class McpArgumentParser
 
         if (prop.ValueKind != JsonValueKind.String)
         {
-            error = "Argument 'overflow' must be one of: unbounded, checked, bv32, bv64.";
+            error = "Argument 'overflow' must be one of: unbounded, checked, bv.";
             return false;
         }
 
@@ -111,17 +111,35 @@ internal static class McpArgumentParser
         {
             "unbounded" => OverflowMode.Unbounded,
             "checked" => OverflowMode.Checked,
-            "bv32" => OverflowMode.BitVec32,
-            "bv64" => OverflowMode.BitVec64,
+            "bv" => OverflowMode.BitVec,
             _ => null,
         };
 
         if (mode is null)
         {
-            error = $"Unknown overflow mode '{raw}'. Expected one of: unbounded, checked, bv32, bv64.";
+            error = $"Unknown overflow mode '{raw}'. Expected one of: unbounded, checked, bv.";
             return false;
         }
 
+        return true;
+    }
+
+    public static bool TryReadOptionalSeed(JsonElement obj, out ulong? seed, out string? error)
+    {
+        seed = null;
+        error = null;
+        if (obj.ValueKind != JsonValueKind.Object || !obj.TryGetProperty("seed", out JsonElement prop))
+        {
+            return true;
+        }
+
+        if (prop.ValueKind != JsonValueKind.Number || !prop.TryGetUInt64(out ulong parsed))
+        {
+            error = "Argument 'seed' must be a non-negative integer.";
+            return false;
+        }
+
+        seed = parsed;
         return true;
     }
 

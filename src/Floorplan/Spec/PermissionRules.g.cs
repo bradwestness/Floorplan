@@ -12,24 +12,25 @@ namespace Floorplan.Spec;
 public static class PermissionRules
 {
     /// <summary>
-    /// Maps VerifiedMark Core v0.1 capability vocabulary aliases to canonical capability tokens.
+    /// Returns a capability token unchanged under VerifiedMark Core v0.2 (legacy v0.1 aliases were removed).
     /// </summary>
     /// <param name="token">Capability token.</param>
-    /// <returns>Canonicalized capability token.</returns>
+    /// <returns>The unchanged capability token.</returns>
     public static string CanonicalizeCapability(string token)
     {
-        return token switch
-        {
-            "database" => "db",
-            "time" => "clock",
-            "random" => "rng",
-            "filesystem" => "fs",
-            "network" or "sockets" => "net",
-            "i/o" => "io",
-            "memory" => "alloc",
-            "none" => "pure",
-            _ => token,
-        };
+        return token;
+    }
+
+    /// <summary>
+    /// Returns <see langword="true"/> when <paramref name="token"/> is a removed VerifiedMark v0.1
+    /// lowercase capability alias.
+    /// </summary>
+    /// <param name="token">Capability token to inspect.</param>
+    /// <returns><see langword="true"/> if removed; otherwise <see langword="false"/>.</returns>
+    public static bool IsRemovedCapabilityAlias(string token)
+    {
+        return token is "none" or "memory" or "i/o" or "console" or "time"
+            or "random" or "filesystem" or "database" or "network" or "sockets";
     }
 
     /// <summary>
@@ -39,13 +40,13 @@ public static class PermissionRules
     /// <returns><see langword="true"/> if valid; otherwise <see langword="false"/>.</returns>
     public static bool IsValidAuthRequirement(string value)
     {
-        if (value is "none" or "anonymous" or "authenticated")
+        if (value is "none" or "authenticated")
         {
             return true;
         }
 
         if (value.StartsWith("policy:", StringComparison.Ordinal)
-            && value.Length > 7
+            && value != "policy:"
             && !value.StartsWith("policy: ", StringComparison.Ordinal)
             && !value.EndsWith(" ", StringComparison.Ordinal)
             && !value.Contains('\t', StringComparison.Ordinal))
@@ -54,7 +55,7 @@ public static class PermissionRules
         }
 
         return value.StartsWith("role:", StringComparison.Ordinal)
-            && value.Length > 5
+            && value != "role:"
             && !value.StartsWith("role: ", StringComparison.Ordinal)
             && !value.EndsWith(" ", StringComparison.Ordinal)
             && !value.Contains('\t', StringComparison.Ordinal);
@@ -67,7 +68,7 @@ public static class PermissionRules
     /// <returns><see langword="true"/> if valid; otherwise <see langword="false"/>.</returns>
     public static bool IsValidTenantRequirement(string value)
     {
-        return value is "none" or "optional" or "required";
+        return value is "none" or "required";
     }
 
     /// <summary>

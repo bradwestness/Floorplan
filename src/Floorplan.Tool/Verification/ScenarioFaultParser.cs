@@ -3,8 +3,8 @@ using System.Globalization;
 namespace Floorplan.Tool.Verification;
 
 /// <summary>
-/// Parses VerifiedMark Core v0.1 clock/duration clauses (<c>Given clock = "..."</c>,
-/// <c>When advance_clock(&lt;duration&gt;)</c>) and <c>verifiedmark-dotnet/0.1</c> Faultline
+/// Parses VerifiedMark Core v0.2 clock/duration clauses (<c>Given clock = "..."</c>,
+/// <c>When advance_clock(&lt;duration&gt;)</c>) and <c>verifiedmark-dotnet/0.2</c> Faultline
 /// crash and fault-injection directives (<c>When crash</c>, <c>Fault http/fs ...</c>).
 /// </summary>
 internal static class ScenarioFaultParser

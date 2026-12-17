@@ -1,6 +1,14 @@
-# VerifiedMark Core `v0.1` Conformance Fixtures
+# VerifiedMark Core v0.2 Conformance Corpus
 
-Vendored directly from [`bradwestness/verifiedmark`](https://github.com/bradwestness/verifiedmark/tree/main/conformance) (`verifiedmark-core/0.1`).
+This directory contains portable, profile-independent VerifiedMark fixtures (`*.v.md`) and profile specimens (`*.wasm.v.md`, `*.cs.v.md`, `*.rs.v.md`) exercising [`SPEC.md`](../SPEC.md):
 
-- `valid/` (`01`–`06`): Conforming VerifiedMark Core Level 1 & Level 2 documents that `SpecParser` and `FloorplanSpecGenerator` MUST parse cleanly.
-- `invalid/` (`01`–`09`): Non-conforming documents that `SpecParser` MUST reject with `SpecParseException` and `FloorplanSpecGenerator` MUST flag with `FP0001`.
+- `valid/` (`*.v.md`) — Conforming VerifiedMark Core documents that every Core parser MUST accept.
+- `invalid/` (`*.v.md`) — Malformed or unsound documents that every conforming parser MUST reject explicitly.
+- `profiles/` (`*.wasm.v.md`, `*.cs.v.md`, `*.rs.v.md`) — Canonical ecosystem profile fixtures.
+- `reports/` (`*.json`) — Valid and invalid `verifiedmark-report/0.2` JSON fixtures.
+
+Run the structural conformance validator locally:
+
+```bash
+python3 scripts/validate-conformance.py
+```

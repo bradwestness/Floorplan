@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using Floorplan.Spec;
 using Floorplan.Verification;
 using Microsoft.CodeAnalysis;
@@ -29,13 +28,23 @@ internal static class PatternAndCallLowerer
             && propRef.Property.Name == "Length"
             && propRef.Instance is not null)
         {
-            if (BitVecSmt.GetBitWidth(overflowMode) > 0)
+            if (BitVecSmt.IsBitVec(overflowMode))
             {
                 throw new NotSupportedException(
-                    $"string.Length is not supported in '{overflowMode}' bit-vector mode.");
+                    "string.Length is not supported in 'Overflow: bv' bit-vector mode.");
             }
 
-            return LoweredValue.FromScalar($"(str.len {lowerExpr(propRef.Instance).RequireScalar()})");
+            string instanceSmt = lowerExpr(propRef.Instance).RequireScalar();
+            bool isConstantBmp = propRef.Instance.ConstantValue is { HasValue: true, Value: string lit }
+                && SmtStringHelper.IsBmpOnly(lit);
+            if (!isConstantBmp && !IsEmptinessComparisonParent(propRef))
+            {
+                context.SafetyObligations.Add(new SafetyObligation(
+                    $"UTF-16 / Unicode scalar length equivalence (BMP-only) for '{propRef.Syntax}'",
+                    OverflowObligations.WrapWithPath(pathCondition, SmtStringHelper.BuildBmpOnlyAssertion(instanceSmt))));
+            }
+
+            return LoweredValue.FromScalar($"(str.len {instanceSmt})");
         }
 
         if (propRef.Instance is not null)
@@ -74,7 +83,7 @@ internal static class PatternAndCallLowerer
 
         if (target.IsStatic && CoreDiscovery.IsPureFloorplanSpecType(target.ContainingType))
         {
-            return InlineFloorplanCoreCall(invocation, target, lowerExpr, context, pathCondition);
+            return CrossSpecCallInliner.InlineFloorplanCoreCall(invocation, target, lowerExpr, context, pathCondition);
         }
 
         throw new NotSupportedException($"Method call '{target.ContainingType?.Name}.{target.Name}' is not yet supported in SMT.");
@@ -151,87 +160,42 @@ internal static class PatternAndCallLowerer
         return lowerExpr(argOp).RequireScalar();
     }
 
-    private static LoweredValue InlineFloorplanCoreCall(
-        IInvocationOperation invocation,
-        IMethodSymbol target,
-        Func<IOperation, LoweredValue> lowerExpr,
-        LoweringContext context,
-        string pathCondition)
+    private static bool IsEmptinessComparisonParent(IOperation lengthOp)
     {
-        if (target.DeclaringSyntaxReferences.Length == 0)
+        IOperation current = lengthOp;
+        while (current.Parent is IParenthesizedOperation or IConversionOperation)
         {
-            throw new NotSupportedException($"Cross-core callee '{target.ContainingType.Name}.{target.Name}' has no available source body in this compilation.");
+            current = current.Parent;
         }
 
-        SyntaxNode syntax = target.DeclaringSyntaxReferences[0].GetSyntax();
-        Compilation? owningCompilation = ResolveOwningCompilation(context.Compilation, syntax.SyntaxTree);
-        if (owningCompilation is null)
+        if (current.Parent is not IBinaryOperation bin)
         {
-            throw new NotSupportedException($"Cross-core callee '{target.ContainingType.Name}.{target.Name}' syntax tree is not available in this compilation graph.");
+            return false;
         }
 
-        SemanticModel model = owningCompilation.GetSemanticModel(syntax.SyntaxTree);
-        IMethodSymbol canonicalTarget = (model.GetDeclaredSymbol(syntax) as IMethodSymbol ?? target).OriginalDefinition;
-        if (!context.ActiveCallStack.Add(canonicalTarget))
+        bool isLeft = ReferenceEquals(bin.LeftOperand, current);
+        IOperation other = isLeft ? bin.RightOperand : bin.LeftOperand;
+        if (other.ConstantValue is not { HasValue: true, Value: not null } constVal)
         {
-            throw new NotSupportedException($"Recursive call to '{target.ContainingType.Name}.{target.Name}' is not supported without a termination measure.");
+            return false;
         }
 
-        try
+        if (constVal.Value is not (int or long or short or sbyte or byte or ushort or uint))
         {
-            IOperation? calleeOp = model.GetOperation(syntax);
-            if (calleeOp is null)
-            {
-                throw new NotSupportedException($"Unable to inspect Roslyn IOperation for cross-core callee '{target.Name}'.");
-            }
-
-            ImmutableDictionary<string, LoweredValue>.Builder calleeEnv =
-                ImmutableDictionary.CreateBuilder<string, LoweredValue>(StringComparer.Ordinal);
-            foreach (IArgumentOperation arg in invocation.Arguments)
-            {
-                if (arg.Parameter is not null)
-                {
-                    calleeEnv[arg.Parameter.Name] = lowerExpr(arg.Value);
-                }
-            }
-
-            return CSharpBodyLowerer.LowerMethodBody(
-                canonicalTarget,
-                calleeOp,
-                context.WithCompilation(owningCompilation),
-                calleeEnv.ToImmutable(),
-                pathCondition);
-        }
-        finally
-        {
-            context.ActiveCallStack.Remove(canonicalTarget);
-        }
-    }
-
-    private static Compilation? ResolveOwningCompilation(Compilation root, SyntaxTree targetTree)
-    {
-        var visited = new HashSet<Compilation>(ReferenceEqualityComparer.Instance);
-        var queue = new Queue<Compilation>();
-        visited.Add(root);
-        queue.Enqueue(root);
-
-        while (queue.Count > 0)
-        {
-            Compilation current = queue.Dequeue();
-            if (current.ContainsSyntaxTree(targetTree))
-            {
-                return current;
-            }
-
-            foreach (MetadataReference reference in current.References)
-            {
-                if (reference is CompilationReference compRef && visited.Add(compRef.Compilation))
-                {
-                    queue.Enqueue(compRef.Compilation);
-                }
-            }
+            return false;
         }
 
-        return null;
+        long number = Convert.ToInt64(constVal.Value, System.Globalization.CultureInfo.InvariantCulture);
+        ContractBinaryOp? op = bin.OperatorKind switch
+        {
+            BinaryOperatorKind.Equals => ContractBinaryOp.Equal,
+            BinaryOperatorKind.NotEquals => ContractBinaryOp.NotEqual,
+            BinaryOperatorKind.LessThan => ContractBinaryOp.LessThan,
+            BinaryOperatorKind.LessThanOrEqual => ContractBinaryOp.LessOrEqual,
+            BinaryOperatorKind.GreaterThan => ContractBinaryOp.GreaterThan,
+            BinaryOperatorKind.GreaterThanOrEqual => ContractBinaryOp.GreaterOrEqual,
+            _ => null,
+        };
+        return op is ContractBinaryOp mapped && SmtStringHelper.IsLengthEmptinessInvariant(mapped, number, isLeft);
     }
 }

@@ -26,7 +26,7 @@ internal static class FloorplanGuide
     public const string SpecSection = """
         # Floorplan Spec Format (`*.cs.v.md`)
 
-        Floorplan `*.cs.v.md` specifications implement VerifiedMark Core v0.1 (Level 2) and the canonical .NET / C# Profile (`verifiedmark-dotnet/0.1`):
+        Floorplan `*.cs.v.md` specifications implement VerifiedMark Core v0.2 and the canonical .NET / C# Profile (`verifiedmark-dotnet/0.2`):
 
         ```markdown
         # Orders/RefundRules
@@ -55,13 +55,13 @@ internal static class FloorplanGuide
         - `## Permissions` declares allowed capabilities (`- Only: \`pure\``, or comma-separated capabilities).
         - Optional `## Constants` declares module constants (`- \`MAX_COUNT = 1000\``) substituted into contracts, invariants, and fuzz properties.
         - Optional `## Invariants` declares type-bound structural invariants (`- \`Counter\`: \`0 <= Value <= MAX_COUNT\``) automatically assumed on entry and proved on exit by Z3.
-        - Optional `## Limits` declares verification bounds (`- Overflow: checked | unbounded | bv32 | bv64`).
-        - Optional `## States`, `## State Machine`, or per-function `#### State Machine` declares Mermaid `stateDiagram-v2` finite state machines (with optional `- Verify: \`MethodName\`` and `- Terminal check: \`IsTerminal\``), exhaustively checked via Z3.
+        - Optional `## Limits` declares verification bounds (`- Overflow: checked | unbounded | bv`).
+        - Optional `## State Machine` or per-function `#### State Machine` declares Mermaid `stateDiagram-v2` finite state machines (with optional `- Verify: \`MethodName\`` and `- Terminal check: \`IsTerminal\``), exhaustively checked via Z3.
         - Optional `#### Fuzz (N runs, \`x\`: int(lo..=hi))` declares deterministic property-based fuzz tests with endpoint coverage and concrete witness reporting.
         - Optional `#### Scenario: <label>` declares multi-step stateful virtual-host scenarios (`Given db/fs/http/seed`, `When fn(...)`, `Then returns/stdout/db/fs/http`) executed inside Faultline's deterministic `SimWorld` against `[FloorplanSpec]` types (injecting `Floorplan.Simulation` capability interfaces + `TimeProvider`).
         - Optional `#### Simulate (N seeds, seed_start: M)` declares multi-seed deterministic chaos sweeps powered by Faultline with an automatic two-run Replay Determinism Gate on the first seed.
         - `## Behavior` lists public operations as `### \`Name(param: type) -> returnType\`` (supporting `int`, `long`, `decimal`, `bool`, `string`, `enum`, and `readonly record struct`).
-        - Contracts use `- Given \`...\``, `- Returns \`...\``, and `- When \`cond\`, returns \`post\`` (or `, then \`post\``), with dotted struct fields (`order.Subtotal`, `result.Total`) and string helpers (`len`, `starts_with`, `ends_with`, `contains`).
+        - Contracts use `- Given \`...\``, `- Returns \`...\``, and `- When \`cond\`, returns \`post\``, with dotted struct fields (`order.Subtotal`, `result.Total`) and string helpers (`len`, `is_empty`, `starts_with`, `ends_with`, `contains`, `is_ascii`, `is_ascii_printable`, `is_ascii_alphanumeric`, `has_control_chars`).
         - Inline Markdown tables directly under `### \`...\`` provide executable examples (including positional `Order(1, 10.00)` and named `Order { Id: 1, Total: 10.00 }` struct literals).
         """;
 
@@ -152,7 +152,7 @@ internal static class FloorplanGuide
             ---
             name: floorplan
             description: >-
-              Author and verify Floorplan VerifiedMark (*.cs.v.md, verifiedmark-dotnet/0.1)
+              Author and verify Floorplan VerifiedMark (*.cs.v.md, verifiedmark-dotnet/0.2)
               specifications and agent-managed *.g.cs implementations in .NET projects using
               dotnet fp and Floorplan Roslyn analyzers.
             ---

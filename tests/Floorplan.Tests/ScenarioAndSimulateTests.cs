@@ -77,7 +77,7 @@ public sealed class ScenarioAndSimulateTests
                 Stateful order payment shell verified on Faultline's deterministic virtual host.
 
                 ## Permissions
-                - Only: `db`, `fs`, `http`, `console`, `clock`, `rng`
+                - Only: `db`, `fs`, `http`, `io`, `clock`, `rng`
 
                 ## Behavior
 
@@ -198,7 +198,7 @@ public sealed class ScenarioAndSimulateTests
                 # Orders/FailShell
 
                 ## Permissions
-                - Only: `db`, `fs`, `http`, `console`
+                - Only: `db`, `fs`, `http`, `io`
 
                 ## Behavior
 
@@ -325,7 +325,7 @@ public sealed class ScenarioAndSimulateTests
                 Deterministic multi-seed consensus simulation.
 
                 ## Permissions
-                - Only: `rng`, `clock`, `db`, `fs`, `console`
+                - Only: `rng`, `clock`, `db`, `fs`, `io`
 
                 ## Behavior
 
@@ -399,7 +399,8 @@ public sealed class ScenarioAndSimulateTests
             using (JsonDocument failDoc = JsonDocument.Parse(failJson))
             {
                 Assert.Equal("simulate", failDoc.RootElement.GetProperty("stage").GetString());
-                JsonElement witness = failDoc.RootElement.GetProperty("witness");
+                Assert.False(failDoc.RootElement.TryGetProperty("witness", out _));
+                JsonElement witness = failDoc.RootElement.GetProperty("diagnostics")[0].GetProperty("witness");
                 Assert.Equal("simulate", witness.GetProperty("kind").GetString());
                 Assert.Equal(107UL, witness.GetProperty("seed").GetUInt64());
             }
@@ -548,7 +549,7 @@ public sealed class ScenarioAndSimulateTests
                 # Demo/VoidShell
 
                 ## Permissions
-                - Only: `fs`, `console`, `rng`
+                - Only: `fs`, `io`, `rng`
 
                 ## Behavior
 
@@ -647,7 +648,7 @@ public sealed class ScenarioAndSimulateTests
                 # Demo/NestedShell
 
                 ## Permissions
-                - Only: `db`, `fs`, `http`, `console`, `rng`, `clock`
+                - Only: `db`, `fs`, `http`, `io`, `rng`, `clock`
 
                 ## Behavior
 
@@ -662,7 +663,7 @@ public sealed class ScenarioAndSimulateTests
                 - Then `fs["/tmp/gone.txt"] is absent`
                 - Then `http GET "https://svc.test/ping" was called`
                 - When `DoVoidValueTaskAsync()`
-                - Then `returns == ()`
+                - Then `returns == unit`
                 - When `EchoBytes(b"hi")`
                 - Then `returns == b"hi"`
                 - When `ReturnNull()`
@@ -817,7 +818,7 @@ public sealed class ScenarioAndSimulateTests
                 # Demo/WitnessShell
 
                 ## Permissions
-                - Only: `db`, `fs`, `http`, `console`
+                - Only: `db`, `fs`, `http`, `io`
 
                 ## Behavior
 
@@ -1018,7 +1019,7 @@ public sealed class ScenarioAndSimulateTests
                 # Demo/ResilientLedger
 
                 ## Permissions
-                - Only: `db`, `fs`, `http`, `console`, `clock`, `rng`
+                - Only: `db`, `fs`, `http`, `io`, `clock`, `rng`
 
                 ## Behavior
 

@@ -1,12 +1,12 @@
 # MusicStore/Security/ReceiptChecksum
 
-Deterministic 32-bit two's-complement receipt integrity tag verified in exact Z3 bit-vector (`bv32`) mode.
+Deterministic 32-bit two's-complement receipt integrity tag verified in exact Z3 bit-vector (`bv`) mode.
 
 ## Permissions
 - Only: `pure`
 
 ## Limits
-- Overflow: bv32
+- Overflow: bv
 
 ## Behavior
 

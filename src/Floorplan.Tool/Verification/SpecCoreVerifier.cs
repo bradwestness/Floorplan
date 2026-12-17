@@ -31,7 +31,9 @@ internal static class SpecCoreVerifier
         HashSet<string>? matchedFunctions = null,
         bool skipExamplesAndFsm = false,
         bool suppressInProcessExecution = false,
-        EmittedCoreAssembly? emittedAssembly = null)
+        EmittedCoreAssembly? emittedAssembly = null,
+        IReadOnlyDictionary<string, FloorplanSpec>? workspaceSpecs = null,
+        ulong? seedOverride = null)
     {
         if (functionFilter is { Count: > 0 } && !HasAnyMatchingFunction(spec.Functions, functionFilter))
         {
@@ -108,7 +110,8 @@ internal static class SpecCoreVerifier
                 issues,
                 ref cached,
                 constants,
-                invariants);
+                invariants,
+                workspaceSpecs);
 
             if (!skipExamplesAndFsm)
             {
@@ -124,7 +127,8 @@ internal static class SpecCoreVerifier
                     ref scenariosPassed,
                     ref simulationsRun,
                     suppressInProcessExecution,
-                    emittedAssembly);
+                    emittedAssembly,
+                    seedOverride);
             }
         }
 
@@ -155,7 +159,8 @@ internal static class SpecCoreVerifier
         ref int scenariosPassed,
         ref int simulationsRun,
         bool suppressInProcessExecution,
-        EmittedCoreAssembly? emittedAssembly)
+        EmittedCoreAssembly? emittedAssembly,
+        ulong? seedOverride = null)
     {
         string typeFullName = CompletenessMethodResolver.GetClrMetadataName(core.Type);
 
@@ -191,7 +196,8 @@ internal static class SpecCoreVerifier
                 fn,
                 spec.Constants,
                 out int executed,
-                emittedAssembly);
+                emittedAssembly,
+                seedOverride);
             foreach (FuzzFailure failure in fuzzFailures)
             {
                 issues.Add(new VerifyIssue(
@@ -216,7 +222,8 @@ internal static class SpecCoreVerifier
             ref scenariosPassed,
             ref simulationsRun,
             suppressInProcessExecution,
-            emittedAssembly);
+            emittedAssembly,
+            seedOverride);
     }
 
     private static int VerifyStateMachinesPerDiagram(

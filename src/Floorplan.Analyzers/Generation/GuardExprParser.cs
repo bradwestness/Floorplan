@@ -87,40 +87,27 @@ internal static class GuardExprParser
 
         private GuardExpr ParseAnd()
         {
-            GuardExpr left = ParseNot();
+            GuardExpr left = ParseEquality();
             while (Match(GuardTokenKind.And))
             {
-                left = new GuardBinaryExpr(GuardBinaryOp.And, left, ParseNot());
+                left = new GuardBinaryExpr(GuardBinaryOp.And, left, ParseEquality());
             }
 
             return left;
         }
 
-        private GuardExpr ParseNot()
-        {
-            int notCount = 0;
-            while (Match(GuardTokenKind.NotKeyword))
-            {
-                notCount++;
-            }
-
-            GuardExpr inner = ParseEquality();
-            for (int i = 0; i < notCount; i++)
-            {
-                inner = new GuardUnaryExpr(GuardUnaryOp.Not, inner);
-            }
-
-            return inner;
-        }
-
         private GuardExpr ParseEquality()
         {
             GuardExpr left = ParseComparison();
-            while (Current.Kind == GuardTokenKind.Eq || Current.Kind == GuardTokenKind.Neq)
+            if (Current.Kind == GuardTokenKind.Eq || Current.Kind == GuardTokenKind.Neq)
             {
                 GuardBinaryOp op = Current.Kind == GuardTokenKind.Eq ? GuardBinaryOp.Equal : GuardBinaryOp.NotEqual;
                 _pos++;
                 left = new GuardBinaryExpr(op, left, ParseComparison());
+                if (Current.Kind == GuardTokenKind.Eq || Current.Kind == GuardTokenKind.Neq)
+                {
+                    throw new FormatException($"Equality operator '{Current.Text}' cannot be chained in Given clauses.");
+                }
             }
 
             return left;
@@ -193,7 +180,7 @@ internal static class GuardExprParser
                 {
                     ops.Add(GuardUnaryOp.Negate);
                 }
-                else if (Match(GuardTokenKind.Bang))
+                else if (Match(GuardTokenKind.NotKeyword))
                 {
                     ops.Add(GuardUnaryOp.Not);
                 }

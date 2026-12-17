@@ -3,7 +3,7 @@ using System.Collections.Immutable;
 namespace Floorplan.Analyzers.Generation;
 
 /// <summary>
-/// Validates VerifiedMark Core v0.1 Level 2 structural constraints inside the <c>netstandard2.0</c>
+/// Validates VerifiedMark Core v0.2 structural constraints inside the <c>netstandard2.0</c>
 /// Roslyn source generator (<c>FP0001</c>): single document-role section (<c>Behavior</c>/<c>Interface</c>/<c>Tests</c>),
 /// <c>## Constants</c> extraction, reserved <c>result</c> parameter/constant name, and safe relative
 /// <c>@file(...)</c> fixture paths.
@@ -145,6 +145,7 @@ internal static class SpecLevel2Validator
         string? requestedMode = MatchPermissionMode(body, out string raw);
         if (requestedMode is null)
         {
+            errors.Add($"Line {lineNumber}: Unrecognized permission directive '{trimmed}'. Expected '- Only:', '- Allow:', '- Deny:', '- Auth:', or '- Tenant:'.");
             return;
         }
 
@@ -153,6 +154,15 @@ internal static class SpecLevel2Validator
         {
             errors.Add($"Line {lineNumber}: Permission directive must declare at least one capability.");
             return;
+        }
+
+        for (int i = 0; i < items.Count; i++)
+        {
+            if (SpecFederationValidator.IsRemovedCapabilityAlias(items[i]))
+            {
+                errors.Add($"Line {lineNumber}: Removed VerifiedMark v0.1 capability alias '{items[i]}' is not allowed in '## Permissions'.");
+                return;
+            }
         }
 
         ApplyPermissionDirective(requestedMode, items, lineNumber, ref declaredPermissionMode, allowed, denied, errors);
@@ -165,15 +175,12 @@ internal static class SpecLevel2Validator
             return "only";
         }
 
-        if (TryStripPrefix(body, "Allow:", out raw) || TryStripPrefix(body, "Allows:", out raw))
+        if (TryStripPrefix(body, "Allow:", out raw))
         {
             return "allow";
         }
 
-        if (TryStripPrefix(body, "Deny:", out raw)
-            || TryStripPrefix(body, "Denies:", out raw)
-            || TryStripPrefix(body, "Forbid:", out raw)
-            || TryStripPrefix(body, "Forbids:", out raw))
+        if (TryStripPrefix(body, "Deny:", out raw))
         {
             return "deny";
         }
@@ -263,7 +270,7 @@ internal static class SpecLevel2Validator
                 ? "role:" + cleaned.Substring(5)
                 : cleaned.ToLowerInvariant();
 
-        bool valid = normalized is "none" or "anonymous" or "authenticated"
+        bool valid = normalized is "none" or "authenticated"
             || (normalized.StartsWith("policy:", StringComparison.Ordinal)
                 && normalized.Length > 7
                 && !normalized.StartsWith("policy: ", StringComparison.Ordinal)
@@ -277,7 +284,7 @@ internal static class SpecLevel2Validator
 
         if (!valid)
         {
-            errors.Add($"Line {lineNumber}: Invalid '- Auth:' value '{normalized}'. Expected one of: none, anonymous, authenticated, policy:<Name>, role:<Name>.");
+            errors.Add($"Line {lineNumber}: Invalid '- Auth:' value '{normalized}'. Expected one of: none, authenticated, policy:<Name>, role:<Name>.");
             return;
         }
 
@@ -297,9 +304,9 @@ internal static class SpecLevel2Validator
         }
 
         string cleaned = raw.Trim().Trim('`').Trim().ToLowerInvariant();
-        if (cleaned is not ("none" or "optional" or "required"))
+        if (cleaned is not ("none" or "required"))
         {
-            errors.Add($"Line {lineNumber}: Invalid '- Tenant:' value '{cleaned}'. Expected one of: none, optional, required.");
+            errors.Add($"Line {lineNumber}: Invalid '- Tenant:' value '{cleaned}'. Expected one of: none, required.");
             return;
         }
 
@@ -318,9 +325,13 @@ internal static class SpecLevel2Validator
         }
 
         string body = trimmed.Substring(2).TrimStart();
-        if (!TryStripPrefix(body, "Overflow:", out string raw)
-            && !TryStripPrefix(body, "SMT mode:", out raw)
-            && !TryStripPrefix(body, "Arithmetic:", out raw))
+        if (TryStripPrefix(body, "SMT mode:", out _) || TryStripPrefix(body, "Arithmetic:", out _))
+        {
+            errors.Add($"Line {lineNumber}: Removed VerifiedMark v0.1 overflow directive alias ('SMT mode:' / 'Arithmetic:') in '## Limits'; use '- Overflow: unbounded | checked | bv'.");
+            return;
+        }
+
+        if (!TryStripPrefix(body, "Overflow:", out string raw))
         {
             return;
         }
@@ -332,9 +343,9 @@ internal static class SpecLevel2Validator
         }
 
         string cleaned = raw.Trim().Trim('`').Trim().ToLowerInvariant();
-        if (cleaned is not ("unbounded" or "int" or "checked" or "bv32" or "bv64"))
+        if (cleaned is not ("unbounded" or "checked" or "bv"))
         {
-            errors.Add($"Line {lineNumber}: Invalid overflow mode '{cleaned}'. Expected one of: unbounded, int, checked, bv32, bv64.");
+            errors.Add($"Line {lineNumber}: Invalid overflow mode '{cleaned}'. Expected one of: unbounded, checked, bv.");
             return;
         }
 
@@ -460,27 +471,5 @@ internal static class SpecLevel2Validator
         }
     }
 
-    private static bool IsUnsafePath(string path)
-    {
-        if (path.Length == 0
-            || path[0] == ' '
-            || path[path.Length - 1] == ' '
-            || path[0] == '/'
-            || path[0] == '\\'
-            || path.IndexOf("..", StringComparison.Ordinal) >= 0
-            || path.IndexOf(':') >= 0)
-        {
-            return true;
-        }
-
-        for (int i = 0; i < path.Length; i++)
-        {
-            if (char.IsControl(path[i]))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    private static bool IsUnsafePath(string path) => !SpecFederationValidator.IsSafeRelativePath(path, allowParentTraversal: false);
 }

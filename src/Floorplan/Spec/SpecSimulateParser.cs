@@ -3,7 +3,7 @@ using System.Globalization;
 namespace Floorplan.Spec;
 
 /// <summary>
-/// Parses VerifiedMark Core v0.1 Level 2 <c>#### Simulate (N seeds, seed_start: M)</c> headers
+/// Parses VerifiedMark Core v0.2 <c>#### Simulate (N seeds, seed_start: M)</c> headers
 /// and property assertion lines.
 /// </summary>
 internal static class SpecSimulateParser

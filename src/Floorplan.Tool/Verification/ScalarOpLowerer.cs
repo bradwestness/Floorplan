@@ -8,7 +8,7 @@ namespace Floorplan.Tool.Verification;
 
 /// <summary>
 /// Lowers scalar C# literals, conversions, unary operators, and binary/bitwise operators to SMT-LIB2 terms
-/// while supporting unbounded, checked, and fixed-width bit-vector (<c>bv32</c>/<c>bv64</c>) modes.
+/// while supporting unbounded, checked, and fixed-width bit-vector (<c>bv</c>) modes.
 /// </summary>
 internal static class ScalarOpLowerer
 {
@@ -34,11 +34,15 @@ internal static class ScalarOpLowerer
         ITypeSymbol? targetType = null,
         OverflowMode overflowMode = OverflowMode.Unbounded)
     {
-        int bvWidth = BitVecSmt.GetBitWidth(overflowMode);
-        if (bvWidth > 0 && targetType?.TypeKind != TypeKind.Enum)
+        if (BitVecSmt.IsBitVec(overflowMode) && targetType?.TypeKind != TypeKind.Enum)
         {
-            if (StructSmtHelper.IsBitVecScalarType(targetType, overflowMode)
-                || (targetType is null && ((bvWidth == 32 && value is int) || (bvWidth == 64 && value is long))))
+            int bvWidth = StructSmtHelper.GetBitVecWidth(targetType, overflowMode);
+            if (bvWidth == 0 && targetType is null)
+            {
+                bvWidth = value is int ? 32 : value is long ? 64 : 0;
+            }
+
+            if (bvWidth > 0)
             {
                 return BitVecSmt.FormatLiteral(Convert.ToInt64(value, CultureInfo.InvariantCulture), bvWidth);
             }
@@ -79,19 +83,39 @@ internal static class ScalarOpLowerer
                 $"Converting 'decimal' to '{conv.Type?.Name}' is not supported in SMT.");
         }
 
-        int bvWidth = BitVecSmt.GetBitWidth(overflowMode);
-        if (bvWidth > 0)
+        if (BitVecSmt.IsBitVec(overflowMode))
         {
-            if (conv.ConstantValue.HasValue && StructSmtHelper.IsBitVecScalarType(conv.Type, overflowMode))
+            int targetWidth = StructSmtHelper.GetBitVecWidth(conv.Type, overflowMode);
+            if (conv.ConstantValue.HasValue && targetWidth > 0)
             {
                 return LoweredValue.FromScalar(
-                    BitVecSmt.FormatLiteral(Convert.ToInt64(conv.ConstantValue.Value, CultureInfo.InvariantCulture), bvWidth));
+                    BitVecSmt.FormatLiteral(Convert.ToInt64(conv.ConstantValue.Value, CultureInfo.InvariantCulture), targetWidth));
             }
 
             ValidateBitVecConversion(conv, overflowMode);
         }
 
         LoweredValue inner = lowerExpr(conv.Operand);
+        if (BitVecSmt.IsBitVec(overflowMode))
+        {
+            int srcWidth = StructSmtHelper.GetBitVecWidth(conv.Operand.Type, overflowMode);
+            int dstWidth = StructSmtHelper.GetBitVecWidth(conv.Type, overflowMode);
+            if (srcWidth == 32 && dstWidth == 64)
+            {
+                return LoweredValue.FromScalar($"((_ sign_extend 32) {inner.RequireScalar()})");
+            }
+
+            if (srcWidth == 64 && dstWidth == 32)
+            {
+                if (conv.IsChecked)
+                {
+                    OverflowObligations.RecordCheckedShiftNarrowingObligation(context, inner.RequireScalar(), conv.Syntax, pathCondition);
+                }
+
+                return LoweredValue.FromScalar($"((_ extract 31 0) {inner.RequireScalar()})");
+            }
+        }
+
         if (OverflowObligations.IsDecimalType(conv.Type) && !OverflowObligations.IsDecimalType(conv.Operand.Type))
         {
             return LoweredValue.FromScalar($"(to_real {inner.RequireScalar()})");
@@ -126,11 +150,17 @@ internal static class ScalarOpLowerer
                 $"Converting between enum and bit-vector integer ('{conv.Operand.Type?.Name}' -> '{conv.Type?.Name}') is not supported in '{overflowMode}' mode.");
         }
 
-        if (conv.IsChecked && !SymbolEqualityComparer.Default.Equals(conv.Type, conv.Operand.Type))
+        if (conv.IsChecked && !SymbolEqualityComparer.Default.Equals(conv.Type, conv.Operand.Type) && !IsSupportedBitVecWidthConversion(conv.Operand.Type, conv.Type))
         {
             throw new NotSupportedException(
                 $"Checked conversion '{conv.Operand.Type?.Name}' -> '{conv.Type?.Name}' is not supported in '{overflowMode}' mode.");
         }
+    }
+
+    private static bool IsSupportedBitVecWidthConversion(ITypeSymbol? source, ITypeSymbol? target)
+    {
+        return (source?.SpecialType, target?.SpecialType) is (SpecialType.System_Int32, SpecialType.System_Int64)
+            or (SpecialType.System_Int64, SpecialType.System_Int32);
     }
 
     public static LoweredValue LowerFieldReference(
@@ -179,7 +209,7 @@ internal static class ScalarOpLowerer
             UnaryOperatorKind.Not => $"(not {inner})",
             UnaryOperatorKind.BitwiseNegation when isBitVec => $"(bvnot {inner})",
             UnaryOperatorKind.BitwiseNegation => throw new NotSupportedException(
-                "Bitwise complement '~' requires bit-vector mode ('Overflow: bv32' or 'Overflow: bv64')."),
+                "Bitwise complement '~' requires bit-vector mode ('Overflow: bv')."),
             _ => throw new NotSupportedException($"Unary operator '{unary.OperatorKind}' is not supported in SMT."),
         };
 
@@ -208,8 +238,13 @@ internal static class ScalarOpLowerer
             StructSmtHelper.ValidateBitVecIntegerType(binary.Type, context.OverflowMode);
         }
 
-        bool isBitVec = StructSmtHelper.IsBitVecScalarType(binary.LeftOperand.Type, context.OverflowMode)
-            || StructSmtHelper.IsBitVecScalarType(binary.Type, context.OverflowMode);
+        int bvWidth = StructSmtHelper.GetBitVecWidth(binary.LeftOperand.Type, context.OverflowMode);
+        if (bvWidth == 0)
+        {
+            bvWidth = StructSmtHelper.GetBitVecWidth(binary.Type, context.OverflowMode);
+        }
+
+        bool isBitVec = bvWidth > 0;
 
         string left = lowerExprWithPath(binary.LeftOperand, pathCondition).RequireScalar();
         string rightPath = binary.OperatorKind switch
@@ -219,11 +254,11 @@ internal static class ScalarOpLowerer
             _ => pathCondition,
         };
         string right = isShift
-            ? LowerShiftCount(binary.RightOperand, lowerExprWithPath, context, rightPath)
+            ? LowerShiftCount(binary.RightOperand, bvWidth, lowerExprWithPath, context, rightPath)
             : lowerExprWithPath(binary.RightOperand, rightPath).RequireScalar();
 
         string result = isBitVec
-            ? LowerBitVecBinary(binary.OperatorKind, left, right, BitVecSmt.GetBitWidth(context.OverflowMode))
+            ? LowerBitVecBinary(binary.OperatorKind, left, right, bvWidth)
             : LowerNonBitVecBinary(binary, left, right);
 
         OverflowObligations.RecordBinaryObligations(context, binary, left, right, result, pathCondition);
@@ -239,14 +274,14 @@ internal static class ScalarOpLowerer
 
     private static string LowerShiftCount(
         IOperation rightOperand,
+        int width,
         Func<IOperation, string, LoweredValue> lowerExprWithPath,
         LoweringContext context,
         string pathCondition)
     {
-        int width = BitVecSmt.GetBitWidth(context.OverflowMode);
         if (width == 0)
         {
-            throw new NotSupportedException("Bitwise shift operators require bit-vector mode ('Overflow: bv32' or 'Overflow: bv64').");
+            throw new NotSupportedException("Bitwise shift operators require bit-vector mode ('Overflow: bv').");
         }
 
         IOperation unwrapped = rightOperand;
@@ -269,6 +304,12 @@ internal static class ScalarOpLowerer
             }
 
             return inner64;
+        }
+
+        if (width == 64 && unwrapped.Type?.SpecialType == SpecialType.System_Int32)
+        {
+            string inner32 = lowerExprWithPath(unwrapped, pathCondition).RequireScalar();
+            return $"((_ zero_extend 32) {inner32})";
         }
 
         StructSmtHelper.ValidateBitVecIntegerType(unwrapped.Type, context.OverflowMode);
@@ -338,7 +379,7 @@ internal static class ScalarOpLowerer
             BinaryOperatorKind.Or when isBool => $"(or {left} {right})",
             BinaryOperatorKind.ExclusiveOr when isBool => $"(xor {left} {right})",
             BinaryOperatorKind.And or BinaryOperatorKind.Or or BinaryOperatorKind.ExclusiveOr =>
-                throw new NotSupportedException($"Bitwise operator '{operatorKind}' requires bit-vector mode ('Overflow: bv32' or 'Overflow: bv64')."),
+                throw new NotSupportedException($"Bitwise operator '{operatorKind}' requires bit-vector mode ('Overflow: bv')."),
             _ => throw new NotSupportedException($"Binary operator '{operatorKind}' is not supported in SMT."),
         };
     }

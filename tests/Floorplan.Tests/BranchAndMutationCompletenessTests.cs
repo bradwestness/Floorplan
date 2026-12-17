@@ -223,7 +223,7 @@ public sealed class BranchAndMutationCompletenessTests
                 # Demo/NotifyShell
 
                 ## Permissions
-                - Only: `db`, `console`
+                - Only: `db`, `io`
 
                 ## Behavior
 
@@ -282,7 +282,7 @@ public sealed class BranchAndMutationCompletenessTests
             Assert.Contains("branch(es) covered (100%)", output, StringComparison.Ordinal);
             Assert.Contains("mutant(s) killed (100%)", output, StringComparison.Ordinal);
 
-            // JSON output with --completeness emits valid verifiedmark-report/0.1 JSON with extensions telemetry.
+            // JSON output with --completeness emits valid verifiedmark-report/0.2 JSON with summary telemetry.
             using var jsonOut = new StringWriter();
             using var jsonErr = new StringWriter();
             int jsonCode = await VerifyCommand.RunAsync(
@@ -293,10 +293,15 @@ public sealed class BranchAndMutationCompletenessTests
             Assert.Equal(0, jsonCode);
             using JsonDocument doc = JsonDocument.Parse(jsonOut.ToString());
             Assert.True(doc.RootElement.GetProperty("passed").GetBoolean());
-            Assert.Equal("verifiedmark-report/0.1", doc.RootElement.GetProperty("schema_version").GetString());
-            JsonElement extensions = doc.RootElement.GetProperty("extensions");
-            Assert.Equal(100, extensions.GetProperty("branch_coverage").GetProperty("percent").GetInt32());
-            Assert.Equal(100, extensions.GetProperty("mutation_completeness").GetProperty("percent").GetInt32());
+            Assert.Equal("verifiedmark-report/0.2", doc.RootElement.GetProperty("schema_version").GetString());
+            Assert.False(doc.RootElement.TryGetProperty("witness", out _));
+            JsonElement summary = doc.RootElement.GetProperty("summary");
+            JsonElement branchCov = summary.GetProperty("branch_coverage");
+            Assert.Equal(branchCov.GetProperty("total").GetInt32(), branchCov.GetProperty("count").GetInt32());
+            Assert.False(branchCov.TryGetProperty("percent", out _));
+            JsonElement mutComp = summary.GetProperty("mutation_completeness");
+            Assert.Equal(mutComp.GetProperty("total").GetInt32(), mutComp.GetProperty("count").GetInt32());
+            Assert.False(mutComp.TryGetProperty("percent", out _));
 
             // CLI argument validation for invalid thresholds.
             foreach (string[] badArgs in new[]
@@ -433,7 +438,7 @@ public sealed class BranchAndMutationCompletenessTests
                 # Audit/SwitchPatternRules
 
                 ## Permissions
-                - Only: `console`
+                - Only: `io`
 
                 ## Behavior
 
@@ -488,14 +493,15 @@ public sealed class BranchAndMutationCompletenessTests
             Assert.False(report.Passed);
             Assert.Contains(report.Issues, static i => i.Stage == "branch-coverage" && i.Message.Contains("switch-default", StringComparison.Ordinal));
 
-            // JSON failure report maps branch-coverage stage & witness to schema-valid "scenario".
+            // JSON failure report maps branch-coverage stage & witness to canonical "coverage".
             using var jsonOut = new StringWriter();
             using var jsonErr = new StringWriter();
             int exitCode = await VerifyCommand.RunAsync([dir, "--min-branch-coverage", "100", "--json"], jsonOut, jsonErr, solver);
             Assert.Equal(1, exitCode);
             using JsonDocument doc = JsonDocument.Parse(jsonOut.ToString());
-            Assert.Equal("scenario", doc.RootElement.GetProperty("stage").GetString());
-            Assert.Equal("scenario", doc.RootElement.GetProperty("witness").GetProperty("kind").GetString());
+            Assert.Equal("coverage", doc.RootElement.GetProperty("stage").GetString());
+            Assert.False(doc.RootElement.TryGetProperty("witness", out _));
+            Assert.Equal("coverage", doc.RootElement.GetProperty("diagnostics")[0].GetProperty("witness").GetProperty("kind").GetString());
         }
         finally
         {

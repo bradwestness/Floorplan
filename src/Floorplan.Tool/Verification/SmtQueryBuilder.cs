@@ -50,31 +50,29 @@ internal static class SmtQueryBuilder
 
     public static HashSet<string> CollectRealIdentifiers(IMethodSymbol method)
     {
-        var reals = new HashSet<string>(StringComparer.Ordinal);
-        AddRealIdentifiersForType("result", method.ReturnType, reals);
-        foreach (IParameterSymbol param in method.Parameters)
-        {
-            AddRealIdentifiersForType(param.Name, param.Type, reals);
-        }
-
-        return reals;
+        return CollectIdentifiersByType(method, OverflowObligations.IsDecimalType);
     }
 
-    public static HashSet<string> CollectBitVecIdentifiers(IMethodSymbol method, OverflowMode overflowMode)
+    public static HashSet<string> CollectStringIdentifiers(IMethodSymbol method)
     {
-        var bitVecs = new HashSet<string>(StringComparer.Ordinal);
-        if (BitVecSmt.GetBitWidth(overflowMode) == 0)
+        return CollectIdentifiersByType(method, static t => t.SpecialType == SpecialType.System_String);
+    }
+
+    public static Dictionary<string, int> CollectBitVecWidths(IMethodSymbol method, OverflowMode overflowMode)
+    {
+        var widths = new Dictionary<string, int>(StringComparer.Ordinal);
+        if (!BitVecSmt.IsBitVec(overflowMode))
         {
-            return bitVecs;
+            return widths;
         }
 
-        AddBitVecIdentifiersForType("result", method.ReturnType, overflowMode, bitVecs);
+        AddBitVecWidthsForType("result", method.ReturnType, overflowMode, widths);
         foreach (IParameterSymbol param in method.Parameters)
         {
-            AddBitVecIdentifiersForType(param.Name, param.Type, overflowMode, bitVecs);
+            AddBitVecWidthsForType(param.Name, param.Type, overflowMode, widths);
         }
 
-        return bitVecs;
+        return widths;
     }
 
     public static Dictionary<string, string> CollectNullableUnderlyingTypes(IMethodSymbol method)
@@ -172,11 +170,23 @@ internal static class SmtQueryBuilder
         sb.Append("(assert (= result ").Append(loweredBody.RequireScalar()).AppendLine("))");
     }
 
-    private static void AddRealIdentifiersForType(string name, ITypeSymbol type, HashSet<string> reals)
+    private static HashSet<string> CollectIdentifiersByType(IMethodSymbol method, Func<ITypeSymbol, bool> predicate)
     {
-        if (OverflowObligations.IsDecimalType(type))
+        var matches = new HashSet<string>(StringComparer.Ordinal);
+        AddMatchingIdentifiersForType("result", method.ReturnType, predicate, matches);
+        foreach (IParameterSymbol param in method.Parameters)
         {
-            reals.Add(name);
+            AddMatchingIdentifiersForType(param.Name, param.Type, predicate, matches);
+        }
+
+        return matches;
+    }
+
+    private static void AddMatchingIdentifiersForType(string name, ITypeSymbol type, Func<ITypeSymbol, bool> predicate, HashSet<string> matches)
+    {
+        if (predicate(type))
+        {
+            matches.Add(name);
             return;
         }
 
@@ -184,23 +194,24 @@ internal static class SmtQueryBuilder
         {
             foreach (StructMemberInfo member in StructSmtHelper.GetScalarMembers(type))
             {
-                if (OverflowObligations.IsDecimalType(member.Type))
+                if (predicate(member.Type))
                 {
-                    reals.Add($"{name}.{member.Name}");
+                    matches.Add($"{name}.{member.Name}");
                 }
             }
         }
     }
 
-    private static void AddBitVecIdentifiersForType(
+    private static void AddBitVecWidthsForType(
         string name,
         ITypeSymbol type,
         OverflowMode overflowMode,
-        HashSet<string> bitVecs)
+        Dictionary<string, int> widths)
     {
-        if (StructSmtHelper.IsBitVecScalarType(type, overflowMode))
+        int width = StructSmtHelper.GetBitVecWidth(type, overflowMode);
+        if (width > 0)
         {
-            bitVecs.Add(name);
+            widths[name] = width;
             return;
         }
 
@@ -208,9 +219,10 @@ internal static class SmtQueryBuilder
         {
             foreach (StructMemberInfo member in StructSmtHelper.GetScalarMembers(type))
             {
-                if (StructSmtHelper.IsBitVecScalarType(member.Type, overflowMode))
+                int memberWidth = StructSmtHelper.GetBitVecWidth(member.Type, overflowMode);
+                if (memberWidth > 0)
                 {
-                    bitVecs.Add($"{name}.{member.Name}");
+                    widths[$"{name}.{member.Name}"] = memberWidth;
                 }
             }
         }

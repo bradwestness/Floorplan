@@ -262,7 +262,7 @@ public sealed class NullableLoweringTests
                 - Only: `pure`
 
                 ## Limits
-                - Overflow: bv32
+                - Overflow: bv
 
                 ## Behavior
 
@@ -677,7 +677,7 @@ public sealed class NullableLoweringTests
                 - Only: `pure`
 
                 ## Limits
-                - Overflow: bv64
+                - Overflow: bv
 
                 ## Behavior
 
@@ -786,7 +786,7 @@ public sealed class NullableLoweringTests
                 - Only: `pure`
 
                 ## Limits
-                - Overflow: bv32
+                - Overflow: bv
 
                 ## Behavior
 

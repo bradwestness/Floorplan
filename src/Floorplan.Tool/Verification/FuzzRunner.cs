@@ -16,7 +16,7 @@ internal sealed record FuzzFailure(
     IReadOnlyDictionary<string, string>? Inputs = null);
 
 /// <summary>
-/// Executes VerifiedMark Level 2 <c>#### Fuzz (N runs, ...)</c> properties deterministically
+/// Executes VerifiedMark <c>#### Fuzz (N runs, ...)</c> properties deterministically
 /// against compiled pure <c>[FloorplanSpec]</c> types with endpoint coverage and concrete witness reporting.
 /// </summary>
 internal static class FuzzRunner
@@ -27,7 +27,8 @@ internal static class FuzzRunner
         SpecFunction specFunction,
         IReadOnlyList<SpecConstant> constants,
         out int runsExecuted,
-        EmittedCoreAssembly? emittedAssembly = null)
+        EmittedCoreAssembly? emittedAssembly = null,
+        ulong? seedOverride = null)
     {
         runsExecuted = 0;
         if (specFunction.FuzzProperties.Count == 0)
@@ -50,7 +51,7 @@ internal static class FuzzRunner
                 return [new FuzzFailure($"Compiled type '{typeFullName}' not found for fuzz execution.")];
             }
 
-            return EvaluateAllProperties(assembly, targetType, specFunction, constants, out runsExecuted);
+            return EvaluateAllProperties(assembly, targetType, specFunction, constants, seedOverride, out runsExecuted);
         }
         finally
         {
@@ -63,6 +64,7 @@ internal static class FuzzRunner
         Type targetType,
         SpecFunction specFunction,
         IReadOnlyList<SpecConstant> constants,
+        ulong? seedOverride,
         out int runsExecuted)
     {
         var failures = new List<FuzzFailure>();
@@ -72,7 +74,7 @@ internal static class FuzzRunner
         for (int propIdx = 0; propIdx < specFunction.FuzzProperties.Count; propIdx++)
         {
             SpecFuzzProperty prop = specFunction.FuzzProperties[propIdx];
-            ulong rawSeed = ComputeDeterministicSeed($"{targetType.FullName}.{specFunction.Name}#{propIdx}");
+            ulong rawSeed = seedOverride ?? ComputeDeterministicSeed($"{targetType.FullName}.{specFunction.Name}#{propIdx}");
             ulong seed = rawSeed == 0 ? 0x9E3779B97F4A7C15UL : rawSeed;
             ulong prng = seed;
 
@@ -172,6 +174,7 @@ internal static class FuzzRunner
                 DecimalLiteralExpr d => d.Value,
                 BoolLiteralExpr b => b.Value,
                 StringLiteralExpr s => s.Value,
+                CharLiteralExpr c => c.Value.ToString(),
                 UnaryContractExpr { Operator: ContractUnaryOp.Negate, Operand: IntLiteralExpr i } => checked(-i.Value),
                 UnaryContractExpr { Operator: ContractUnaryOp.Negate, Operand: DecimalLiteralExpr d } => -d.Value,
                 _ => null,

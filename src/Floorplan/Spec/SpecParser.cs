@@ -1,7 +1,7 @@
 namespace Floorplan.Spec;
 
 /// <summary>
-/// Parses Executable Markdown (<c>*.cs.v.md</c>) Floorplan / VerifiedMark Core v0.1 specifications
+/// Parses Executable Markdown (<c>*.cs.v.md</c>) Floorplan / VerifiedMark Core v0.2 specifications
 /// into a <see cref="FloorplanSpec"/> AST.
 /// </summary>
 public static class SpecParser
@@ -59,7 +59,10 @@ public static class SpecParser
             state.DeniedPermissions,
             state.HasExplicitOverflow,
             state.AuthRequirement,
-            state.TenantRequirement);
+            state.TenantRequirement,
+            state.Implements,
+            state.Imports,
+            state.Bindings);
     }
 
     private static void ProcessLine(SpecParseState state, string rawLine, string trimmed, int lineNumber)
@@ -204,6 +207,15 @@ public static class SpecParser
             case SpecSectionKind.States:
                 SpecLevel2Parser.ParseStateMachineDirective(state, trimmed, lineNumber);
                 break;
+            case SpecSectionKind.Implements:
+                SpecFederationParser.ParseImplementsLine(state, trimmed, lineNumber);
+                break;
+            case SpecSectionKind.Imports:
+                SpecFederationParser.ParseImportLine(state, trimmed, lineNumber);
+                break;
+            case SpecSectionKind.Bindings:
+                SpecFederationParser.ParseBindingLine(state, trimmed, lineNumber);
+                break;
             case SpecSectionKind.ExpectFailure:
                 SpecLevel2Parser.ParseExpectFailureLine(state, trimmed, lineNumber);
                 break;
@@ -213,6 +225,7 @@ public static class SpecParser
                 ParseBehaviorLine(state, trimmed, lineNumber);
                 break;
             case SpecSectionKind.Sequence:
+            case SpecSectionKind.Topology:
             case SpecSectionKind.Other:
                 break;
         }
@@ -251,7 +264,7 @@ public static class SpecParser
             return;
         }
 
-        TryParseContractBullet(state.CurrentFunction, trimmed, lineNumber);
+        SpecDirectiveParser.TryParseContractBullet(state.CurrentFunction, trimmed, lineNumber);
     }
 
     private static SpecFunctionBuilder ParseFunctionHeading(string heading, int lineNumber)
@@ -325,39 +338,7 @@ public static class SpecParser
         return list;
     }
 
-    private static void TryParseContractBullet(SpecFunctionBuilder builder, string trimmed, int lineNumber)
-    {
-        if (TryStripBulletPrefix(trimmed, "When ", out string whenBody) && TryParseWhenThen(whenBody, out string cond, out string post))
-        {
-            builder.Contracts.Add(new SpecContract(SpecContractKind.WhenThen, post, cond, lineNumber));
-            return;
-        }
 
-        if (TryStripBulletPrefix(trimmed, "Given ", out string givenBody) && TryUnwrapBackticks(givenBody, out string givenExpr))
-        {
-            builder.Contracts.Add(new SpecContract(SpecContractKind.Given, givenExpr, null, lineNumber));
-            return;
-        }
-
-        if (TryStripBulletPrefix(trimmed, "Returns ", out string returnsBody) && TryUnwrapBackticks(returnsBody, out string returnsExpr))
-        {
-            builder.Contracts.Add(new SpecContract(SpecContractKind.Returns, returnsExpr, null, lineNumber));
-            return;
-        }
-
-        if (TryStripBulletPrefix(trimmed, "Then ", out string thenBody) && TryUnwrapBackticks(thenBody, out string thenExpr))
-        {
-            string normalized = thenExpr.StartsWith("==", StringComparison.Ordinal)
-                || thenExpr.StartsWith("!=", StringComparison.Ordinal)
-                || thenExpr.StartsWith("<=", StringComparison.Ordinal)
-                || thenExpr.StartsWith(">=", StringComparison.Ordinal)
-                || thenExpr.StartsWith('<')
-                || thenExpr.StartsWith('>')
-                ? $"result {thenExpr}"
-                : thenExpr;
-            builder.Contracts.Add(new SpecContract(SpecContractKind.Returns, normalized, null, lineNumber));
-        }
-    }
 
     internal static bool TryStripBulletPrefix(string line, string keyword, out string remainder)
     {
@@ -377,51 +358,7 @@ public static class SpecParser
         return remainder.Length > 0;
     }
 
-    private static bool TryParseWhenThen(string body, out string condition, out string postcondition)
-    {
-        condition = string.Empty;
-        postcondition = string.Empty;
 
-        if (!body.StartsWith('`'))
-        {
-            return false;
-        }
-
-        int endCond = body.IndexOf('`', 1);
-        if (endCond <= 1)
-        {
-            return false;
-        }
-
-        string afterCond = body[(endCond + 1)..].TrimStart();
-        if (!afterCond.StartsWith(','))
-        {
-            return false;
-        }
-
-        string afterComma = afterCond[1..].TrimStart();
-        string afterKeyword;
-        if (afterComma.StartsWith("then ", StringComparison.Ordinal))
-        {
-            afterKeyword = afterComma[5..].Trim();
-        }
-        else if (afterComma.StartsWith("returns ", StringComparison.Ordinal))
-        {
-            afterKeyword = afterComma[8..].Trim();
-        }
-        else
-        {
-            return false;
-        }
-
-        if (!TryUnwrapBackticks(afterKeyword, out postcondition))
-        {
-            return false;
-        }
-
-        condition = body[1..endCond];
-        return true;
-    }
 
     internal static bool TryUnwrapBackticks(string value, out string inner)
     {
@@ -431,23 +368,38 @@ public static class SpecParser
             return false;
         }
 
-        string candidate = value[1..^1];
-        if (candidate.Contains('`', StringComparison.Ordinal))
+        int ticks = 0;
+        while (ticks < value.Length && value[ticks] == '`')
+        {
+            ticks++;
+        }
+
+        int trailing = 0;
+        while (trailing < value.Length && value[value.Length - 1 - trailing] == '`')
+        {
+            trailing++;
+        }
+
+        if (ticks != trailing || value.Length <= ticks * 2)
         {
             return false;
         }
 
-        inner = candidate;
-        return true;
+        string candidate = value[ticks..^ticks];
+        if ((ticks == 1 && candidate.Contains('`', StringComparison.Ordinal)) || string.IsNullOrWhiteSpace(candidate))
+        {
+            return false;
+        }
+
+        inner = candidate.Length >= 2 && candidate[0] == ' ' && candidate[^1] == ' '
+            ? candidate[1..^1]
+            : candidate;
+        return !string.IsNullOrWhiteSpace(inner);
     }
 
     private static void ParseTableRow(SpecFunctionBuilder builder, string trimmed, int lineNumber)
     {
-        string[] cells = trimmed
-            .Trim('|')
-            .Split('|')
-            .Select(static cell => cell.Trim())
-            .ToArray();
+        string[] cells = SpecTextHelper.SplitTableRow(trimmed);
 
         if (cells.All(IsSeparatorCell))
         {

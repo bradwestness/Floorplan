@@ -129,7 +129,7 @@ public sealed class PermissionsAndEndpointAnalyzerTests
             # Demo/CheckoutShell
 
             ## Permissions
-            - Only: `database`, `time`, `IOrderRepo`
+            - Only: `db`, `clock`, `IOrderRepo`
             """;
 
         string source = """
@@ -208,7 +208,7 @@ public sealed class PermissionsAndEndpointAnalyzerTests
             # Demo/DenyShell
 
             ## Permissions
-            - Allow: `db`, `http`, `console`
+            - Allow: `db`, `http`, `io`
             - Deny: `http`
             """;
 
@@ -406,7 +406,7 @@ public sealed class PermissionsAndEndpointAnalyzerTests
             # Demo/NoConsoleShell
 
             ## Permissions
-            - Deny: `console`
+            - Deny: `io`
             """;
 
         string source = """
@@ -424,7 +424,7 @@ public sealed class PermissionsAndEndpointAnalyzerTests
             [FloorplanCapability]
             public interface IPaymentAlias : IPayments { }
 
-            [FloorplanCapability(Capability = "console")]
+            [FloorplanCapability(Capability = "io")]
             public interface IConsoleCap { }
 
             [FloorplanSpec("FsShell.cs.v.md")]
