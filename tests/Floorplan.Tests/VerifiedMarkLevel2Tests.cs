@@ -165,7 +165,7 @@ public sealed class VerifiedMarkLevel2Tests
 
                 public readonly record struct Counter(int Value);
 
-                [FloorplanCore("CounterRules.cs.v.md")]
+                [FloorplanSpec("CounterRules.cs.v.md")]
                 public static class CounterRules
                 {
                     public static Counter Increment(Counter c, int delta)
@@ -190,7 +190,7 @@ public sealed class VerifiedMarkLevel2Tests
 
                 public readonly record struct Counter(int Value);
 
-                [FloorplanCore("CounterRules.cs.v.md")]
+                [FloorplanSpec("CounterRules.cs.v.md")]
                 public static class CounterRules
                 {
                     public static Counter Increment(Counter c, int delta)
@@ -239,7 +239,7 @@ public sealed class VerifiedMarkLevel2Tests
 
                 namespace Demo;
 
-                [FloorplanCore("BadInv.cs.v.md")]
+                [FloorplanSpec("BadInv.cs.v.md")]
                 public static class BadInv
                 {
                     public static int Identity(int x) => x;
@@ -300,7 +300,7 @@ public sealed class VerifiedMarkLevel2Tests
                 public enum OrderEvent { Authorize, Cancel, Ship }
                 public readonly record struct StepOutcome(bool Accepted, OrderState Next);
 
-                [FloorplanCore("OrderFsm.cs.v.md")]
+                [FloorplanSpec("OrderFsm.cs.v.md")]
                 public static class OrderFsm
                 {
                     public static StepOutcome Step(OrderState state, OrderEvent evt) => (state, evt) switch
@@ -330,7 +330,7 @@ public sealed class VerifiedMarkLevel2Tests
                 public enum OrderEvent { Authorize, Cancel, Ship }
                 public readonly record struct StepOutcome(bool Accepted, OrderState Next);
 
-                [FloorplanCore("OrderFsm.cs.v.md")]
+                [FloorplanSpec("OrderFsm.cs.v.md")]
                 public static class OrderFsm
                 {
                     public static StepOutcome Step(OrderState state, OrderEvent evt) => (state, evt) switch
@@ -390,7 +390,7 @@ public sealed class VerifiedMarkLevel2Tests
 
                 public readonly record struct Counter(int Value);
 
-                [FloorplanCore("Shadow.cs.v.md")]
+                [FloorplanSpec("Shadow.cs.v.md")]
                 public static class Shadow
                 {
                     public static Counter Reset(Counter c, int value) => new Counter(-999);
@@ -430,7 +430,7 @@ public sealed class VerifiedMarkLevel2Tests
 
                 public readonly record struct Counter(int Value);
 
-                [FloorplanCore("Shadow.cs.v.md")]
+                [FloorplanSpec("Shadow.cs.v.md")]
                 public static class Shadow
                 {
                     public static Counter Make(int x) => new Counter(-999);
@@ -502,7 +502,7 @@ public sealed class VerifiedMarkLevel2Tests
                 public enum Color { Red = 0, Green = 1 }
                 public readonly record struct Box(int A, int B);
 
-                [FloorplanCore("FuzzSuite.cs.v.md")]
+                [FloorplanSpec("FuzzSuite.cs.v.md")]
                 public static class FuzzSuite
                 {
                     public static int SafeDiv(int x, int y) => x / y;
@@ -550,7 +550,7 @@ public sealed class VerifiedMarkLevel2Tests
 
         try
         {
-            // H2: Contract-only ## Interface does not fail with missing [FloorplanCore] binding.
+            // H2: Contract-only ## Interface does not fail with missing [FloorplanSpec] binding.
             File.WriteAllText(Path.Combine(tempDir, "Gateway.cs.v.md"), """
                 # Demo/Gateway
 
@@ -593,7 +593,7 @@ public sealed class VerifiedMarkLevel2Tests
 
                 namespace Demo;
 
-                [FloorplanCore("BvNested.cs.v.md")]
+                [FloorplanSpec("BvNested.cs.v.md")]
                 public static class BvNested
                 {
                     public readonly record struct NestedBox(long Count);

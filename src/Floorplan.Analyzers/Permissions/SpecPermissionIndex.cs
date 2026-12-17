@@ -41,6 +41,10 @@ internal sealed class SpecPermissionPolicy
 
     public string? TenantRequirement { get; }
 
+    public bool IsEffectful => Allowed.Count > 0 || string.Equals(Mode, "deny", StringComparison.Ordinal);
+
+    public bool IsPure => !IsEffectful;
+
     public bool IsCapabilityPermitted(IReadOnlyList<string> candidateTokens, out bool explicitlyDenied)
     {
         explicitlyDenied = false;
@@ -55,8 +59,7 @@ internal sealed class SpecPermissionPolicy
             }
         }
 
-        if (string.Equals(Mode, "only", StringComparison.Ordinal)
-            || string.Equals(Mode, "allow", StringComparison.Ordinal))
+        if (!string.Equals(Mode, "deny", StringComparison.Ordinal))
         {
             for (int i = 0; i < expanded.Count; i++)
             {
@@ -107,7 +110,8 @@ internal sealed class SpecPermissionPolicy
 /// </summary>
 internal sealed class SpecPermissionIndex
 {
-    internal const string ShellAttributeName = "Floorplan.FloorplanShellAttribute";
+    internal const string SpecAttributeName = "Floorplan.FloorplanSpecAttribute";
+    internal const string ShellAttributeName = SpecAttributeName;
     internal const string CapabilityAttributeName = "Floorplan.FloorplanCapabilityAttribute";
     private const string SpecPermissionsAttributeName = "Floorplan.FloorplanSpecPermissionsAttribute";
 
@@ -164,6 +168,28 @@ internal sealed class SpecPermissionIndex
         return new SpecPermissionIndex(compilation, additionalEntries, assemblyPolicies);
     }
 
+    public bool IsEffectfulSpec(INamedTypeSymbol type)
+    {
+        return TryResolveForShell(type, out SpecPermissionPolicy? policy, out _, out _) && policy is { IsEffectful: true };
+    }
+
+    public bool IsVerifiedPureSpec(INamedTypeSymbol type)
+    {
+        INamedTypeSymbol? attributed = FindAttributedShellType(type);
+        if (attributed is null)
+        {
+            return false;
+        }
+
+        string? specPath = GetAttributeSpecPath(attributed, SpecAttributeName);
+        if (specPath is null || string.IsNullOrWhiteSpace(specPath))
+        {
+            return true;
+        }
+
+        return TryResolveForShell(type, out SpecPermissionPolicy? policy, out _, out _) && policy is { IsPure: true };
+    }
+
     public bool TryResolveForShell(
         INamedTypeSymbol shellType,
         out SpecPermissionPolicy? policy,
@@ -209,6 +235,11 @@ internal sealed class SpecPermissionIndex
         if (_assemblyPolicies.TryGetValue(attributedShell.ContainingAssembly, out List<SpecPermissionPolicy>? asmList))
         {
             List<SpecPermissionPolicy> asmMatches = FindMatches(asmList, normalizedQuery, fileName);
+            if (asmMatches.Count == 0 && normalizedQuery.IndexOf('/') >= 0)
+            {
+                asmMatches = asmList.Where(p => string.Equals(p.SpecFileName, fileName, StringComparison.OrdinalIgnoreCase)).ToList();
+            }
+
             if (asmMatches.Count == 1)
             {
                 policy = asmMatches[0];
@@ -222,6 +253,7 @@ internal sealed class SpecPermissionIndex
             }
         }
 
+        error = $"governing specification '{trimmedSpec}' was not found in assembly '{attributedShell.ContainingAssembly.Name}' metadata";
         return false;
     }
 

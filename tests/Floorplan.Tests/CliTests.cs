@@ -116,7 +116,7 @@ public sealed class CliTests
 
                 namespace Demo;
 
-                [FloorplanCore("DiscountRules.cs.v.md")]
+                [FloorplanSpec("DiscountRules.cs.v.md")]
                 public static class DiscountRules
                 {
                     public static int Apply(int price, int discount) => price - discount;
@@ -128,7 +128,7 @@ public sealed class CliTests
 
                 namespace Demo;
 
-                [FloorplanShell]
+                [FloorplanSpec]
                 public sealed class CheckoutShell
                 {
                     public int Checkout(int price, int discount)
@@ -183,7 +183,7 @@ public sealed class CliTests
 
                 namespace Demo;
 
-                [FloorplanCore("BrokenGuardRules.cs.v.md")]
+                [FloorplanSpec("BrokenGuardRules.cs.v.md")]
                 public static class BrokenGuardRules
                 {
                     public static bool Check(int x) => x > 0;

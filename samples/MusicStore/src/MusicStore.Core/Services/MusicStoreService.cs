@@ -5,15 +5,15 @@ using MusicStore.Core.Domain;
 using MusicStore.Core.Orders;
 using MusicStore.Core.Security;
 
-namespace MusicStore.Core.Shell;
+namespace MusicStore.Core.Services;
 
 /// <summary>
-/// Capability-confined imperative shell orchestrating checkout, fulfillment, and refunds.
-/// All business decisions delegate to Z3-verified <c>[FloorplanCore]</c> types and
+/// Capability-confined application service orchestrating checkout, fulfillment, and refunds.
+/// All business decisions delegate to pure Z3-verified <c>[FloorplanSpec]</c> types and
 /// source-generated <c>*Guards</c> precondition wrappers.
 /// </summary>
-[FloorplanShell("MusicStoreShell.cs.v.md")]
-public sealed class MusicStoreShell(
+[FloorplanSpec("MusicStoreService.cs.v.md")]
+public sealed class MusicStoreService(
     IAlbumCatalog catalog,
     IOrderRepository orders,
     IPaymentGateway payments,

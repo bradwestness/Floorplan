@@ -1,5 +1,5 @@
 using __AppNs__.Core.Capabilities;
-using __AppNs__.Core.Shell;
+using __AppNs__.Core.Services;
 
 namespace __AppNs__.Web.Infrastructure;
 

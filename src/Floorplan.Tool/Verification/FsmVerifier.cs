@@ -6,7 +6,7 @@ namespace Floorplan.Tool.Verification;
 
 /// <summary>
 /// Exhaustively verifies Mermaid <c>stateDiagram-v2</c> finite state machines against
-/// <c>[FloorplanCore]</c> C# enum transition implementations using Z3.
+/// pure <c>[FloorplanSpec]</c> C# enum transition implementations using Z3.
 /// </summary>
 internal static class FsmVerifier
 {

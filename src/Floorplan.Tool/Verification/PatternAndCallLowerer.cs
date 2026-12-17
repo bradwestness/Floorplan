@@ -8,11 +8,10 @@ namespace Floorplan.Tool.Verification;
 
 /// <summary>
 /// Lowers struct property reads, pure <c>string</c> member operations,
-/// and cross-<c>[FloorplanCore]</c> calls to SMT-LIB2.
+/// and cross-<c>[FloorplanSpec]</c> calls to SMT-LIB2.
 /// </summary>
 internal static class PatternAndCallLowerer
 {
-    private const string CoreAttributeName = "Floorplan.FloorplanCoreAttribute";
 
     public static LoweredValue LowerPropertyReference(
         IPropertyReferenceOperation propRef,
@@ -73,7 +72,7 @@ internal static class PatternAndCallLowerer
             return DecimalRoundLowerer.Lower(invocation, lowerExpr);
         }
 
-        if (target.IsStatic && HasFloorplanCoreAttribute(target.ContainingType))
+        if (target.IsStatic && CoreDiscovery.IsPureFloorplanSpecType(target.ContainingType))
         {
             return InlineFloorplanCoreCall(invocation, target, lowerExpr, context, pathCondition);
         }
@@ -234,23 +233,5 @@ internal static class PatternAndCallLowerer
         }
 
         return null;
-    }
-
-    private static bool HasFloorplanCoreAttribute(INamedTypeSymbol? type)
-    {
-        if (type is null)
-        {
-            return false;
-        }
-
-        foreach (AttributeData attr in type.GetAttributes())
-        {
-            if (string.Equals(attr.AttributeClass?.ToDisplayString(), CoreAttributeName, StringComparison.Ordinal))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

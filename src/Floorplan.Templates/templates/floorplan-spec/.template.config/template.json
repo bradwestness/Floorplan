@@ -9,7 +9,7 @@
   "identity": "Floorplan.Templates.Spec",
   "name": "Floorplan Verified Spec Pair",
   "shortName": "floorplan-spec",
-  "description": "Creates a paired VerifiedMark specification (*.cs.v.md) and agent-managed implementation (*.g.cs) for a [FloorplanCore] or [FloorplanShell].",
+  "description": "Creates a paired VerifiedMark specification (*.cs.v.md) and agent-managed implementation (*.g.cs) using [FloorplanSpec].",
   "sourceName": "RuleName",
   "defaultName": "RuleName",
   "preferDefaultName": true,
@@ -43,28 +43,28 @@
       "datatype": "choice",
       "choices": [
         {
-          "choice": "core",
-          "description": "Pure [FloorplanCore] Z3-verified rule pair"
+          "choice": "pure",
+          "description": "Pure (- Only: pure) Z3-verified [FloorplanSpec] rule pair"
         },
         {
-          "choice": "shell",
-          "description": "Capability-confined [FloorplanShell] orchestration pair"
+          "choice": "service",
+          "description": "Capability-confined [FloorplanSpec] service pair"
         }
       ],
-      "defaultValue": "core",
-      "description": "Whether to scaffold a pure [FloorplanCore] or capability-confined [FloorplanShell] pair."
+      "defaultValue": "pure",
+      "description": "Whether to scaffold a pure (- Only: pure) or capability-confined service [FloorplanSpec] pair."
     }
   },
   "sources": [
     {
-      "source": "./Core",
+      "source": "./Pure",
       "target": "./",
-      "condition": "(kind == 'core')"
+      "condition": "(kind == 'pure')"
     },
     {
-      "source": "./Shell",
+      "source": "./Service",
       "target": "./",
-      "condition": "(kind == 'shell')"
+      "condition": "(kind == 'service')"
     }
   ]
 }

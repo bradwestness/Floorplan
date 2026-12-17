@@ -96,7 +96,7 @@ public sealed class ProofCacheAndFsmTests
 
                 namespace Demo;
 
-                [FloorplanCore("Positive.cs.v.md")]
+                [FloorplanSpec("Positive.cs.v.md")]
                 public static class Positive
                 {
                     public static bool IsPositive(int x) => x > 0;
@@ -298,7 +298,7 @@ public sealed class ProofCacheAndFsmTests
 
                 namespace Orders;
 
-                [FloorplanCore("OrderLifecycle.cs.v.md")]
+                [FloorplanSpec("OrderLifecycle.cs.v.md")]
                 public static class OrderLifecycle
                 {
                     public static bool CanTransition(OrderState from, OrderState to) => (from, to) switch
@@ -368,7 +368,7 @@ public sealed class ProofCacheAndFsmTests
 
                 namespace Signals;
 
-                [FloorplanCore("TrafficLight.cs.v.md")]
+                [FloorplanSpec("TrafficLight.cs.v.md")]
                 public static class TrafficLight
                 {
                     public static bool CanAdvance(LightColor from, LightColor to) => (from, to) switch
@@ -444,7 +444,7 @@ public sealed class ProofCacheAndFsmTests
 
                 public readonly record struct BuggyOutcome(bool Accepted, BuggyState NextState);
 
-                [FloorplanCore("BuggyFsm.cs.v.md")]
+                [FloorplanSpec("BuggyFsm.cs.v.md")]
                 public static class BuggyFsm
                 {
                     // Soundness bug: allows skipping Submitted (Draft -> Paid)
@@ -541,7 +541,7 @@ public sealed class ProofCacheAndFsmTests
 
                 public enum MismatchedEvent { RealEv = 0 }
 
-                [FloorplanCore("EnumMismatch.cs.v.md")]
+                [FloorplanSpec("EnumMismatch.cs.v.md")]
                 public static class EnumMismatch
                 {
                     public static MismatchedState BadTransition(MismatchedState s, MismatchedEvent e) => s;
@@ -578,7 +578,7 @@ public sealed class ProofCacheAndFsmTests
 
                 public enum SingleEv { Tick = 0 }
 
-                [FloorplanCore("BindingIssues.cs.v.md")]
+                [FloorplanSpec("BindingIssues.cs.v.md")]
                 public static class BindingIssues
                 {
                     public static int NotAnFsm(int x) => x;
@@ -637,7 +637,7 @@ public sealed class ProofCacheAndFsmTests
 
                 public enum DoorEvent { Close }
 
-                [FloorplanCore("EventErrors.cs.v.md")]
+                [FloorplanSpec("EventErrors.cs.v.md")]
                 public static class EventErrors
                 {
                     public static DoorState Apply(DoorState s, DoorEvent e) => s;
@@ -670,7 +670,7 @@ public sealed class ProofCacheAndFsmTests
 
                 namespace Graph;
 
-                [FloorplanCore("BadSig.cs.v.md")]
+                [FloorplanSpec("BadSig.cs.v.md")]
                 public static class BadSig
                 {
                     public static int WrongSig(int a, int b) => a + b;

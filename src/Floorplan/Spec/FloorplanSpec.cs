@@ -144,6 +144,14 @@ public sealed record FloorplanSpec(
     /// Gets whether an explicit <c>Overflow</c> mode was declared (or a non-default mode is set).
     /// </summary>
     public bool HasExplicitOverflow { get; init; } = HasExplicitOverflow || Overflow != OverflowMode.Unbounded;
+
+    /// <summary>
+    /// Gets whether this specification declares no external capabilities (pure Z3-provable mode).
+    /// </summary>
+    public bool IsPure => PermissionMode != SpecPermissionMode.Deny
+        && !Permissions.Any(static p =>
+            !string.Equals(p, "pure", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(p, "none", StringComparison.OrdinalIgnoreCase));
 }
 
 /// <summary>

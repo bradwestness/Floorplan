@@ -3,7 +3,7 @@ using Microsoft.CodeAnalysis;
 namespace Floorplan.Analyzers.Generation;
 
 /// <summary>
-/// Represents a discovered <c>[FloorplanCore("...")]</c> type bound to a specification path.
+/// Represents a discovered <c>[FloorplanSpec("...")]</c> type bound to a specification path.
 /// </summary>
 internal sealed class ResolvedCoreBinding
 {
@@ -22,12 +22,12 @@ internal sealed class ResolvedCoreBinding
 }
 
 /// <summary>
-/// Discovers <c>[FloorplanCore]</c> types across the current compilation and referenced assemblies
+/// Discovers <c>[FloorplanSpec]</c> types across the current compilation and referenced assemblies
 /// and matches them deterministically to <c>*.cs.v.md</c> specification files.
 /// </summary>
 internal static class CoreBindingResolver
 {
-    private const string CoreAttributeMetadataName = "Floorplan.FloorplanCoreAttribute";
+    private const string CoreAttributeMetadataName = "Floorplan.FloorplanSpecAttribute";
 
     public static List<ResolvedCoreBinding> DiscoverCores(
         Compilation compilation,

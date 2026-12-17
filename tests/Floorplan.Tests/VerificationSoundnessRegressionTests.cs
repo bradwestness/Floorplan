@@ -40,7 +40,7 @@ public sealed class VerificationSoundnessRegressionTests
 
                 namespace Demo;
 
-                [FloorplanCore("SwitchSoundness.cs.v.md")]
+                [FloorplanSpec("SwitchSoundness.cs.v.md")]
                 public static class SwitchSoundness
                 {
                     public static bool NonExhaustive(int x) => x switch
@@ -115,7 +115,7 @@ public sealed class VerificationSoundnessRegressionTests
 
                 public enum ToggleEvent { Flip }
 
-                [FloorplanCore("Toggle.cs.v.md")]
+                [FloorplanSpec("Toggle.cs.v.md")]
                 public static class Toggle
                 {
                     public static ToggleState Transition(ToggleState state, ToggleEvent ev) => (state, ev) switch
@@ -196,7 +196,7 @@ public sealed class VerificationSoundnessRegressionTests
                     }
                 }
 
-                [FloorplanCore("RecursiveSoundness.cs.v.md")]
+                [FloorplanSpec("RecursiveSoundness.cs.v.md")]
                 public static class RecursiveSoundness
                 {
                     public static bool ExtendedProp(Packet p) => p is { Payload.Length: < 10 };
@@ -270,7 +270,7 @@ public sealed class VerificationSoundnessRegressionTests
 
                 public enum MixedEvent { Pay }
 
-                [FloorplanCore("MixedLabels.cs.v.md")]
+                [FloorplanSpec("MixedLabels.cs.v.md")]
                 public static class MixedLabels
                 {
                     public static MixedState Transition(MixedState s, MixedEvent e) => (s, e) switch
@@ -306,7 +306,7 @@ public sealed class VerificationSoundnessRegressionTests
                     Max = ulong.MaxValue,
                 }
 
-                [FloorplanCore("WideEnum.cs.v.md")]
+                [FloorplanSpec("WideEnum.cs.v.md")]
                 public static class WideEnum
                 {
                     public static bool CanStep(WideState from, WideState to) => from == WideState.Idle && to == WideState.Max;
@@ -367,7 +367,7 @@ public sealed class VerificationSoundnessRegressionTests
 
                 public enum OvEvent { Go }
 
-                [FloorplanCore("OverloadsPass.cs.v.md")]
+                [FloorplanSpec("OverloadsPass.cs.v.md")]
                 public static class OverloadsPass
                 {
                     private static bool IsSame(OvState a, OvState b) => a == b;
@@ -418,7 +418,7 @@ public sealed class VerificationSoundnessRegressionTests
 
                 namespace Demo;
 
-                [FloorplanCore("OverloadsFail.cs.v.md")]
+                [FloorplanSpec("OverloadsFail.cs.v.md")]
                 public static class OverloadsFail
                 {
                     public static bool Check(OvState from, OvState to) => from == OvState.Start && to == OvState.Done;
@@ -678,7 +678,7 @@ public sealed class VerificationSoundnessRegressionTests
                     }
                 }
 
-                [FloorplanCore("ScalarAndTupleSoundness.cs.v.md")]
+                [FloorplanSpec("ScalarAndTupleSoundness.cs.v.md")]
                 public static class ScalarAndTupleSoundness
                 {
                     public static bool TupleExtensionDeconstruct(int a, int b, int c) => (a, b, c) is (10, 5);

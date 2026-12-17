@@ -122,7 +122,7 @@ public sealed class DocGeneratorTests
                 /// int x = OrderRules.ApplyDiscount(100, 10);
                 /// </code>
                 /// </example>
-                [FloorplanCore("BillingRules.cs.v.md")]
+                [FloorplanSpec("BillingRules.cs.v.md")]
                 public partial class OrderRules : IPricer
                 {
                     /// <summary>Maximum discount cap.</summary>
@@ -176,7 +176,7 @@ public sealed class DocGeneratorTests
 
                 /// <!DOCTYPE x [ <!ENTITY bomb "boom"> ]>
                 /// <summary>Shell with DTD comment fallback &amp; capability badge.</summary>
-                [FloorplanShell("OrderShell.cs.v.md")]
+                [FloorplanSpec("OrderShell.cs.v.md")]
                 [FloorplanCapability(Capability = "db")]
                 public sealed class OrderShell
                 {
@@ -372,7 +372,7 @@ public sealed class DocGeneratorTests
                 Assert.Contains("<span>MusicStore.Catalog</span></summary>", msIndex, StringComparison.Ordinal);
                 Assert.Contains("<span>MusicStore.Orders</span></summary>", msIndex, StringComparison.Ordinal);
                 Assert.Contains("<span>MusicStore.Security</span></summary>", msIndex, StringComparison.Ordinal);
-                Assert.Contains("<span>MusicStore.Shell</span></summary>", msIndex, StringComparison.Ordinal);
+                Assert.Contains("<span>MusicStore.Services</span></summary>", msIndex, StringComparison.Ordinal);
 
                 string lifecycleSpec = File.ReadAllText(Path.Combine(musicStoreOut, "spec-musicstore-orders-orderlifecycle.html"));
                 Assert.Contains("stateDiagram-v2", lifecycleSpec, StringComparison.Ordinal);
@@ -453,13 +453,13 @@ public sealed class DocGeneratorTests
             File.WriteAllText(Path.Combine(ordersDir, "OrdersRules.g.cs"), """
                 using Floorplan;
                 namespace Demo.Orders;
-                [FloorplanCore("Rules.cs.v.md")]
+                [FloorplanSpec("Rules.cs.v.md")]
                 public static class OrdersRules { public static int Run(int x) => x; }
                 """);
             File.WriteAllText(Path.Combine(billingDir, "BillingRules.g.cs"), """
                 using Floorplan;
                 namespace Demo.Billing;
-                [FloorplanCore("Rules.cs.v.md")]
+                [FloorplanSpec("Rules.cs.v.md")]
                 public static class BillingRules { public static int Run(int x) => x; }
                 """);
 

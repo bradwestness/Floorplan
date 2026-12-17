@@ -5,7 +5,7 @@ namespace Floorplan.Tool.Verification;
 /// Z3-proved policy rules for <c>&lt;ProjectReference&gt;</c> filtering, host-provided
 /// assembly detection, and topological dependency cycle classification.
 /// </summary>
-[FloorplanCore("ProjectGraphRules.cs.v.md")]
+[FloorplanSpec("ProjectGraphRules.cs.v.md")]
 internal static class ProjectGraphRules
 {
     public static bool IsCompileTimeProjectReference(string outputItemType, string referenceOutputAssembly)

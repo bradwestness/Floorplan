@@ -135,7 +135,7 @@ public sealed class BitVectorOverflowTests
 
                 namespace Crypto;
 
-                [FloorplanCore("BitOps32.cs.v.md")]
+                [FloorplanSpec("BitOps32.cs.v.md")]
                 public static class BitOps32
                 {
                     public static int WrapInc(int x) => x + 1;
@@ -190,7 +190,7 @@ public sealed class BitVectorOverflowTests
 
                 namespace Crypto;
 
-                [FloorplanCore("WrapCounterexample.cs.v.md")]
+                [FloorplanSpec("WrapCounterexample.cs.v.md")]
                 public static class WrapCounterexample
                 {
                     public static int AddWrap(int a, int b) => a + b;
@@ -254,7 +254,7 @@ public sealed class BitVectorOverflowTests
 
                 namespace Crypto;
 
-                [FloorplanCore("BitOps64.cs.v.md")]
+                [FloorplanSpec("BitOps64.cs.v.md")]
                 public static class BitOps64
                 {
                     public static long WrapAdd64(long a, long b) => a + b;
@@ -292,7 +292,7 @@ public sealed class BitVectorOverflowTests
 
                 namespace Crypto;
 
-                [FloorplanCore("BadWidth.cs.v.md")]
+                [FloorplanSpec("BadWidth.cs.v.md")]
                 public static class BadWidth
                 {
                     public static int BadInt(int x) => x + 1;
@@ -349,7 +349,7 @@ public sealed class BitVectorOverflowTests
 
                 namespace Crypto;
 
-                [FloorplanCore("CheckedInBv.cs.v.md")]
+                [FloorplanSpec("CheckedInBv.cs.v.md")]
                 public static class CheckedInBv
                 {
                     public static int AddCheckedUnsafe(int a, int b) => checked(a + b);
@@ -398,7 +398,7 @@ public sealed class BitVectorOverflowTests
 
                     namespace Crypto;
 
-                    [FloorplanCore("ShiftChecked64.cs.v.md")]
+                    [FloorplanSpec("ShiftChecked64.cs.v.md")]
                     public static class ShiftChecked64
                     {
                         public static long ShiftCheckedUnsafe(long x, long n) => x << checked((int)n);
@@ -522,7 +522,7 @@ public sealed class BitVectorOverflowTests
 
                 public enum Mode { A = 0, B = 1 }
 
-                [FloorplanCore("UnsupportedMix.cs.v.md")]
+                [FloorplanSpec("UnsupportedMix.cs.v.md")]
                 public static class UnsupportedMix
                 {
                     public static int StrLen(string s) => s.Length;

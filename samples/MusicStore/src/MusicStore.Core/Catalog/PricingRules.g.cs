@@ -7,7 +7,7 @@ using MusicStore.Core.Domain;
 
 namespace MusicStore.Core.Catalog;
 
-[FloorplanCore("PricingRules.cs.v.md")]
+[FloorplanSpec("PricingRules.cs.v.md")]
 public static class PricingRules
 {
     public static int GetLoyaltyDiscountPercent(LoyaltyTier tier)

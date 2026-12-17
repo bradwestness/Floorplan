@@ -6,7 +6,7 @@ namespace Floorplan.Analyzers.Generation;
 
 /// <summary>
 /// Emits <c>*.Guards.g.cs</c> boundary precondition guard classes (<c>Check*</c>, <c>Ensure*</c>,
-/// <c>Try*</c>, and guarded pass-through methods) from <c>- Given</c> clauses on <c>[FloorplanCore]</c> specs.
+/// <c>Try*</c>, and guarded pass-through methods) from <c>- Given</c> clauses on pure <c>[FloorplanSpec]</c> specs.
 /// </summary>
 internal static class GuardCodeEmitter
 {

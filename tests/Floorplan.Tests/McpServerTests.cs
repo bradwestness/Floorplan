@@ -137,7 +137,7 @@ public sealed class McpServerTests
 
                 namespace Demo;
 
-                [FloorplanCore("MathRules.cs.v.md")]
+                [FloorplanSpec("MathRules.cs.v.md")]
                 public static class MathRules
                 {
                     public static int ClampPositive(int x, int max)
@@ -545,7 +545,7 @@ public sealed class McpServerTests
 
                 namespace Demo;
 
-                [FloorplanCore("Escape.cs.v.md")]
+                [FloorplanSpec("Escape.cs.v.md")]
                 public static class Escape
                 {
                     public static int Touch(int x)
@@ -617,7 +617,7 @@ public sealed class McpServerTests
                 }));
             JsonNode? ifaceReport = ifaceRes?["result"]?["structuredContent"];
             Assert.False(ifaceReport?["passed"]?.GetValue<bool>());
-            Assert.Contains("no [FloorplanCore] implementation", ifaceReport?["diagnostics"]?[0]?["message"]?.GetValue<string>(), StringComparison.Ordinal);
+            Assert.Contains("no pure [FloorplanSpec] implementation", ifaceReport?["diagnostics"]?[0]?["message"]?.GetValue<string>(), StringComparison.Ordinal);
         }
         finally
         {
@@ -758,7 +758,7 @@ public sealed class McpServerTests
 
                 namespace Demo;
 
-                [FloorplanCore("ExplicitUnbounded.cs.v.md")]
+                [FloorplanSpec("ExplicitUnbounded.cs.v.md")]
                 public static class ExplicitUnbounded
                 {
                     public static int Inc(int x) => x + 1;
@@ -785,7 +785,7 @@ public sealed class McpServerTests
 
                 namespace Demo;
 
-                [FloorplanCore("ImplicitOverflow.cs.v.md")]
+                [FloorplanSpec("ImplicitOverflow.cs.v.md")]
                 public static class ImplicitOverflow
                 {
                     public static int Inc(int x) => x + 1;
@@ -851,7 +851,7 @@ public sealed class McpServerTests
 
                 namespace Demo;
 
-                [FloorplanCore("PassFuzz.cs.v.md")]
+                [FloorplanSpec("PassFuzz.cs.v.md")]
                 public static class PassFuzz
                 {
                     public static int Twice(int x) => x * 2;
@@ -893,7 +893,7 @@ public sealed class McpServerTests
 
                 namespace Demo;
 
-                [FloorplanCore("FailFuzz.cs.v.md")]
+                [FloorplanSpec("FailFuzz.cs.v.md")]
                 public static class FailFuzz
                 {
                     public static int Twice(int x) => x * 2;
@@ -944,7 +944,7 @@ public sealed class McpServerTests
 
                 namespace Demo;
 
-                [FloorplanCore("FailExample.cs.v.md")]
+                [FloorplanSpec("FailExample.cs.v.md")]
                 public static class FailExample
                 {
                     public static int Twice(int x) => x * 2;
@@ -989,7 +989,7 @@ public sealed class McpServerTests
 
                 namespace Demo;
 
-                [FloorplanCore("NullExample.cs.v.md")]
+                [FloorplanSpec("NullExample.cs.v.md")]
                 public static class NullExample
                 {
                     public static string? Normalize(string s) => "";
@@ -1034,7 +1034,7 @@ public sealed class McpServerTests
 
                 namespace Demo;
 
-                [FloorplanCore("BadFuzzType.cs.v.md")]
+                [FloorplanSpec("BadFuzzType.cs.v.md")]
                 public static class BadFuzzType
                 {
                     public static int Id(int x) => x;

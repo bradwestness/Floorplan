@@ -38,7 +38,7 @@ public sealed class ProjectGroupingVerificationTests
             File.WriteAllText(Path.Combine(coreDir, "Domain", "TaxRules.g.cs"), """
                 using Floorplan;
                 namespace Shop.Core.Domain;
-                [FloorplanCore("Domain/TaxRules.cs.v.md")]
+                [FloorplanSpec("Domain/TaxRules.cs.v.md")]
                 public static class TaxRules
                 {
                     public static long AddTax(long amountCents) => amountCents + (amountCents * 10 / 100);
@@ -96,7 +96,7 @@ public sealed class ProjectGroupingVerificationTests
             Directory.CreateDirectory(Path.Combine(tplDir, ".template.config"));
             File.WriteAllText(Path.Combine(tplDir, ".template.config", "template.json"), "{}");
             File.WriteAllText(Path.Combine(tplDir, "Starter.cs.v.md"), "# __Ns__/BrokenTemplate\n## Behavior\n### `Broken(x: int) -> int`\n- Returns `result == x`\n");
-            File.WriteAllText(Path.Combine(tplDir, "Starter.g.cs"), "namespace __Ns__; [FloorplanCore(\"__File__.cs.v.md\")] public static class __Cls__ {}");
+            File.WriteAllText(Path.Combine(tplDir, "Starter.g.cs"), "namespace __Ns__; [FloorplanSpec(\"__File__.cs.v.md\")] public static class __Cls__ {}");
 
             var solver = new Z3Solver(cacheDirectory: null);
             VerifyReport allReport = await CoreProofRunner.VerifyDirectoryAsync(root, solver);
@@ -168,7 +168,7 @@ public sealed class ProjectGroupingVerificationTests
                 using Floorplan;
                 using App.Core.Shared;
                 namespace App.Core.Good;
-                [FloorplanCore("Good/CapRules.cs.v.md")]
+                [FloorplanSpec("Good/CapRules.cs.v.md")]
                 public static class CapRules
                 {
                     public static int Cap(int x) => x > Limit.Max ? Limit.Max : x;
@@ -192,7 +192,7 @@ public sealed class ProjectGroupingVerificationTests
                 using System;
                 using Floorplan;
                 namespace App.Core.Bad;
-                [FloorplanCore("Bad/LeakyRules.cs.v.md")]
+                [FloorplanSpec("Bad/LeakyRules.cs.v.md")]
                 public static class LeakyRules
                 {
                     public static long NowTicks() => DateTime.UtcNow.Ticks;
@@ -242,7 +242,7 @@ public sealed class ProjectGroupingVerificationTests
             File.WriteAllText(Path.Combine(root, "RootRules.g.cs"), """
                 using Floorplan;
                 namespace Root;
-                [FloorplanCore("RootRules.cs.v.md")]
+                [FloorplanSpec("RootRules.cs.v.md")]
                 public static class RootRules
                 {
                     public static int Inc(int x) => x + 1;
@@ -298,7 +298,7 @@ public sealed class ProjectGroupingVerificationTests
             File.WriteAllText(Path.Combine(dotDotDir, "InnerRules.g.cs"), """
                 using Floorplan;
                 namespace Demo;
-                [FloorplanCore("..internal/InnerRules.cs.v.md")]
+                [FloorplanSpec("..internal/InnerRules.cs.v.md")]
                 public static class InnerRules
                 {
                     public static int Keep(int x) => x;
@@ -325,12 +325,12 @@ public sealed class ProjectGroupingVerificationTests
             Assert.True(dotDotReport.Passed, string.Join("\n", dotDotReport.Issues.Select(static i => $"{i.Stage} {i.Target}: {i.Message}")));
             Assert.Equal(1, dotDotReport.SpecsChecked);
 
-            // 4. Rogue [FloorplanCore] file physically inside the targeted subfolder with a misspelled spec name must still fail FP0002.
+            // 4. Rogue [FloorplanSpec] file physically inside the targeted subfolder with a misspelled spec name must still fail FP0002.
             File.WriteAllText(Path.Combine(dotDotDir, "RogueCore.g.cs"), """
                 using System;
                 using Floorplan;
                 namespace Demo;
-                [FloorplanCore("TypoMissing.cs.v.md")]
+                [FloorplanSpec("TypoMissing.cs.v.md")]
                 public static class RogueCore
                 {
                     public static long Leak() => DateTime.UtcNow.Ticks;
@@ -380,7 +380,7 @@ public sealed class ProjectGroupingVerificationTests
         File.WriteAllText(Path.Combine(dir, $"{typeName}.g.cs"), $$"""
             using Floorplan;
             namespace Demo;
-            [FloorplanCore("{{typeName}}.cs.v.md")]
+            [FloorplanSpec("{{typeName}}.cs.v.md")]
             public static class {{typeName}}
             {
                 public static int {{methodName}}(int x) => {{bodyExpr}};

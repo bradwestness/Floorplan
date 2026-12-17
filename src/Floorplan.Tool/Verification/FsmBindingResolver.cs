@@ -17,7 +17,7 @@ internal enum FsmMethodKind
 }
 
 /// <summary>
-/// Resolved binding between a <see cref="SpecStateMachine"/> and a C# method on a <c>[FloorplanCore]</c> type.
+/// Resolved binding between a <see cref="SpecStateMachine"/> and a C# method on a pure <c>[FloorplanSpec]</c> type.
 /// </summary>
 internal sealed record FsmMethodBinding(
     FsmMethodKind Kind,
@@ -29,7 +29,7 @@ internal sealed record FsmMethodBinding(
     string? StateFieldName);
 
 /// <summary>
-/// Resolves <c>[FloorplanCore]</c> methods matching a Mermaid <c>stateDiagram-v2</c>
+/// Resolves pure <c>[FloorplanSpec]</c> methods matching a Mermaid <c>stateDiagram-v2</c>
 /// via explicit <c>- Verify:</c> directives or public signature auto-discovery.
 /// </summary>
 internal static class FsmBindingResolver

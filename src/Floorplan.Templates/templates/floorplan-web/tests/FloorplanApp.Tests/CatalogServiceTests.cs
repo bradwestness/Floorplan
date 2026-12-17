@@ -1,18 +1,18 @@
 using __AppNs__.Core.Capabilities;
 using __AppNs__.Core.Domain;
-using __AppNs__.Core.Shell;
+using __AppNs__.Core.Services;
 
 namespace __AppNs__.Tests;
 
-public sealed class CatalogShellTests
+public sealed class CatalogServiceTests
 {
     [Fact]
     public void QuoteItem_AppliesVerifiedDiscountWithInjectedClock()
     {
         var fixedClock = new FixedTimeProvider(new DateTimeOffset(2026, 1, 15, 12, 0, 0, TimeSpan.Zero));
-        var shell = new CatalogShell(new FakeItemStore(), fixedClock);
+        var service = new CatalogService(new FakeItemStore(), fixedClock);
 
-        QuoteResult? quote = shell.QuoteItem("starter", 20);
+        QuoteResult? quote = service.QuoteItem("starter", 20);
 
         Assert.NotNull(quote);
         Assert.Equal(2000, quote.Value.TotalCents);

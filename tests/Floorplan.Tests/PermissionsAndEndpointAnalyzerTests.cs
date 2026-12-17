@@ -149,13 +149,13 @@ public sealed class PermissionsAndEndpointAnalyzerTests
             [FloorplanCapability(Capability = "http")]
             public interface IPayments { }
 
-            [FloorplanShell]
+            [FloorplanSpec]
             public sealed class UnspeccedPaymentShell(IPayments payments)
             {
                 private readonly IPayments _p = payments;
             }
 
-            [FloorplanShell("CheckoutShell.cs.v.md")]
+            [FloorplanSpec("CheckoutShell.cs.v.md")]
             public sealed class AllowedShell(ICatalog catalog, IOrderRepo orders, TimeProvider clock)
             {
                 private readonly ICatalog _c = catalog;
@@ -164,7 +164,7 @@ public sealed class PermissionsAndEndpointAnalyzerTests
                 public DateTimeOffset Now() => DateTimeOffset.UtcNow;
             }
 
-            [FloorplanShell("CheckoutShell.cs.v.md")]
+            [FloorplanSpec("CheckoutShell.cs.v.md")]
             public sealed class ViolatingShell(IPayments payments, UnspeccedPaymentShell nested)
             {
                 public IPayments Extra { get; set; } = payments;
@@ -179,7 +179,7 @@ public sealed class PermissionsAndEndpointAnalyzerTests
                 }
             }
 
-            [FloorplanShell("MissingShell.cs.v.md")]
+            [FloorplanSpec("MissingShell.cs.v.md")]
             public sealed class MissingSpecShell { }
             """;
 
@@ -231,7 +231,7 @@ public sealed class PermissionsAndEndpointAnalyzerTests
             [FloorplanCapability(Capability = "http")]
             public interface IHttpCap { }
 
-            [FloorplanShell("DenyShell.cs.v.md")]
+            [FloorplanSpec("DenyShell.cs.v.md")]
             public sealed class DenyShell(IRepo repo, IHttpCap http)
             {
                 private readonly IRepo _r = repo;
@@ -239,13 +239,13 @@ public sealed class PermissionsAndEndpointAnalyzerTests
                 public void Log() => Console.WriteLine("ok");
             }
 
-            [FloorplanShell("PureShell.cs.v.md")]
+            [FloorplanSpec("PureShell.cs.v.md")]
             public sealed class PureShell(TimeProvider clock)
             {
                 private readonly TimeProvider _clock = clock;
             }
 
-            [FloorplanShell("Dup.cs.v.md")]
+            [FloorplanSpec("Dup.cs.v.md")]
             public sealed class AmbiguousShell { }
             """;
 
@@ -301,13 +301,13 @@ public sealed class PermissionsAndEndpointAnalyzerTests
             [FloorplanCapability(Capability = "tenant")]
             public interface ITenantContext { int TenantId { get; } }
 
-            [FloorplanShell("AdminShell.cs.v.md")]
+            [FloorplanSpec("AdminShell.cs.v.md")]
             public sealed class AdminShell
             {
                 public int Run(Actor actor, string sku) => actor.TenantId + sku.Length;
             }
 
-            [FloorplanShell("RoleShell.cs.v.md")]
+            [FloorplanSpec("RoleShell.cs.v.md")]
             public sealed class RoleShell
             {
                 public int Audit() => 1;
@@ -427,13 +427,13 @@ public sealed class PermissionsAndEndpointAnalyzerTests
             [FloorplanCapability(Capability = "console")]
             public interface IConsoleCap { }
 
-            [FloorplanShell("FsShell.cs.v.md")]
+            [FloorplanSpec("FsShell.cs.v.md")]
             public sealed class FsShell
             {
                 public string Read(string p) => File.ReadAllText(p);
             }
 
-            [FloorplanShell("PureShell.cs.v.md")]
+            [FloorplanSpec("PureShell.cs.v.md")]
             public class PureBaseShell
             {
                 public IPayments? FieldCap;
@@ -456,13 +456,13 @@ public sealed class PermissionsAndEndpointAnalyzerTests
                 public string Sneak() => File.ReadAllText("secret");
             }
 
-            [FloorplanShell("NoConsoleShell.cs.v.md")]
+            [FloorplanSpec("NoConsoleShell.cs.v.md")]
             public sealed class NoConsoleShell(IConsoleCap cap)
             {
                 private readonly IConsoleCap _c = cap;
             }
 
-            [FloorplanShell("Fake.cs.v.md")]
+            [FloorplanSpec("Fake.cs.v.md")]
             public sealed class SpoofedAssemblyAttrShell { }
             """;
 
@@ -517,7 +517,7 @@ public sealed class PermissionsAndEndpointAnalyzerTests
             public sealed class ConcreteTenantContext : ITenantContext { public int TenantId => 42; }
             public sealed class TrustedService { public int TenantId => 42; }
 
-            [FloorplanShell("AdminShell.cs.v.md")]
+            [FloorplanSpec("AdminShell.cs.v.md")]
             public sealed class AdminShell
             {
                 public int Run(Actor actor, string sku) => actor.TenantId + sku.Length;
@@ -648,13 +648,13 @@ public sealed class PermissionsAndEndpointAnalyzerTests
             [FloorplanCapability(Capability = "http")]
             public interface IHttpCap { }
 
-            [FloorplanShell]
+            [FloorplanSpec]
             public sealed class UnboundedUnspeccedShell { }
 
-            [FloorplanShell("DenyOnly.cs.v.md")]
+            [FloorplanSpec("DenyOnly.cs.v.md")]
             public sealed class DenyOnlyShell { }
 
-            [FloorplanShell("Pure.cs.v.md")]
+            [FloorplanSpec("Pure.cs.v.md")]
             public sealed class TupleAndTransitiveShell(UnboundedUnspeccedShell u, DenyOnlyShell d)
             {
                 private readonly UnboundedUnspeccedShell _u = u;
@@ -665,13 +665,13 @@ public sealed class PermissionsAndEndpointAnalyzerTests
             public sealed record StringTenantDto(string? TenantId, int Value);
             public readonly record struct Actor(int TenantId);
 
-            [FloorplanShell("Admin.cs.v.md")]
+            [FloorplanSpec("Admin.cs.v.md")]
             public sealed class AdminShell
             {
                 public int Run(Actor actor, int v) => actor.TenantId + v;
             }
 
-            [FloorplanShell("Role.cs.v.md")]
+            [FloorplanSpec("Role.cs.v.md")]
             public sealed class RoleShell
             {
                 public int Audit() => 1;
@@ -761,7 +761,7 @@ public sealed class PermissionsAndEndpointAnalyzerTests
 
             namespace Core;
 
-            [FloorplanShell("BillingShell.cs.v.md")]
+            [FloorplanSpec("BillingShell.cs.v.md")]
             public sealed class BillingShell
             {
                 public int Charge(int tenantId, int cents) => tenantId + cents;
@@ -848,13 +848,13 @@ public sealed class PermissionsAndEndpointAnalyzerTests
 
             namespace Core;
 
-            [FloorplanShell("Orders/Workflow.cs.v.md")]
+            [FloorplanSpec("Orders/Workflow.cs.v.md")]
             public sealed class OrderWorkflow
             {
                 public int Run() => 1;
             }
 
-            [FloorplanShell("Billing/Workflow.cs.v.md")]
+            [FloorplanSpec("Billing/Workflow.cs.v.md")]
             public sealed class BillingWorkflow
             {
                 public int Run(int tenantId) => tenantId;
@@ -959,7 +959,7 @@ public sealed class PermissionsAndEndpointAnalyzerTests
                 [FloorplanCapability]
                 public interface IPayments { }
 
-                [FloorplanShell("OrderShell.cs.v.md")]
+                [FloorplanSpec("OrderShell.cs.v.md")]
                 public sealed class OrderShell(IOrders orders, IPayments payments)
                 {
                     private readonly IOrders _o = orders;
@@ -1045,7 +1045,7 @@ public sealed class PermissionsAndEndpointAnalyzerTests
             }
         }
 
-        references.Add(MetadataReference.CreateFromFile(typeof(FloorplanCoreAttribute).Assembly.Location));
+        references.Add(MetadataReference.CreateFromFile(typeof(FloorplanSpecAttribute).Assembly.Location));
         if (extraReferences is not null)
         {
             references.AddRange(extraReferences);

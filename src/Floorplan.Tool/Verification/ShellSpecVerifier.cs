@@ -2,13 +2,12 @@ using Floorplan.Spec;
 using Floorplan.Verification;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.Operations;
 
 namespace Floorplan.Tool.Verification;
 
 /// <summary>
 /// Coordinates Faultline-backed <c>#### Scenario:</c> and <c>#### Simulate</c> verification for
-/// <c>[FloorplanCore]</c> and <c>[FloorplanShell]</c> specifications.
+/// <c>[FloorplanSpec]</c> specifications.
 /// </summary>
 internal static class ShellSpecVerifier
 {
@@ -38,7 +37,7 @@ internal static class ShellSpecVerifier
             "binding",
             specFileName,
             spec.Name,
-            $"No [FloorplanCore(\"{specFileName}\")] implementation found for specification '{specFileName}'."));
+            $"No [FloorplanSpec(\"{specFileName}\")] implementation found for specification '{specFileName}'."));
     }
 
     public static void VerifyShellSpec(
@@ -93,7 +92,7 @@ internal static class ShellSpecVerifier
                     "binding",
                     specFileName,
                     fn.Name,
-                    $"Ambiguous [FloorplanShell] binding for '{fn.Name}' in '{specFileName}': multiple shells declare this method ({string.Join(", ", matchingShells.Select(static s => s.Name))})."));
+                    $"Ambiguous [FloorplanSpec] binding for '{fn.Name}' in '{specFileName}': multiple types declare this method ({string.Join(", ", matchingShells.Select(static s => s.Name))})."));
                 continue;
             }
 
@@ -204,150 +203,5 @@ internal static class ShellSpecVerifier
         }
 
         return false;
-    }
-}
-
-/// <summary>
-/// Scans a <c>[FloorplanShell]</c> type and its transitive in-workspace callees (including
-/// <see cref="CompilationReference"/> dependencies) for unrewritten ambient host API escapes.
-/// </summary>
-internal static class AmbientHostEscapeScanner
-{
-    private static readonly HashSet<string> AmbientHostTypes = new(StringComparer.Ordinal)
-    {
-        "System.IO.File",
-        "System.IO.Directory",
-        "System.IO.FileStream",
-        "System.Net.Http.HttpClient",
-        "System.Diagnostics.Process",
-        "System.Environment",
-        "System.Console",
-    };
-
-    public static bool TryFindDirectAmbientHostEscape(
-        CSharpCompilation compilation,
-        INamedTypeSymbol shellType,
-        out string? detail)
-    {
-        var visitedMembers = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
-        for (INamedTypeSymbol? cur = shellType; cur is not null && cur.SpecialType != SpecialType.System_Object; cur = cur.BaseType)
-        {
-            foreach (SyntaxReference syntaxRef in cur.DeclaringSyntaxReferences)
-            {
-                if (TryFindAmbientEscapeInNode(compilation, syntaxRef.GetSyntax(), visitedMembers, out detail))
-                {
-                    return true;
-                }
-            }
-        }
-
-        detail = null;
-        return false;
-    }
-
-    private static bool TryFindAmbientEscapeInNode(
-        Compilation rootCompilation,
-        SyntaxNode declNode,
-        HashSet<ISymbol> visitedMembers,
-        out string? detail)
-    {
-        Compilation? owner = ResolveCompilationForTree(rootCompilation, declNode.SyntaxTree);
-        if (owner is null)
-        {
-            detail = null;
-            return false;
-        }
-
-        SemanticModel model = owner.GetSemanticModel(declNode.SyntaxTree);
-        foreach (SyntaxNode node in declNode.DescendantNodes())
-        {
-            IOperation? op = model.GetOperation(node);
-            string? escaped = op switch
-            {
-                IInvocationOperation inv => GetAmbientEscapeName(inv.TargetMethod.ContainingType, inv.TargetMethod.Name),
-                IObjectCreationOperation ctor when ctor.Type is not null => GetAmbientEscapeName(ctor.Type, ".ctor"),
-                IMemberReferenceOperation mr => GetAmbientEscapeName(mr.Member.ContainingType, mr.Member.Name),
-                _ => null,
-            };
-            if (escaped is not null)
-            {
-                detail = escaped;
-                return true;
-            }
-
-            if (op is IInvocationOperation calleeInv
-                && calleeInv.TargetMethod.OriginalDefinition is IMethodSymbol targetMethod
-                && targetMethod.DeclaringSyntaxReferences.Length > 0
-                && visitedMembers.Add(targetMethod))
-            {
-                foreach (SyntaxReference calleeRef in targetMethod.DeclaringSyntaxReferences)
-                {
-                    if (TryFindAmbientEscapeInNode(rootCompilation, calleeRef.GetSyntax(), visitedMembers, out detail))
-                    {
-                        return true;
-                    }
-                }
-            }
-        }
-
-        detail = null;
-        return false;
-    }
-
-    private static Compilation? ResolveCompilationForTree(Compilation root, SyntaxTree tree)
-    {
-        var visited = new HashSet<Compilation>(ReferenceEqualityComparer.Instance);
-        var queue = new Queue<Compilation>();
-        visited.Add(root);
-        queue.Enqueue(root);
-        while (queue.Count > 0)
-        {
-            Compilation current = queue.Dequeue();
-            if (current.ContainsSyntaxTree(tree))
-            {
-                return current;
-            }
-
-            foreach (MetadataReference reference in current.References)
-            {
-                if (reference is CompilationReference compRef && visited.Add(compRef.Compilation))
-                {
-                    queue.Enqueue(compRef.Compilation);
-                }
-            }
-        }
-
-        return null;
-    }
-
-    private static string? GetAmbientEscapeName(ITypeSymbol? containingType, string memberName)
-    {
-        if (containingType is null)
-        {
-            return null;
-        }
-
-        string full = containingType.ToDisplayString();
-        if (AmbientHostTypes.Contains(full))
-        {
-            return $"{full}.{memberName}";
-        }
-
-        if ((full is "System.DateTime" or "System.DateTimeOffset") && memberName is "Now" or "UtcNow" or "Today")
-        {
-            return $"{full}.{memberName}";
-        }
-
-        if (full == "System.Random" && memberName is "Shared" or ".ctor")
-        {
-            return $"{full}.{memberName}";
-        }
-
-        if (full == "System.Guid" && memberName is "NewGuid" or "CreateVersion7")
-        {
-            return $"{full}.{memberName}";
-        }
-
-        return null;
     }
 }

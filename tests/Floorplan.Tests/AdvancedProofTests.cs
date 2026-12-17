@@ -45,7 +45,7 @@ public sealed class AdvancedProofTests
 
                 namespace Commerce;
 
-                [FloorplanCore("TaxRules.cs.v.md")]
+                [FloorplanSpec("TaxRules.cs.v.md")]
                 public static class TaxRules
                 {
                     public static decimal ComputeTax(decimal subtotal, decimal rate) => subtotal * rate;
@@ -91,7 +91,7 @@ public sealed class AdvancedProofTests
 
                 namespace Commerce;
 
-                [FloorplanCore("CheckoutRules.cs.v.md")]
+                [FloorplanSpec("CheckoutRules.cs.v.md")]
                 public static class CheckoutRules
                 {
                     public static CheckoutSummary Summarize(OrderSnapshot order, decimal taxRate)
@@ -167,7 +167,7 @@ public sealed class AdvancedProofTests
 
                 namespace MathDemo;
 
-                [FloorplanCore("UnsafeMath.cs.v.md")]
+                [FloorplanSpec("UnsafeMath.cs.v.md")]
                 public static class UnsafeMath
                 {
                     public static int AddUnbounded(int a, int b) => a + b;
@@ -228,7 +228,7 @@ public sealed class AdvancedProofTests
 
                 namespace MathDemo;
 
-                [FloorplanCore("SafeMath.cs.v.md")]
+                [FloorplanSpec("SafeMath.cs.v.md")]
                 public static class SafeMath
                 {
                     public static int SafeAdd(int a, int b) => a + b;
@@ -287,7 +287,7 @@ public sealed class AdvancedProofTests
 
                 namespace Sample;
 
-                [FloorplanCore("Rec.cs.v.md")]
+                [FloorplanSpec("Rec.cs.v.md")]
                 public static class Rec
                 {
                     public static int Loop(int n) => n <= 0 ? 0 : Loop(n - 1);

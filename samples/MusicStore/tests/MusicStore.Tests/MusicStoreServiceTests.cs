@@ -2,16 +2,16 @@ using MusicStore.Core.Catalog;
 using MusicStore.Core.Domain;
 using MusicStore.Core.Orders;
 using MusicStore.Core.Security;
-using MusicStore.Core.Shell;
+using MusicStore.Core.Services;
 using MusicStore.Web.Infrastructure;
 
 namespace MusicStore.Tests;
 
-public sealed class MusicStoreShellTests
+public sealed class MusicStoreServiceTests
 {
     private static readonly DateTimeOffset FixedTimestamp = new(2026, 6, 15, 14, 30, 0, TimeSpan.Zero);
 
-    private static (MusicStoreShell Shell, InMemoryAlbumCatalog Catalog, InMemoryOrderRepository Orders, FakePaymentGateway Payments) CreateStore(
+    private static (MusicStoreService Shell, InMemoryAlbumCatalog Catalog, InMemoryOrderRepository Orders, FakePaymentGateway Payments) CreateStore(
         params AlbumRecord[] albums)
     {
         AlbumRecord[] seed = albums.Length > 0
@@ -26,14 +26,14 @@ public sealed class MusicStoreShellTests
         var orders = new InMemoryOrderRepository();
         var payments = new FakePaymentGateway();
         var clock = new FixedTimeProvider(FixedTimestamp);
-        var shell = new MusicStoreShell(catalog, orders, payments, clock);
+        var shell = new MusicStoreService(catalog, orders, payments, clock);
         return (shell, catalog, orders, payments);
     }
 
     [Fact]
     public void CheckoutAppliesLoyaltyAndVinylPromoReservesStockAndStampsReceipt()
     {
-        (MusicStoreShell shell, InMemoryAlbumCatalog catalog, _, FakePaymentGateway payments) = CreateStore();
+        (MusicStoreService shell, InMemoryAlbumCatalog catalog, _, FakePaymentGateway payments) = CreateStore();
         var actor = new StoreActor(TenantId: 7, IsAdmin: false);
 
         CheckoutOutcome outcome = shell.Checkout(
@@ -62,7 +62,7 @@ public sealed class MusicStoreShellTests
     [Fact]
     public void CheckoutDeclinedPaymentRollsBackInventoryReservation()
     {
-        (MusicStoreShell shell, InMemoryAlbumCatalog catalog, InMemoryOrderRepository orders, FakePaymentGateway payments) = CreateStore();
+        (MusicStoreService shell, InMemoryAlbumCatalog catalog, InMemoryOrderRepository orders, FakePaymentGateway payments) = CreateStore();
         payments.ApproveCharges = false;
 
         CheckoutOutcome outcome = shell.Checkout(
@@ -81,7 +81,7 @@ public sealed class MusicStoreShellTests
     [Fact]
     public void CheckoutRejectsInvalidQuantityOrInsufficientStockViaGeneratedGuards()
     {
-        (MusicStoreShell shell, InMemoryAlbumCatalog catalog, _, FakePaymentGateway payments) = CreateStore();
+        (MusicStoreService shell, InMemoryAlbumCatalog catalog, _, FakePaymentGateway payments) = CreateStore();
         var actor = new StoreActor(1, false);
 
         CheckoutOutcome zeroQty = shell.Checkout(actor, "VINYL-001", 0, LoyaltyTier.Standard, string.Empty);
@@ -96,7 +96,7 @@ public sealed class MusicStoreShellTests
     [Fact]
     public void FulfillmentLifecycleFollowsVerifiedMermaidFsm()
     {
-        (MusicStoreShell shell, _, _, _) = CreateStore();
+        (MusicStoreService shell, _, _, _) = CreateStore();
         var tenant = new StoreActor(3, false);
 
         OrderRecord placed = Assert.IsType<OrderRecord>(
@@ -120,7 +120,7 @@ public sealed class MusicStoreShellTests
     [Fact]
     public void RefundEnforcesTenantIsolationAdminThresholdStateAndRestocksOnFullRefund()
     {
-        (MusicStoreShell shell, InMemoryAlbumCatalog catalog, _, FakePaymentGateway payments) = CreateStore();
+        (MusicStoreService shell, InMemoryAlbumCatalog catalog, _, FakePaymentGateway payments) = CreateStore();
         var regularUser = new StoreActor(TenantId: 5, IsAdmin: false);
         var adminUser = new StoreActor(TenantId: 5, IsAdmin: true);
         var otherTenantAdmin = new StoreActor(TenantId: 6, IsAdmin: true);
@@ -163,7 +163,7 @@ public sealed class MusicStoreShellTests
     [Fact]
     public void TamperedOrderFailsBitVectorReceiptVerification()
     {
-        (MusicStoreShell shell, _, InMemoryOrderRepository orders, _) = CreateStore();
+        (MusicStoreService shell, _, InMemoryOrderRepository orders, _) = CreateStore();
         var actor = new StoreActor(4, true);
 
         OrderRecord order = Assert.IsType<OrderRecord>(
@@ -187,7 +187,7 @@ public sealed class MusicStoreShellTests
     [Fact]
     public void SubCentPricingRoundsCleanlyAndLargeWarehouseRollbackPreservesStock()
     {
-        (MusicStoreShell shell, InMemoryAlbumCatalog catalog, _, FakePaymentGateway payments) = CreateStore(
+        (MusicStoreService shell, InMemoryAlbumCatalog catalog, _, FakePaymentGateway payments) = CreateStore(
             new AlbumRecord("VINYL-ODD", "Bitches Brew", "Miles Davis", 19.99m, 20_000),
             new AlbumRecord("VINYL-HUGE", "Ultra Rare Box", "Various", 200_000.00m, 5));
 

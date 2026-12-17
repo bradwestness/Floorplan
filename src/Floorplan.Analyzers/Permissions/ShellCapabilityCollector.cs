@@ -4,7 +4,7 @@ namespace Floorplan.Analyzers.Permissions;
 
 /// <summary>
 /// Recursively collects required capabilities from types, generic wrappers, arrays, type constraints,
-/// inherited capability interfaces, and transitive <c>[FloorplanShell]</c> dependencies.
+/// inherited capability interfaces, and transitive <c>[FloorplanSpec]</c> dependencies.
 /// </summary>
 internal static class ShellCapabilityCollector
 {
@@ -148,14 +148,12 @@ internal static class ShellCapabilityCollector
         HashSet<ITypeSymbol> visitedTypes,
         HashSet<INamedTypeSymbol> visitedShells)
     {
-        bool parentIsRestricted = string.Equals(parentPolicy.Mode, "only", StringComparison.Ordinal)
-            || string.Equals(parentPolicy.Mode, "allow", StringComparison.Ordinal);
+        bool parentIsRestricted = !string.Equals(parentPolicy.Mode, "deny", StringComparison.Ordinal);
 
         if (index.TryResolveForShell(childShell, out SpecPermissionPolicy? childPolicy, out _, out _)
             && childPolicy is not null)
         {
-            bool childIsAllowlisted = string.Equals(childPolicy.Mode, "only", StringComparison.Ordinal)
-                || string.Equals(childPolicy.Mode, "allow", StringComparison.Ordinal);
+            bool childIsAllowlisted = !string.Equals(childPolicy.Mode, "deny", StringComparison.Ordinal);
 
             if (childIsAllowlisted)
             {
@@ -169,7 +167,7 @@ internal static class ShellCapabilityCollector
                 required.Add((
                     childShell.Name,
                     [],
-                    $"transitive [FloorplanShell] '{childShell.Name}' has unrestricted '{childPolicy.Mode}' permissions in '{childPolicy.SpecFileName}'"));
+                    $"transitive [FloorplanSpec] '{childShell.Name}' has unrestricted '{childPolicy.Mode}' permissions in '{childPolicy.SpecFileName}'"));
             }
         }
         else if (parentIsRestricted)
@@ -188,7 +186,7 @@ internal static class ShellCapabilityCollector
                 required.Add((
                     childShell.Name,
                     [],
-                    $"transitive [FloorplanShell] '{childShell.Name}' has no governing specification to bound its capabilities"));
+                    $"transitive [FloorplanSpec] '{childShell.Name}' has no governing specification to bound its capabilities"));
             }
 
             return;

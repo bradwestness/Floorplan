@@ -122,7 +122,7 @@ public sealed class ScenarioAndSimulateTests
 
                 namespace Orders;
 
-                [FloorplanShell("PaymentShell.cs.v.md")]
+                [FloorplanSpec("PaymentShell.cs.v.md")]
                 public sealed class PaymentShell(
                     IFloorplanKeyValueStore db,
                     IFloorplanFileSystem fs,
@@ -260,7 +260,7 @@ public sealed class ScenarioAndSimulateTests
 
                 namespace Orders;
 
-                [FloorplanShell("FailShell.cs.v.md")]
+                [FloorplanSpec("FailShell.cs.v.md")]
                 public sealed class FailShell(
                     IFloorplanKeyValueStore db,
                     IFloorplanFileSystem fs,
@@ -341,7 +341,7 @@ public sealed class ScenarioAndSimulateTests
 
                 namespace Cluster;
 
-                [FloorplanShell("BrokerShell.cs.v.md")]
+                [FloorplanSpec("BrokerShell.cs.v.md")]
                 public sealed class BrokerShell(
                     IFloorplanRandom random,
                     TimeProvider clock,
@@ -382,7 +382,7 @@ public sealed class ScenarioAndSimulateTests
 
                 namespace Cluster;
 
-                [FloorplanShell("BrokerShell.cs.v.md")]
+                [FloorplanSpec("BrokerShell.cs.v.md")]
                 public sealed class BrokerShell(IFloorplanRandom random)
                 {
                     public int RunRound(int nodes) => random.Seed == 107 ? nodes - 1 : nodes;
@@ -411,7 +411,7 @@ public sealed class ScenarioAndSimulateTests
 
                 namespace Cluster;
 
-                [FloorplanShell("BrokerShell.cs.v.md")]
+                [FloorplanSpec("BrokerShell.cs.v.md")]
                 public sealed class BrokerShell(IFloorplanConsole console)
                 {
                     private static int _counter;
@@ -443,7 +443,7 @@ public sealed class ScenarioAndSimulateTests
         string dir = CreateTempDir();
         try
         {
-            // Pure [FloorplanCore] with both Z3 contract, Scenario, and Simulate
+            // Pure [FloorplanSpec] with both Z3 contract, Scenario, and Simulate
             File.WriteAllText(Path.Combine(dir, "PureRules.cs.v.md"), """
                 # Demo/PureRules
 
@@ -468,7 +468,7 @@ public sealed class ScenarioAndSimulateTests
             File.WriteAllText(Path.Combine(dir, "PureRules.g.cs"), """
                 using Floorplan;
                 namespace Demo;
-                [FloorplanCore("PureRules.cs.v.md")]
+                [FloorplanSpec("PureRules.cs.v.md")]
                 public static class PureRules
                 {
                     public static int DoubleIt(int x) => x * 2;
@@ -503,7 +503,7 @@ public sealed class ScenarioAndSimulateTests
 
                 namespace Demo;
 
-                [FloorplanShell("BadShell.cs.v.md")]
+                [FloorplanSpec("BadShell.cs.v.md")]
                 public sealed class BadShell(IFloorplanHttpClient http)
                 {
                     public string Run() => http.Send("GET", "https://example.test").Body;
@@ -574,7 +574,7 @@ public sealed class ScenarioAndSimulateTests
 
                 namespace Demo;
 
-                [FloorplanShell("VoidShell.cs.v.md")]
+                [FloorplanSpec("VoidShell.cs.v.md")]
                 public sealed class VoidShell(IFloorplanFileSystem fs, IFloorplanConsole console, IFloorplanRandom random)
                 {
                     public async Task TouchAsync()
@@ -620,7 +620,7 @@ public sealed class ScenarioAndSimulateTests
 
                 namespace Demo;
 
-                [FloorplanShell("AmbientFsShell.cs.v.md")]
+                [FloorplanSpec("AmbientFsShell.cs.v.md")]
                 public sealed class AmbientFsShell
                 {
                     public bool Leak() => File.Exists("/etc/hostname");
@@ -676,7 +676,7 @@ public sealed class ScenarioAndSimulateTests
 
                 namespace Demo;
 
-                [FloorplanShell("NestedShell.cs.v.md")]
+                [FloorplanSpec("NestedShell.cs.v.md")]
                 public sealed class HelperComponent(IFloorplanRandom rng, IFloorplanHttpClient http)
                 {
                     public async ValueTask<string> PingAsync()
@@ -690,7 +690,7 @@ public sealed class ScenarioAndSimulateTests
                     }
                 }
 
-                [FloorplanShell("NestedShell.cs.v.md")]
+                [FloorplanSpec("NestedShell.cs.v.md")]
                 public sealed class NestedShell
                 {
                     private readonly HelperComponent _helper;
@@ -875,7 +875,7 @@ public sealed class ScenarioAndSimulateTests
 
                 namespace Demo;
 
-                [FloorplanShell("WitnessShell.cs.v.md")]
+                [FloorplanSpec("WitnessShell.cs.v.md")]
                 public sealed class WitnessShell(IFloorplanHttpClient http, IFloorplanConsole console)
                 {
                     public string Run()
@@ -952,7 +952,7 @@ public sealed class ScenarioAndSimulateTests
 
                 public sealed record CustomRecord(int Code);
 
-                [FloorplanShell("RichSimShell.cs.v.md")]
+                [FloorplanSpec("RichSimShell.cs.v.md")]
                 public sealed class RichSimShell(IFloorplanRandom rng)
                 {
                     public bool CheckAll() => rng.NextInt(0, 10) >= 0;
@@ -991,7 +991,7 @@ public sealed class ScenarioAndSimulateTests
 
                 namespace Demo;
 
-                [FloorplanShell("FailingSimShell.cs.v.md")]
+                [FloorplanSpec("FailingSimShell.cs.v.md")]
                 public sealed class FailingSimShell
                 {
                     public bool Explode() => throw new InvalidOperationException("sim boom");
@@ -1077,7 +1077,7 @@ public sealed class ScenarioAndSimulateTests
 
                 namespace Demo;
 
-                [FloorplanShell("ResilientLedger.cs.v.md")]
+                [FloorplanSpec("ResilientLedger.cs.v.md")]
                 public sealed class ResilientLedger(
                     IFloorplanKeyValueStore db,
                     IFloorplanFileSystem fs,
@@ -1204,7 +1204,7 @@ public sealed class ScenarioAndSimulateTests
         public Guid Value { get; } = unsupported;
     }
 
-    [FloorplanCore]
+    [FloorplanSpec]
     private sealed class CyclicShellFixture
     {
         public CyclicShellFixture(CyclicShellFixture self)

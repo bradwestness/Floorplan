@@ -34,7 +34,7 @@ internal static class CompletenessExecutionHelper
         foreach ((string specPath, FloorplanSpec spec) in parsedSpecs)
         {
             string specFileName = Path.GetFileName(specPath);
-            if (coreMap.TryGetValue(specFileName, out CoreBinding? core))
+            if (coreMap.TryGetValue(specPath, out CoreBinding? core))
             {
                 if (!TypeHasViolatedTree(core.Type, violatedTrees))
                 {
@@ -44,7 +44,7 @@ internal static class CompletenessExecutionHelper
                 continue;
             }
 
-            if (shellMap.TryGetValue(specFileName, out List<INamedTypeSymbol>? shells))
+            if (shellMap.TryGetValue(specPath, out List<INamedTypeSymbol>? shells))
             {
                 foreach (INamedTypeSymbol shell in shells)
                 {

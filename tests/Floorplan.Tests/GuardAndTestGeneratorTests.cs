@@ -56,7 +56,7 @@ public sealed class GuardAndTestGeneratorTests
 
             public readonly record struct OrderInfo(decimal Subtotal, string Code, OrderState State);
 
-            [FloorplanCore("OrderGuards.cs.v.md")]
+            [FloorplanSpec("OrderGuards.cs.v.md")]
             public static class OrderRules
             {
                 public static bool CheckOrder(OrderInfo order, int a, int b, long limit, char tag, bool @class)
@@ -151,7 +151,7 @@ public sealed class GuardAndTestGeneratorTests
 
             internal readonly record struct Ratio(int Num, int Den);
 
-            [FloorplanCore("RatioRules.cs.v.md")]
+            [FloorplanSpec("RatioRules.cs.v.md")]
             public static class RatioRules
             {
                 internal static int Divide(Ratio r) => r.Num / r.Den;
@@ -229,7 +229,7 @@ public sealed class GuardAndTestGeneratorTests
 
             public readonly record struct Summary(decimal Total, bool Discounted);
 
-            [FloorplanCore("Pricing.cs.v.md")]
+            [FloorplanSpec("Pricing.cs.v.md")]
             public static class Pricing
             {
                 public static Summary Quote(Cart cart, long bonus, char code, string tag)
@@ -331,7 +331,7 @@ public sealed class GuardAndTestGeneratorTests
 
             public readonly record struct Box(int Size);
 
-            [FloorplanCore("Broken.cs.v.md")]
+            [FloorplanSpec("Broken.cs.v.md")]
             public static class Broken
             {
                 public static bool BadSyntax(int x) => x > 0;
@@ -402,7 +402,7 @@ public sealed class GuardAndTestGeneratorTests
         var references = new List<MetadataReference>
         {
             MetadataReference.CreateFromFile(typeof(object).Assembly.Location),
-            MetadataReference.CreateFromFile(typeof(FloorplanCoreAttribute).Assembly.Location),
+            MetadataReference.CreateFromFile(typeof(FloorplanSpecAttribute).Assembly.Location),
         };
 
         string runtimeDir = Path.GetDirectoryName(typeof(object).Assembly.Location)!;

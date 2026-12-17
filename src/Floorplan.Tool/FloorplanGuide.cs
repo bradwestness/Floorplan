@@ -58,7 +58,7 @@ internal static class FloorplanGuide
         - Optional `## Limits` declares verification bounds (`- Overflow: checked | unbounded | bv32 | bv64`).
         - Optional `## States`, `## State Machine`, or per-function `#### State Machine` declares Mermaid `stateDiagram-v2` finite state machines (with optional `- Verify: \`MethodName\`` and `- Terminal check: \`IsTerminal\``), exhaustively checked via Z3.
         - Optional `#### Fuzz (N runs, \`x\`: int(lo..=hi))` declares deterministic property-based fuzz tests with endpoint coverage and concrete witness reporting.
-        - Optional `#### Scenario: <label>` declares multi-step stateful virtual-host scenarios (`Given db/fs/http/seed`, `When fn(...)`, `Then returns/stdout/db/fs/http`) executed inside Faultline's deterministic `SimWorld` against `[FloorplanCore]` or `[FloorplanShell]` types (injecting `Floorplan.Simulation` capability interfaces + `TimeProvider`).
+        - Optional `#### Scenario: <label>` declares multi-step stateful virtual-host scenarios (`Given db/fs/http/seed`, `When fn(...)`, `Then returns/stdout/db/fs/http`) executed inside Faultline's deterministic `SimWorld` against `[FloorplanSpec]` types (injecting `Floorplan.Simulation` capability interfaces + `TimeProvider`).
         - Optional `#### Simulate (N seeds, seed_start: M)` declares multi-seed deterministic chaos sweeps powered by Faultline with an automatic two-run Replay Determinism Gate on the first seed.
         - `## Behavior` lists public operations as `### \`Name(param: type) -> returnType\`` (supporting `int`, `long`, `decimal`, `bool`, `string`, `enum`, and `readonly record struct`).
         - Contracts use `- Given \`...\``, `- Returns \`...\``, and `- When \`cond\`, returns \`post\`` (or `, then \`post\``), with dotted struct fields (`order.Subtotal`, `result.Total`) and string helpers (`len`, `starts_with`, `ends_with`, `contains`).
@@ -66,28 +66,29 @@ internal static class FloorplanGuide
         """;
 
     public const string CoreSection = """
-        # Verified Cores, Shells & `*.g.cs` Conventions
+        # Verified Specs, Capabilities & `*.g.cs` Conventions
 
-        - **Recommended Two-Project Layout:** Keep verified `[FloorplanCore]` specs (`*.cs.v.md` / `*.g.cs`), pure value models, `[FloorplanCapability]` interfaces, and `[FloorplanShell]` orchestrators in a dedicated zero-SDK business-logic library (e.g., `MyApp.Core`), and keep DI bootstrapping, HTTP/worker endpoints, and third-party SDK adapters (`Infrastructure/`) in a thin host project (`MyApp.Web` / `MyApp.Host`). `dotnet fp verify .` automatically groups discovered specs by their enclosing `*.csproj` directory so `MyApp.Core` verifies cleanly without pulling web/test projects into the compilation.
+        - **Recommended Two-Project Layout:** Keep verified `[FloorplanSpec]` modules (`*.cs.v.md` / `*.g.cs`), pure value models, `[FloorplanCapability]` interfaces, and capability-confined services in a dedicated zero-SDK business-logic library (e.g., `MyApp.Core`), and keep DI bootstrapping, HTTP/worker endpoints, and third-party SDK adapters (`Infrastructure/`) in a thin host project (`MyApp.Web` / `MyApp.Host`). `dotnet fp verify .` automatically groups discovered specs by their enclosing `*.csproj` directory so `MyApp.Core` verifies cleanly without pulling web/test projects into the compilation.
         - Put generated and agent-authored Floorplan implementations in **`*.g.cs`** files so `.gitattributes` (`*.g.cs linguist-generated=true`) collapses them in human PR diffs, and `Floorplan.Analyzers` automatically nests them underneath sibling `*.cs.v.md` specs in Visual Studio, Rider, and VS Code via MSBuild `<DependentUpon>` (plus `.vscode/settings.json` from `dotnet fp init`).
-        - Mark pure business-rule classes/structs with `[FloorplanCore("RelativeSpec.cs.v.md")]` (Z3-provable value types & other `[FloorplanCore]` types only). `Floorplan.Analyzers` automatically generates companion `<Core>Guards` boundary precondition helpers (`Check*`, `Ensure*`, `Try*`, guarded pass-throughs) from `- Given` clauses, and generates native xUnit `[Fact]` tests from inline Markdown example tables whenever xUnit is referenced.
-        - Mark SDK adapter interfaces with `[FloorplanCapability("RelativeSpec.cs.v.md")]` (implemented by thin human-reviewed `.cs` adapters in `Infrastructure/`).
-        - Mark capability-confined orchestration handlers with `[FloorplanShell("RelativeSpec.cs.v.md")]` (may inject only `[FloorplanCore]`, `[FloorplanCapability]`, `[FloorplanShell]`, or `TimeProvider`).
+        - Mark any spec-governed class or struct with `[FloorplanSpec("RelativeSpec.cs.v.md")]`. The spec's `## Permissions` section is the single source of truth:
+          - Pure specs (`- Only: pure`) are restricted to Z3-provable value types & other pure `[FloorplanSpec]` types, with zero ambient I/O. `Floorplan.Analyzers` automatically generates companion `<Spec>Guards` boundary precondition helpers (`Check*`, `Ensure*`, `Try*`, guarded pass-throughs) from `- Given` clauses, and generates native xUnit `[Fact]` tests from inline Markdown example tables whenever xUnit is referenced.
+          - Capability-confined specs (`- Only: IAlbumCatalog, clock`, `- Allow: db`, `- Deny: http`) may inject only `[FloorplanSpec]`, `[FloorplanCapability]`, `TimeProvider`, or `CancellationToken`, and every injected or ambient capability is checked against `## Permissions`.
+        - Mark SDK adapter interfaces with `[FloorplanCapability("RelativeSpec.cs.v.md")]` (or `[FloorplanCapability(Capability = "db")]`), implemented by thin human-reviewed `.cs` adapters in `Infrastructure/`.
         - Floorplan Roslyn analyzers run with `GeneratedCodeAnalysisFlags.Analyze | ReportDiagnostics`, so `*.g.cs` files are always enforced at compile time.
         - Diagnostics:
           - `FP0001`: Invalid or empty `*.cs.v.md` specification.
-          - `FP0002`: Ambient capability escape (`DateTime.Now`/`UtcNow`, `Console`, `File`, `Directory`, `Environment`, `HttpClient`, `Guid.NewGuid`, `Random.Shared`) inside `[FloorplanCore]`.
-          - `FP0003`: Non-Z3-provable datatype inside `[FloorplanCore]` (use primitives, enums, `readonly record struct`, `ReadOnlySpan<T>`, or other `[FloorplanCore]` types).
-          - `FP0004`: Non-Floorplan dependency injected into `[FloorplanCore]` or `[FloorplanShell]` (wrap SDKs like EF `DbContext` or `HttpClient` behind a `[FloorplanCapability]` interface).
-          - `FP0005`: Per-slice `## Permissions` capability violation on a `[FloorplanShell]` type (missing or denied `[FloorplanCapability]`, `TimeProvider`, transitive shell, or ambient BCL call).
-          - `FP0006`: ASP.NET Core Minimal API or controller endpoint violating a shell spec's `- Auth:` or `- Tenant: required` directive.
+          - `FP0002`: Ambient capability escape (`DateTime.Now`/`UtcNow`, `Console`, `File`, `Directory`, `Environment`, `HttpClient`, `Guid.NewGuid`, `Random.Shared`) inside a pure `[FloorplanSpec]`.
+          - `FP0003`: Non-Z3-provable datatype inside a pure `[FloorplanSpec]` (use primitives, enums, `readonly record struct`, `ReadOnlySpan<T>`, or other pure `[FloorplanSpec]` types).
+          - `FP0004`: Non-Floorplan dependency injected into `[FloorplanSpec]` (wrap SDKs like EF `DbContext` or `HttpClient` behind a `[FloorplanCapability]` interface).
+          - `FP0005`: Per-slice `## Permissions` capability violation on a `[FloorplanSpec]` type (missing or denied `[FloorplanCapability]`, `TimeProvider`, transitive dependency, or ambient BCL call).
+          - `FP0006`: ASP.NET Core Minimal API or controller endpoint violating a spec's `- Auth:` or `- Tenant: required` directive.
         """;
 
     public const string WorkflowSection = """
         # Agent Workflow (`dotnet fp`)
 
         1. Confirm or update the governing `*.cs.v.md` specification first.
-        2. Implement or update the corresponding `*.g.cs` file (`[FloorplanCore]` / `[FloorplanShell]`).
+        2. Implement or update the corresponding `*.g.cs` file (`[FloorplanSpec("...")]`).
         3. Run `dotnet fp verify [dir]` (with optional `--json`, `--overflow`, `--no-cache`, `--cache-dir <dir>`, or `--no-download`) to run Roslyn boundary analyzers (`FP0002`–`FP0004`), Z3 formal proofs (persisted in `.floorplan-cache/`), Mermaid `stateDiagram-v2` FSM verification, and inline Markdown example tables. If `z3` is not on `PATH` (or `FLOORPLAN_Z3`), `dotnet fp` automatically provisions a pinned, SHA-256-verified Z3 binary into `~/.floorplan/tools/z3/` (or run `dotnet fp setup` ahead of time).
         4. Run `dotnet build` and `dotnet test` to verify full compilation and tests.
         5. Run `dotnet fp init --sync` after upgrading `Floorplan.Tool` to refresh `.agents/skills/floorplan/SKILL.md` and the `AGENTS.md` pointer block (add `--mcp` to register `dotnet fp mcp` in `.mcp.json`).
@@ -128,7 +129,7 @@ internal static class FloorplanGuide
 
         namespace FloorplanSample;
 
-        [FloorplanCore("RefundRules.cs.v.md")]
+        [FloorplanSpec("RefundRules.cs.v.md")]
         public static class RefundRules
         {
             public static bool CanRefund(long amountCents, long capturedCents, long refundedCents)

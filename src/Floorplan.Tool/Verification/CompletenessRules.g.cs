@@ -7,7 +7,7 @@ namespace Floorplan.Tool.Verification;
 /// <summary>
 /// Floorplan-verified threshold and percentage rules for branch-coverage and mutation-completeness checks.
 /// </summary>
-[FloorplanCore("CompletenessRules.cs.v.md")]
+[FloorplanSpec("CompletenessRules.cs.v.md")]
 public static class CompletenessRules
 {
     /// <summary>

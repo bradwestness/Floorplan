@@ -20,7 +20,7 @@ public sealed class GuardAndTestAuditRegressionTests
 
             namespace EscapingDemo;
 
-            [FloorplanCore("Escape.cs.v.md")]
+            [FloorplanSpec("Escape.cs.v.md")]
             public static class EscapeRules
             {
                 public static bool Check(int x) => x > 0;
@@ -55,7 +55,7 @@ public sealed class GuardAndTestAuditRegressionTests
 
             public sealed record Customer(string Name);
 
-            [FloorplanCore("NullRules.cs.v.md")]
+            [FloorplanSpec("NullRules.cs.v.md")]
             public static class NullRules
             {
                 public static string? ApplyCoupon(bool hasCoupon, string? coupon, Customer customer, int[] items, int ex, int amount)
@@ -149,7 +149,7 @@ public sealed class GuardAndTestAuditRegressionTests
 
             public readonly record struct CharToken(char Sep, int Count);
 
-            [FloorplanCore("Rich.cs.v.md")]
+            [FloorplanSpec("Rich.cs.v.md")]
             public static class RichRules
             {
                 public static string Describe(InitBox box, Pair pair, CharToken tok, Status status)
@@ -238,7 +238,7 @@ public sealed class GuardAndTestAuditRegressionTests
 
             namespace A.B
             {
-                [FloorplanCore("One.cs.v.md")]
+                [FloorplanSpec("One.cs.v.md")]
                 public static class Rules
                 {
                     public static int Foo(int x) => x;
@@ -249,7 +249,7 @@ public sealed class GuardAndTestAuditRegressionTests
 
             namespace A_B
             {
-                [FloorplanCore("Two.cs.v.md")]
+                [FloorplanSpec("Two.cs.v.md")]
                 public static class Rules
                 {
                     public static int Foo(int x) => x;
@@ -258,7 +258,7 @@ public sealed class GuardAndTestAuditRegressionTests
 
             namespace Generics
             {
-                [FloorplanCore("Generic.cs.v.md")]
+                [FloorplanSpec("Generic.cs.v.md")]
                 public static class Box<T>
                 {
                     public static int Size(int n) => n;
@@ -332,7 +332,7 @@ public sealed class GuardAndTestAuditRegressionTests
             public readonly struct SecretBox { private readonly int _hidden; public SecretBox(int v) => _hidden = v; }
             public readonly record struct Item(int A, int B);
 
-            [FloorplanCore("Invalid.cs.v.md")]
+            [FloorplanSpec("Invalid.cs.v.md")]
             public static class InvalidRules
             {
                 public static int NonBool(int x) => x;
@@ -400,7 +400,7 @@ public sealed class GuardAndTestAuditRegressionTests
 
             namespace IncDemo;
 
-            [FloorplanCore("Inc.cs.v.md")]
+            [FloorplanSpec("Inc.cs.v.md")]
             public static class IncRules
             {
                 public static bool Positive(int x) => x > 0;
@@ -500,7 +500,7 @@ public sealed class GuardAndTestAuditRegressionTests
     [Fact]
     public void Generator_DiscoversReferencedAssemblyCoresResolvesSameArityOverloadsAndCoversEscapeAndModelPaths()
     {
-        // 1) Compile a separate domain library assembly containing a [FloorplanCore] class
+        // 1) Compile a separate domain library assembly containing a [FloorplanSpec] class
         const string libCode = """
             using Floorplan;
 
@@ -509,7 +509,7 @@ public sealed class GuardAndTestAuditRegressionTests
             public interface IOrderBase { int BaseId { get; } }
             public struct FieldStruct { public int X; }
 
-            [FloorplanCore("Domain/Calc.cs.v.md")]
+            [FloorplanSpec("Domain/Calc.cs.v.md")]
             public static class CalcRules
             {
                 public static int Pick(int amount) => amount * 2;
@@ -576,7 +576,7 @@ public sealed class GuardAndTestAuditRegressionTests
 
             namespace EscapeChecks;
 
-            [FloorplanCore("Local.cs.v.md")]
+            [FloorplanSpec("Local.cs.v.md")]
             public static class LocalRules
             {
                 public static void Validate(string s, decimal d, char c) { }
@@ -646,7 +646,7 @@ public sealed class GuardAndTestAuditRegressionTests
             public interface IEntity : IIdentifiable { }
             public readonly record struct Pair(int A, int B);
 
-            [FloorplanCore("Edge.cs.v.md")]
+            [FloorplanSpec("Edge.cs.v.md")]
             public static class EdgeRules
             {
                 public static bool Check(IEntity e, Kind k, Pair p, object o) => e.Id >= 0 && k == Kind.Alpha && p.A >= 0 && o is not null;
@@ -712,7 +712,7 @@ public sealed class GuardAndTestAuditRegressionTests
         var references = new List<MetadataReference>
         {
             MetadataReference.CreateFromFile(typeof(object).Assembly.Location),
-            MetadataReference.CreateFromFile(typeof(FloorplanCoreAttribute).Assembly.Location),
+            MetadataReference.CreateFromFile(typeof(FloorplanSpecAttribute).Assembly.Location),
         };
 
         string runtimeDir = Path.GetDirectoryName(typeof(object).Assembly.Location)!;

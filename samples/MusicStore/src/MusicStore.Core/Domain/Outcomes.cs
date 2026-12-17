@@ -1,7 +1,7 @@
 namespace MusicStore.Core.Domain;
 
 /// <summary>
-/// Result of attempting to place and pay for an album order through <see cref="Shell.MusicStoreShell"/>.
+/// Result of attempting to place and pay for an album order through <see cref="Services.MusicStoreService"/>.
 /// </summary>
 public sealed record CheckoutOutcome(bool Succeeded, OrderRecord? Order, string? FailureReason)
 {

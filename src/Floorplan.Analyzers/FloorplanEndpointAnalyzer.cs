@@ -10,7 +10,7 @@ namespace Floorplan.Analyzers;
 /// <summary>
 /// Roslyn analyzer (<c>FP0006</c>) enforcing ASP.NET Core Minimal API and MVC controller
 /// endpoint authentication (<c>- Auth:</c>) and tenant isolation (<c>- Tenant:</c>) rules
-/// declared in the governing <c>*.cs.v.md</c> specification of invoked <c>[FloorplanShell]</c> types.
+/// declared in the governing <c>*.cs.v.md</c> specification of invoked <c>[FloorplanSpec]</c> types.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class FloorplanEndpointAnalyzer : DiagnosticAnalyzer

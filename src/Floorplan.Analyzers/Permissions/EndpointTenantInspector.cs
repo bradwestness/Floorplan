@@ -74,7 +74,7 @@ internal static class EndpointTenantInspector
 
         if (spoofedTenantAccess is not null)
         {
-            violationMessage = $"endpoint passes untrusted request input '{spoofedTenantAccess}' into [FloorplanShell]; derive tenant identity from ClaimsPrincipal, HttpContext.User, or a [FloorplanCapability(Capability = \"tenant\")] provider";
+            violationMessage = $"endpoint passes untrusted request input '{spoofedTenantAccess}' into [FloorplanSpec]; derive tenant identity from ClaimsPrincipal, HttpContext.User, or a [FloorplanCapability(Capability = \"tenant\")] provider";
             return false;
         }
 

@@ -5,7 +5,7 @@ using Microsoft.CodeAnalysis.Operations;
 namespace Floorplan.Tool.Verification;
 
 /// <summary>
-/// Lowers a pure <c>[FloorplanCore]</c> C# method's Roslyn <see cref="IOperation"/> body
+/// Lowers a pure <c>[FloorplanSpec]</c> C# method's Roslyn <see cref="IOperation"/> body
 /// (integers, <c>decimal</c>, booleans, strings, enums, <c>readonly record struct</c> values,
 /// cross-core helper calls, <c>if</c>/<c>else</c>, and <c>switch</c> expressions) into SMT-LIB2.
 /// </summary>

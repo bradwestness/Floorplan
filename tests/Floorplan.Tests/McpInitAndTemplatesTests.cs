@@ -308,7 +308,7 @@ public sealed class McpInitAndTemplatesTests
             await RunDotnetAsync(["new", "floorplan-spec", "-n", "my-points", "-ns", "LoyaltyDomain", "-o", libMcpDir, "--debug:custom-hive", hiveDir]);
             Assert.True(File.Exists(Path.Combine(libMcpDir, "my-points.cs.v.md")));
             string myPointsImpl = File.ReadAllText(Path.Combine(libMcpDir, "my-points.g.cs"));
-            Assert.Contains("[FloorplanCore(\"my-points.cs.v.md\")]", myPointsImpl, StringComparison.Ordinal);
+            Assert.Contains("[FloorplanSpec(\"my-points.cs.v.md\")]", myPointsImpl, StringComparison.Ordinal);
             Assert.Contains("public static class my_points", myPointsImpl, StringComparison.Ordinal);
 
             // 3. floorplan-web with hyphenated name + --mcp + floorplan-spec (dotted shell name)
@@ -322,12 +322,12 @@ public sealed class McpInitAndTemplatesTests
             Assert.Contains("dotnet fp verify . --overflow", File.ReadAllText(Path.Combine(webDir, "AGENTS.md")), StringComparison.Ordinal);
             Assert.Contains("namespace my_shop.Core.Domain;", File.ReadAllText(Path.Combine(webDir, "src", "my-shop.Core", "Domain", "PricingRules.g.cs")), StringComparison.Ordinal);
 
-            string shellDir = Path.Combine(webDir, "src", "my-shop.Core", "Shell");
-            await RunDotnetAsync(["new", "floorplan-spec", "-n", "Audit.Shell", "-ns", "my_shop.Core.Shell", "-k", "shell", "-o", shellDir, "--debug:custom-hive", hiveDir]);
-            Assert.True(File.Exists(Path.Combine(shellDir, "Audit.Shell.cs.v.md")));
-            string auditShellImpl = File.ReadAllText(Path.Combine(shellDir, "Audit.Shell.g.cs"));
-            Assert.Contains("[FloorplanShell(\"Audit.Shell.cs.v.md\")]", auditShellImpl, StringComparison.Ordinal);
-            Assert.Contains("public sealed class Audit_Shell(", auditShellImpl, StringComparison.Ordinal);
+            string serviceDir = Path.Combine(webDir, "src", "my-shop.Core", "Services");
+            await RunDotnetAsync(["new", "floorplan-spec", "-n", "Audit.Service", "-ns", "my_shop.Core.Services", "-k", "service", "-o", serviceDir, "--debug:custom-hive", hiveDir]);
+            Assert.True(File.Exists(Path.Combine(serviceDir, "Audit.Service.cs.v.md")));
+            string auditServiceImpl = File.ReadAllText(Path.Combine(serviceDir, "Audit.Service.g.cs"));
+            Assert.Contains("[FloorplanSpec(\"Audit.Service.cs.v.md\")]", auditServiceImpl, StringComparison.Ordinal);
+            Assert.Contains("public sealed class Audit_Service(", auditServiceImpl, StringComparison.Ordinal);
 
             // 4. Verify scaffolded cores + shells directly with Roslyn + Z3 + --overflow + Markdown examples!
             var solver = new Z3Solver(cacheDirectory: null);

@@ -8,7 +8,7 @@ namespace Floorplan.Spec;
 /// Floorplan-verified capability canonicalization, <c>## Permissions</c> policy evaluation,
 /// and ASP.NET Core endpoint authorization decision rules.
 /// </summary>
-[FloorplanCore("PermissionRules.cs.v.md")]
+[FloorplanSpec("PermissionRules.cs.v.md")]
 public static class PermissionRules
 {
     /// <summary>

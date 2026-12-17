@@ -37,7 +37,7 @@ public sealed class BranchAndMutationCompletenessTests
 
                 namespace Billing;
 
-                [FloorplanCore("TierRules.cs.v.md")]
+                [FloorplanSpec("TierRules.cs.v.md")]
                 public static class TierRules
                 {
                     public static int ClassifyTier(int spend, bool vip)
@@ -74,7 +74,7 @@ public sealed class BranchAndMutationCompletenessTests
 
                 namespace Billing;
 
-                [FloorplanCore("TierRules.cs.v.md")]
+                [FloorplanSpec("TierRules.cs.v.md")]
                 public static class TierRules
                 {
                     public static int ClassifyTier(int spend, bool vip)
@@ -157,7 +157,7 @@ public sealed class BranchAndMutationCompletenessTests
 
                 namespace Billing;
 
-                [FloorplanCore("DiscountRules.cs.v.md")]
+                [FloorplanSpec("DiscountRules.cs.v.md")]
                 public static class DiscountRules
                 {
                     public static int ApplyDiscount(int price, int discount, bool enabled)
@@ -248,7 +248,7 @@ public sealed class BranchAndMutationCompletenessTests
 
                 namespace Demo;
 
-                [FloorplanShell("NotifyShell.cs.v.md")]
+                [FloorplanSpec("NotifyShell.cs.v.md")]
                 public sealed class NotifyShell(IFloorplanKeyValueStore db, IFloorplanConsole console)
                 {
                     public bool MarkNotified(string id, bool urgent)
@@ -346,7 +346,7 @@ public sealed class BranchAndMutationCompletenessTests
 
                 public readonly record struct CustomOption(bool HasValue, int Value);
 
-                [FloorplanCore("CustomResultRules.cs.v.md")]
+                [FloorplanSpec("CustomResultRules.cs.v.md")]
                 public static class CustomResultRules
                 {
                     public static CustomOption CheckPositive(int x)
@@ -387,7 +387,7 @@ public sealed class BranchAndMutationCompletenessTests
 
                 namespace Audit;
 
-                [FloorplanCore("OverflowDivRules.cs.v.md")]
+                [FloorplanSpec("OverflowDivRules.cs.v.md")]
                 public static class OverflowDivRules
                 {
                     public static int CheckNext(int x)
@@ -454,7 +454,7 @@ public sealed class BranchAndMutationCompletenessTests
 
                 namespace Audit;
 
-                [FloorplanShell("SwitchPatternRules.cs.v.md")]
+                [FloorplanSpec("SwitchPatternRules.cs.v.md")]
                 public sealed class SwitchPatternRules(IFloorplanConsole console)
                 {
                     public int Decode(int code, int? opt)
@@ -539,7 +539,7 @@ public sealed class BranchAndMutationCompletenessTests
 
                 public static partial class OuterContainer
                 {
-                    [FloorplanCore("NestedRules.cs.v.md")]
+                    [FloorplanSpec("NestedRules.cs.v.md")]
                     public static partial class NestedRules
                     {
                         private static int ClampPositive(int value) => value < 0 ? 0 : value;
@@ -665,7 +665,7 @@ public sealed class BranchAndMutationCompletenessTests
                     Cancel = 1,
                 }
 
-                [FloorplanCore("OrderState.cs.v.md")]
+                [FloorplanSpec("OrderState.cs.v.md")]
                 public static class OrderState
                 {
                     public static OrderStatus NextState(OrderStatus current, OrderTrigger trigger)

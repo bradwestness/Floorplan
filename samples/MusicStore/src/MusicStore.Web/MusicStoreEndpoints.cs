@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
 using MusicStore.Core.Capabilities;
 using MusicStore.Core.Domain;
-using MusicStore.Core.Shell;
+using MusicStore.Core.Services;
 using MusicStore.Web.Infrastructure;
 
 namespace MusicStore.Web;
@@ -56,7 +56,7 @@ public sealed class MusicStoreHostGate
 
 /// <summary>
 /// Thin composition-root DI wiring and Minimal API route mapping.
-/// Contains zero business rules: every decision delegates to <see cref="MusicStoreShell"/>.
+/// Contains zero business rules: every decision delegates to <see cref="MusicStoreService"/>.
 /// </summary>
 public static class MusicStoreEndpoints
 {
@@ -82,7 +82,7 @@ public static class MusicStoreEndpoints
         services.AddSingleton<IAlbumCatalog>(_ => new InMemoryAlbumCatalog(seedAlbums ?? DefaultSeedAlbums));
         services.AddSingleton<IOrderRepository, InMemoryOrderRepository>();
         services.AddSingleton<IPaymentGateway, FakePaymentGateway>();
-        services.AddSingleton<MusicStoreShell>();
+        services.AddSingleton<MusicStoreService>();
         return services;
     }
 
@@ -110,10 +110,10 @@ public static class MusicStoreEndpoints
         return album is not null ? Results.Ok(album) : Results.NotFound();
     }
 
-    public static IResult Checkout(CheckoutRequest request, MusicStoreShell shell, MusicStoreHostGate gate)
+    public static IResult Checkout(CheckoutRequest request, MusicStoreService store, MusicStoreHostGate gate)
     {
         ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(shell);
+        ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(gate);
 
         if (string.IsNullOrWhiteSpace(request.Sku))
@@ -122,7 +122,7 @@ public static class MusicStoreEndpoints
         }
 
         var actor = new StoreActor(request.TenantId, request.IsAdmin);
-        CheckoutOutcome outcome = gate.Execute(() => shell.Checkout(
+        CheckoutOutcome outcome = gate.Execute(() => store.Checkout(
             actor,
             request.Sku,
             request.Quantity,
@@ -134,36 +134,36 @@ public static class MusicStoreEndpoints
             : Results.BadRequest(new { error = outcome.FailureReason });
     }
 
-    public static IResult AdvanceOrder(int orderId, AdvanceOrderRequest request, MusicStoreShell shell, MusicStoreHostGate gate)
+    public static IResult AdvanceOrder(int orderId, AdvanceOrderRequest request, MusicStoreService store, MusicStoreHostGate gate)
     {
         ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(shell);
+        ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(gate);
 
         var actor = new StoreActor(request.TenantId, request.IsAdmin);
-        OrderActionOutcome outcome = gate.Execute(() => shell.AdvanceOrder(actor, orderId, request.Event));
+        OrderActionOutcome outcome = gate.Execute(() => store.AdvanceOrder(actor, orderId, request.Event));
         return outcome.Succeeded && outcome.Order is not null
             ? Results.Ok(outcome.Order)
             : Results.BadRequest(new { error = outcome.FailureReason });
     }
 
-    public static IResult RefundOrder(int orderId, RefundOrderRequest request, MusicStoreShell shell, MusicStoreHostGate gate)
+    public static IResult RefundOrder(int orderId, RefundOrderRequest request, MusicStoreService store, MusicStoreHostGate gate)
     {
         ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(shell);
+        ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(gate);
 
         var actor = new StoreActor(request.TenantId, request.IsAdmin);
-        RefundOutcome outcome = gate.Execute(() => shell.RefundOrder(actor, orderId, request.Amount));
+        RefundOutcome outcome = gate.Execute(() => store.RefundOrder(actor, orderId, request.Amount));
         return outcome.Succeeded && outcome.Order is not null
             ? Results.Ok(outcome)
             : Results.BadRequest(new { error = outcome.FailureReason });
     }
 
-    public static IResult VerifyReceipt(int orderId, MusicStoreShell shell, MusicStoreHostGate gate)
+    public static IResult VerifyReceipt(int orderId, MusicStoreService store, MusicStoreHostGate gate)
     {
-        ArgumentNullException.ThrowIfNull(shell);
+        ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(gate);
-        return Results.Ok(new ReceiptVerificationResponse(orderId, gate.Execute(() => shell.VerifyReceipt(orderId))));
+        return Results.Ok(new ReceiptVerificationResponse(orderId, gate.Execute(() => store.VerifyReceipt(orderId))));
     }
 }

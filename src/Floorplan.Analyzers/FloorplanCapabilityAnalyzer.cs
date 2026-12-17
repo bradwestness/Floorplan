@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Floorplan.Analyzers.Permissions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
@@ -6,21 +7,35 @@ using Microsoft.CodeAnalysis.Operations;
 namespace Floorplan.Analyzers;
 
 /// <summary>
-/// Roslyn analyzer that forbids ambient clock, I/O, randomness, and environment escapes inside
-/// <c>[FloorplanCore]</c> types—including agent-authored <c>*.g.cs</c> implementations.
+/// Roslyn analyzer that forbids ambient clock, I/O, randomness, network, and environment escapes inside
+/// pure <c>[FloorplanSpec]</c> types (and derived subclasses)—including agent-authored <c>*.g.cs</c> implementations.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class FloorplanCapabilityAnalyzer : DiagnosticAnalyzer
 {
-    private const string CoreAttributeMetadataName = "Floorplan.FloorplanCoreAttribute";
-
     private static readonly ImmutableHashSet<string> ForbiddenTypes = ImmutableHashSet.Create(
         StringComparer.Ordinal,
         "System.Console",
         "System.Environment",
+        "System.Diagnostics.Process",
         "System.IO.File",
         "System.IO.Directory",
-        "System.Net.Http.HttpClient");
+        "System.IO.FileInfo",
+        "System.IO.DirectoryInfo",
+        "System.IO.FileStream",
+        "System.IO.StreamReader",
+        "System.IO.StreamWriter",
+        "System.IO.RandomAccess",
+        "System.Net.Http.HttpClient",
+        "System.Net.Http.SocketsHttpHandler",
+        "System.Net.WebSockets.ClientWebSocket",
+        "System.Net.Dns",
+        "System.Net.Sockets.Socket",
+        "System.Net.Sockets.TcpClient",
+        "System.Net.Sockets.TcpListener",
+        "System.Net.Sockets.UdpClient",
+        "System.Random",
+        "System.Security.Cryptography.RandomNumberGenerator");
 
     private static readonly ImmutableHashSet<string> ForbiddenMembers = ImmutableHashSet.Create(
         StringComparer.Ordinal,
@@ -29,7 +44,12 @@ public sealed class FloorplanCapabilityAnalyzer : DiagnosticAnalyzer
         "System.DateTime.Today",
         "System.DateTimeOffset.Now",
         "System.DateTimeOffset.UtcNow",
+        "System.TimeProvider.System",
+        "System.Diagnostics.Stopwatch.GetTimestamp",
+        "System.Environment.TickCount",
+        "System.Environment.TickCount64",
         "System.Guid.NewGuid",
+        "System.Guid.CreateVersion7",
         "System.Random.Shared");
 
     /// <inheritdoc />
@@ -43,59 +63,67 @@ public sealed class FloorplanCapabilityAnalyzer : DiagnosticAnalyzer
             GeneratedCodeAnalysisFlags.Analyze | GeneratedCodeAnalysisFlags.ReportDiagnostics);
         context.EnableConcurrentExecution();
 
-        context.RegisterOperationAction(AnalyzeInvocation, OperationKind.Invocation);
-        context.RegisterOperationAction(AnalyzePropertyReference, OperationKind.PropertyReference);
+        context.RegisterCompilationStartAction(static compilationContext =>
+        {
+            SpecPermissionIndex index = SpecPermissionIndex.Build(
+                compilationContext.Compilation,
+                compilationContext.Options.AdditionalFiles,
+                compilationContext.CancellationToken);
+
+            compilationContext.RegisterOperationAction(
+                opContext => AnalyzeOperation(opContext, index),
+                OperationKind.Invocation,
+                OperationKind.PropertyReference,
+                OperationKind.ObjectCreation,
+                OperationKind.MethodReference);
+        });
     }
 
-    private static void AnalyzeInvocation(OperationAnalysisContext context)
+    private static void AnalyzeOperation(OperationAnalysisContext context, SpecPermissionIndex index)
     {
-        if (context.Operation is not IInvocationOperation invocation)
+        if (!IsInsidePureFloorplanSpec(context.ContainingSymbol, index))
         {
             return;
         }
 
-        if (!IsInsideFloorplanCore(context.ContainingSymbol))
+        if (!TryExtractTarget(context.Operation, out string? containingType, out string? memberName)
+            || containingType is null)
         {
             return;
         }
 
-        IMethodSymbol target = invocation.TargetMethod;
-        string? containingType = target.ContainingType?.ToDisplayString();
-        if (containingType is null)
-        {
-            return;
-        }
-
-        string fullName = $"{containingType}.{target.Name}";
+        string fullName = $"{containingType}.{memberName}";
         if (ForbiddenTypes.Contains(containingType) || ForbiddenMembers.Contains(fullName))
         {
-            ReportEscape(context, invocation.Syntax.GetLocation(), fullName);
+            string display = memberName == "new" ? $"new {containingType}()" : fullName;
+            ReportEscape(context, context.Operation.Syntax.GetLocation(), display);
         }
     }
 
-    private static void AnalyzePropertyReference(OperationAnalysisContext context)
+    private static bool TryExtractTarget(IOperation operation, out string? containingType, out string? memberName)
     {
-        if (context.Operation is not IPropertyReferenceOperation propertyRef)
+        containingType = null;
+        memberName = null;
+        switch (operation)
         {
-            return;
-        }
-
-        if (!IsInsideFloorplanCore(context.ContainingSymbol))
-        {
-            return;
-        }
-
-        IPropertySymbol property = propertyRef.Property;
-        string? containingType = property.ContainingType?.ToDisplayString();
-        if (containingType is null)
-        {
-            return;
-        }
-
-        string fullName = $"{containingType}.{property.Name}";
-        if (ForbiddenTypes.Contains(containingType) || ForbiddenMembers.Contains(fullName))
-        {
-            ReportEscape(context, propertyRef.Syntax.GetLocation(), fullName);
+            case IInvocationOperation invocation:
+                containingType = invocation.TargetMethod.ContainingType?.ToDisplayString();
+                memberName = invocation.TargetMethod.Name;
+                return true;
+            case IPropertyReferenceOperation propertyRef:
+                containingType = propertyRef.Property.ContainingType?.ToDisplayString();
+                memberName = propertyRef.Property.Name;
+                return true;
+            case IObjectCreationOperation creation:
+                containingType = creation.Type?.ToDisplayString();
+                memberName = "new";
+                return true;
+            case IMethodReferenceOperation methodRef:
+                containingType = methodRef.Method.ContainingType?.ToDisplayString();
+                memberName = methodRef.Method.Name;
+                return true;
+            default:
+                return false;
         }
     }
 
@@ -109,26 +137,13 @@ public sealed class FloorplanCapabilityAnalyzer : DiagnosticAnalyzer
             symbolName));
     }
 
-    private static bool IsInsideFloorplanCore(ISymbol? symbol)
+    private static bool IsInsidePureFloorplanSpec(ISymbol? symbol, SpecPermissionIndex index)
     {
         for (INamedTypeSymbol? type = symbol?.ContainingType; type is not null; type = type.ContainingType)
         {
-            if (HasCoreAttribute(type))
+            if (SpecPermissionIndex.FindAttributedShellType(type) is not null)
             {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static bool HasCoreAttribute(INamedTypeSymbol type)
-    {
-        foreach (AttributeData attribute in type.GetAttributes())
-        {
-            if (string.Equals(attribute.AttributeClass?.ToDisplayString(), CoreAttributeMetadataName, StringComparison.Ordinal))
-            {
-                return true;
+                return !index.IsEffectfulSpec(type);
             }
         }
 

@@ -6,7 +6,7 @@ using Floorplan;
 
 namespace __AppNs__.Core.Domain;
 
-[FloorplanCore("Domain/PricingRules.cs.v.md")]
+[FloorplanSpec("Domain/PricingRules.cs.v.md")]
 public static class PricingRules
 {
     public static long ApplyDiscount(long priceCents, int discountPercent)

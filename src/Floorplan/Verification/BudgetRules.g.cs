@@ -7,7 +7,7 @@ namespace Floorplan.Verification;
 /// <summary>
 /// Floorplan-verified pure policy rules for monotonic ceilings, solver timeouts, and coverage floors.
 /// </summary>
-[FloorplanCore("BudgetRules.cs.v.md")]
+[FloorplanSpec("BudgetRules.cs.v.md")]
 public static class BudgetRules
 {
     /// <summary>

@@ -36,7 +36,7 @@ internal sealed class MinimalApiEndpointSite
 
 /// <summary>
 /// Extracts ASP.NET Core Minimal API endpoint registrations, MVC controller actions, and bound
-/// <c>[FloorplanShell]</c> symbols purely from Roslyn <see cref="IOperation"/> trees.
+/// <c>[FloorplanSpec]</c> symbols purely from Roslyn <see cref="IOperation"/> trees.
 /// </summary>
 internal static class EndpointBindingExtractor
 {

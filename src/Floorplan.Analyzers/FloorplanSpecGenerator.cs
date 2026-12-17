@@ -112,7 +112,7 @@ public sealed class FloorplanSpecGenerator : IIncrementalGenerator
                     usedHintNames);
             }
 
-            if (binding is null)
+            if (binding is null || !parsed.Document.Permissions.IsPure)
             {
                 continue;
             }

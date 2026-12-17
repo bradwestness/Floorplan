@@ -10,7 +10,7 @@ namespace MusicStore.Core.Orders;
 /// <summary>
 /// Pure order lifecycle finite state machine verified against <c>OrderLifecycle.cs.v.md</c>.
 /// </summary>
-[FloorplanCore("OrderLifecycle.cs.v.md")]
+[FloorplanSpec("OrderLifecycle.cs.v.md")]
 public static class OrderLifecycle
 {
     public static OrderTransitionResult ApplyEvent(OrderState current, OrderEvent evt)
