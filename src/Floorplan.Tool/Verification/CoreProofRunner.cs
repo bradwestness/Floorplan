@@ -32,53 +32,71 @@ internal static class CoreProofRunner
         bool skipExamplesAndFsm = false)
     {
         string fullTarget = Path.GetFullPath(targetPath);
-        if (!SpecDiscovery.TryResolveTarget(fullTarget, targetPath, out string? compilationRoot, out List<string>? specFiles, out bool isSingleFile, out VerifyReport? discoveryError))
+        if (!SpecDiscovery.TryResolveTargets(fullTarget, targetPath, out List<VerificationScope>? scopes, out VerifyReport? discoveryError))
         {
             return discoveryError ?? new VerifyReport(false, 0, 0, 0, [new VerifyIssue("discover", targetPath, targetPath, $"Path not found: {fullTarget}")]);
         }
 
-        var issues = new List<VerifyIssue>();
-        Dictionary<string, FloorplanSpec> parsedSpecs = SpecDiscovery.ParseAllSpecs(specFiles, issues);
-        List<string> sourceFiles = SpecDiscovery.DiscoverFiles(compilationRoot, "*.cs");
-        List<string> guardSpecFiles = SpecDiscovery.CollectGuardSpecFiles(compilationRoot, parsedSpecs);
+        var totals = new VerificationTotals(functionFilter);
+        foreach (VerificationScope scope in scopes)
+        {
+            await VerifyScopeAsync(scope, solver, overflowOverride, functionFilter, skipExamplesAndFsm, totals)
+                .ConfigureAwait(false);
+        }
+
+        ReportUnmatchedFunctions(fullTarget, totals.SpecsChecked, totals.DeclaredFunctions, functionFilter, totals.MatchedFunctions, totals.Issues);
+
+        return new VerifyReport(
+            totals.Issues.Count == 0,
+            totals.SpecsChecked,
+            totals.Proved,
+            totals.ExampleRows,
+            totals.Issues,
+            totals.Cached,
+            totals.StateMachinesVerified,
+            totals.FuzzRuns);
+    }
+
+    private static async Task VerifyScopeAsync(
+        VerificationScope scope,
+        Z3Solver solver,
+        OverflowMode? overflowOverride,
+        IReadOnlySet<string>? functionFilter,
+        bool skipExamplesAndFsm,
+        VerificationTotals totals)
+    {
+        Dictionary<string, FloorplanSpec> parsedSpecs = SpecDiscovery.ParseAllSpecs(scope.SpecFiles, totals.Issues);
+        totals.SpecsChecked += parsedSpecs.Count;
+        List<string> sourceFiles = SpecDiscovery.DiscoverProjectFiles(scope.CompilationRoot, "*.cs");
+        List<string> guardSpecFiles = SpecDiscovery.CollectGuardSpecFiles(scope.CompilationRoot, parsedSpecs);
         var generatorIssues = new List<VerifyIssue>();
         CSharpCompilation compilation = WorkspaceLoader.BuildCompilation(sourceFiles, guardSpecFiles, generatorIssues);
-        AddRelevantGeneratorIssues(parsedSpecs, isSingleFile, generatorIssues, issues);
+        AddRelevantGeneratorIssues(parsedSpecs, scope.IsScopedSubset, generatorIssues, totals.Issues);
 
         Dictionary<string, CoreBinding> coreMap = CoreDiscovery.DiscoverFloorplanCores(compilation);
         Dictionary<string, List<INamedTypeSymbol>> shellMap = CoreDiscovery.DiscoverFloorplanShells(compilation);
-        HashSet<string>? allowedBoundaryTrees = isSingleFile
-            ? CollectTargetTreePaths(parsedSpecs, coreMap, shellMap)
+        HashSet<string>? allowedBoundaryTrees = scope.IsScopedSubset
+            ? CollectTargetTreePaths(compilation, parsedSpecs, coreMap, shellMap, scope.ScopedTargetDirectory)
             : null;
-        HashSet<string>? targetSpecFileNames = isSingleFile
+        HashSet<string>? targetSpecFileNames = scope.IsScopedSubset
             ? CollectSpecFileNames(parsedSpecs)
             : null;
         HashSet<string> violatedTrees = await BoundaryCheckRunner
-            .RunAsync(compilation, issues, allowedBoundaryTrees, guardSpecFiles, targetSpecFileNames)
+            .RunAsync(compilation, totals.Issues, allowedBoundaryTrees, guardSpecFiles, targetSpecFileNames)
             .ConfigureAwait(false);
-
-        int proved = 0;
-        int cached = 0;
-        int exampleRows = 0;
-        int stateMachinesVerified = 0;
-        int fuzzRuns = 0;
-        var declaredFunctions = new HashSet<string>(StringComparer.Ordinal);
-        HashSet<string>? matchedFunctions = functionFilter is { Count: > 0 }
-            ? new HashSet<string>(StringComparer.Ordinal)
-            : null;
 
         using var emittedCore = new EmittedCoreAssembly(compilation);
         foreach ((string specPath, FloorplanSpec spec) in parsedSpecs)
         {
             foreach (SpecFunction fn in spec.Functions)
             {
-                declaredFunctions.Add(fn.Name);
+                totals.DeclaredFunctions.Add(fn.Name);
             }
 
             string specFileName = Path.GetFileName(specPath);
             if (!coreMap.TryGetValue(specFileName, out CoreBinding? core))
             {
-                VerifyUnboundSpec(compilation, specFileName, spec, shellMap.ContainsKey(specFileName), issues);
+                VerifyUnboundSpec(compilation, specFileName, spec, shellMap.ContainsKey(specFileName), totals.Issues);
                 continue;
             }
 
@@ -95,30 +113,18 @@ internal static class CoreProofRunner
                 core,
                 effectiveOverflow,
                 solver,
-                issues,
-                ref proved,
-                ref cached,
-                ref exampleRows,
-                ref stateMachinesVerified,
-                ref fuzzRuns,
+                totals.Issues,
+                ref totals.Proved,
+                ref totals.Cached,
+                ref totals.ExampleRows,
+                ref totals.StateMachinesVerified,
+                ref totals.FuzzRuns,
                 functionFilter,
-                matchedFunctions,
+                totals.MatchedFunctions,
                 skipExamplesAndFsm: skipExamplesAndFsm,
                 suppressInProcessExecution: coreHasCapabilityViolation,
                 emittedAssembly: emittedCore);
         }
-
-        ReportUnmatchedFunctions(fullTarget, parsedSpecs, declaredFunctions, functionFilter, matchedFunctions, issues);
-
-        return new VerifyReport(
-            issues.Count == 0,
-            parsedSpecs.Count,
-            proved,
-            exampleRows,
-            issues,
-            cached,
-            stateMachinesVerified,
-            fuzzRuns);
     }
 
     private static HashSet<string> CollectSpecFileNames(Dictionary<string, FloorplanSpec> parsedSpecs)
@@ -137,9 +143,11 @@ internal static class CoreProofRunner
     }
 
     private static HashSet<string> CollectTargetTreePaths(
+        CSharpCompilation compilation,
         Dictionary<string, FloorplanSpec> parsedSpecs,
         Dictionary<string, CoreBinding> coreMap,
-        Dictionary<string, List<INamedTypeSymbol>> shellMap)
+        Dictionary<string, List<INamedTypeSymbol>> shellMap,
+        string? scopedTargetDirectory)
     {
         var paths = new HashSet<string>(StringComparer.Ordinal);
         foreach (string specPath in parsedSpecs.Keys)
@@ -161,6 +169,18 @@ internal static class CoreProofRunner
                     {
                         paths.Add(syntaxRef.SyntaxTree.FilePath);
                     }
+                }
+            }
+        }
+
+        if (!string.IsNullOrEmpty(scopedTargetDirectory))
+        {
+            foreach (SyntaxTree tree in compilation.SyntaxTrees)
+            {
+                if (!string.IsNullOrWhiteSpace(tree.FilePath)
+                    && SpecDiscovery.IsPathWithinDirectory(tree.FilePath, scopedTargetDirectory))
+                {
+                    paths.Add(tree.FilePath);
                 }
             }
         }
@@ -221,17 +241,18 @@ internal static class CoreProofRunner
 
     private static void ReportUnmatchedFunctions(
         string fullTarget,
-        Dictionary<string, FloorplanSpec> parsedSpecs,
+        int specsChecked,
         HashSet<string> declaredFunctions,
         IReadOnlySet<string>? functionFilter,
         HashSet<string>? matchedFunctions,
         List<VerifyIssue> issues)
     {
-        if (functionFilter is not { Count: > 0 } || matchedFunctions is null || parsedSpecs.Count == 0)
+        if (functionFilter is not { Count: > 0 } || matchedFunctions is null || specsChecked == 0)
         {
             return;
         }
 
+        string targetLabel = Path.GetFileName(Path.TrimEndingDirectorySeparator(fullTarget));
         foreach (string requested in functionFilter.OrderBy(static n => n, StringComparer.Ordinal))
         {
             if (matchedFunctions.Contains(requested))
@@ -245,7 +266,7 @@ internal static class CoreProofRunner
                 {
                     issues.Add(new VerifyIssue(
                         "binding",
-                        Path.GetFileName(fullTarget),
+                        targetLabel,
                         requested,
                         $"Function '{requested}' is declared in an interface, test, or unbound spec and has no [FloorplanCore] implementation to prove."));
                 }
@@ -254,7 +275,7 @@ internal static class CoreProofRunner
             {
                 issues.Add(new VerifyIssue(
                     "signature",
-                    Path.GetFileName(fullTarget),
+                    targetLabel,
                     requested,
                     $"Function '{requested}' was not found in the target specification(s)."));
             }
@@ -290,5 +311,23 @@ internal static class CoreProofRunner
             specFileName,
             spec.Name,
             $"No [FloorplanCore(\"{specFileName}\")] implementation found for specification '{specFileName}'."));
+    }
+
+    private sealed class VerificationTotals(IReadOnlySet<string>? functionFilter)
+    {
+        public List<VerifyIssue> Issues { get; } = [];
+
+        public HashSet<string> DeclaredFunctions { get; } = new(StringComparer.Ordinal);
+
+        public HashSet<string>? MatchedFunctions { get; } = functionFilter is { Count: > 0 }
+            ? new HashSet<string>(StringComparer.Ordinal)
+            : null;
+
+        public int SpecsChecked;
+        public int Proved;
+        public int Cached;
+        public int ExampleRows;
+        public int StateMachinesVerified;
+        public int FuzzRuns;
     }
 }

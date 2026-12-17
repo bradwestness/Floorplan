@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Synced upstream VerifiedMark Core `v0.1` conformance fixtures (`valid/07_bitwise_contracts.v.md`, `invalid/10_invalid_overflow_mode.v.md`, `invalid/11_duplicate_overflow_mode.v.md`, `invalid/12_conflicting_permissions.v.md`) and extended `Floorplan.Analyzers` (`SpecLevel2Validator` / `SpecMarkdownParser`) to report `FP0001` diagnostics at compile time for unknown, empty, duplicate, or conflicting `## Permissions` and `## Limits` overflow directives.
 
 ### Changed
+- Grouped directory-mode `dotnet fp verify` targets by their nearest enclosing `*.csproj` directory (`SpecDiscovery.TryResolveTargets` + `CoreProofRunner`), enforcing nested-project source boundaries and skipping `.template.config` template directories so `dotnet fp verify .` works cleanly at multi-project solution roots (such as `samples/MusicStore` and `floorplan-web`) as well as project subfolders.
 - Exposed `<CompilerVisibleProperty Include="ProjectDir" />` in `Floorplan.Analyzers.props` so `FloorplanSpecGenerator` consistently emits project-relative paths in `[assembly: FloorplanSpecPermissions(...)]` to disambiguate same-named `*.cs.v.md` specifications across subdirectories and project references.
 - Cached the in-memory emitted PE assembly once per `CoreProofRunner` verification run (`EmittedCoreAssembly`) so multiple Markdown example tables and `#### Fuzz` blocks share a single Roslyn emit and collectible `AssemblyLoadContext`.
 
