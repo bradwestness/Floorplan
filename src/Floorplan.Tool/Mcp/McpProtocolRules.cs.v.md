@@ -68,12 +68,13 @@ Resolves a version-locked `floorplan://guide/*` MCP resource URI to its guide to
 
 ### `NormalizeReportStage(rawStage: string) -> string`
 
-Normalizes an internal Floorplan verification stage to a normative `verifiedmark-report/0.1` pipeline stage (`parse`, `check`, `capabilities`, `proof`, `scenario`, `tool`).
+Normalizes an internal Floorplan verification stage to a normative `verifiedmark-report/0.1` pipeline stage (`parse`, `check`, `capabilities`, `proof`, `scenario`, `simulate`, `tool`).
 
 - When `rawStage == "parse" or rawStage == "generator"`, returns `result == "parse"`
 - When `rawStage == "analyzer" or rawStage == "boundary" or rawStage == "capabilities"`, returns `result == "capabilities"`
 - When `rawStage == "proof" or rawStage == "overflow" or rawStage == "fsm"`, returns `result == "proof"`
 - When `rawStage == "examples" or rawStage == "fuzz" or rawStage == "scenario"`, returns `result == "scenario"`
+- When `rawStage == "simulate"`, returns `result == "simulate"`
 - When `rawStage == "discover" or rawStage == "solver" or rawStage == "tool"`, returns `result == "tool"`
 
 | rawStage | returns |
@@ -91,6 +92,8 @@ Normalizes an internal Floorplan verification stage to a normative `verifiedmark
 | "fsm" | "proof" |
 | "examples" | "scenario" |
 | "fuzz" | "scenario" |
+| "scenario" | "scenario" |
+| "simulate" | "simulate" |
 | "discover" | "tool" |
 | "solver" | "tool" |
 

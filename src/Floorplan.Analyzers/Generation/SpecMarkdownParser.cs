@@ -215,7 +215,13 @@ internal static class SpecMarkdownParser
         if (trimmed.StartsWith("#### ", StringComparison.Ordinal))
         {
             state.CurrentFunction.EndCurrentTable();
-            state.InSubSection = SpecLevel2Validator.IsLevel2SubSection(trimmed.Substring(5).Trim());
+            string subHeading = trimmed.Substring(5).Trim();
+            if (SpecLevel2Validator.IsSimulateSubSection(subHeading))
+            {
+                SpecLevel2Validator.ValidateSimulateHeading(subHeading, lineNumber, state.Errors);
+            }
+
+            state.InSubSection = SpecLevel2Validator.IsLevel2SubSection(subHeading);
             return;
         }
 

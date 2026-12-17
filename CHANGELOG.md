@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Deterministic `#### Scenario:` & `#### Simulate` Virtual Host Execution Powered by Faultline:**
+  - Added `#### Simulate (N seeds, seed_start: M)` parsing (`SpecSimulation`, `SpecSimulateParser`, Z3-proved `SpecSyntaxRules.IsValidSimulationBounds`), `verifiedmark-ast/0.1` `"simulate"` emission, and `"simulate"` stage/witness normalization in Z3-proved `McpProtocolRules.NormalizeReportStage`.
+  - Added zero-dependency BCL virtual host capability interfaces under `Floorplan.Simulation` (`IFloorplanKeyValueStore`, `IFloorplanFileSystem`, `IFloorplanHttpClient`, `FloorplanHttpResponse`, `IFloorplanConsole`, `IFloorplanRandom`), each tagged with `[FloorplanCapability(Capability = "...")]` for seamless `FP0004`/`FP0005` verification.
+  - Added `FaultlineVirtualHost`, `ScenarioClauseParser`, `ScenarioRunner`, `SimulateRunner`, and `ShellSpecVerifier` in `Floorplan.Tool` backed by Faultline `SimWorld`, `SimClock`, `SimRandom`, and `SimFileSystem` — executing multi-step `Given`/`When`/`Then` stateful scenarios (sync & async `Task`/`ValueTask`) and multi-seed chaos sweeps with the normative two-run Replay Determinism Gate, anti-escape `FP0005` sandboxing, and `verifiedmark-report/0.1` `simulations_run` + `scenario`/`simulate` witnesses.
+
 ## [0.2.0] - 2026-12-16
 
 ### Added

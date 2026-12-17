@@ -25,6 +25,8 @@ internal static class SpecCoreVerifier
         ref int exampleRows,
         ref int stateMachinesVerified,
         ref int fuzzRuns,
+        ref int scenariosPassed,
+        ref int simulationsRun,
         IReadOnlySet<string>? functionFilter = null,
         HashSet<string>? matchedFunctions = null,
         bool skipExamplesAndFsm = false,
@@ -87,7 +89,19 @@ internal static class SpecCoreVerifier
 
             if (!skipExamplesAndFsm)
             {
-                RunExamplesAndFuzz(compilation, specFileName, spec, core, fn, issues, ref exampleRows, ref fuzzRuns, suppressInProcessExecution, emittedAssembly);
+                RunExamplesAndFuzz(
+                    compilation,
+                    specFileName,
+                    spec,
+                    core,
+                    fn,
+                    issues,
+                    ref exampleRows,
+                    ref fuzzRuns,
+                    ref scenariosPassed,
+                    ref simulationsRun,
+                    suppressInProcessExecution,
+                    emittedAssembly);
             }
         }
 
@@ -115,6 +129,8 @@ internal static class SpecCoreVerifier
         List<VerifyIssue> issues,
         ref int exampleRows,
         ref int fuzzRuns,
+        ref int scenariosPassed,
+        ref int simulationsRun,
         bool suppressInProcessExecution,
         EmittedCoreAssembly? emittedAssembly)
     {
@@ -166,6 +182,18 @@ internal static class SpecCoreVerifier
 
             fuzzRuns += executed;
         }
+
+        ShellSpecVerifier.RunScenariosAndSimulationsForType(
+            compilation,
+            specFileName,
+            typeFullName,
+            spec,
+            fn,
+            issues,
+            ref scenariosPassed,
+            ref simulationsRun,
+            suppressInProcessExecution,
+            emittedAssembly);
     }
 
     private static int VerifyStateMachinesPerDiagram(

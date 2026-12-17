@@ -22,7 +22,72 @@ internal static class SpecLevel2Validator
             || heading.StartsWith("Fuzz ", StringComparison.Ordinal)
             || heading.StartsWith("Fuzz(", StringComparison.Ordinal)
             || heading.StartsWith("Case:", StringComparison.Ordinal)
-            || heading.StartsWith("Scenario:", StringComparison.Ordinal);
+            || heading.StartsWith("Scenario:", StringComparison.Ordinal)
+            || IsSimulateSubSection(heading);
+    }
+
+    public static bool IsSimulateSubSection(string heading)
+    {
+        return string.Equals(heading, "Simulate", StringComparison.Ordinal)
+            || heading.StartsWith("Simulate ", StringComparison.Ordinal)
+            || heading.StartsWith("Simulate(", StringComparison.Ordinal);
+    }
+
+    public static void ValidateSimulateHeading(string heading, int lineNumber, ImmutableArray<string>.Builder errors)
+    {
+        int open = heading.IndexOf('(');
+        int close = heading.LastIndexOf(')');
+        if (open < 0
+            || close != heading.Length - 1
+            || close <= open
+            || !string.Equals(heading.Substring(0, open).Trim(), "Simulate", StringComparison.Ordinal))
+        {
+            errors.Add($"Line {lineNumber}: Invalid '#### Simulate' heading '{heading}'. Expected 'Simulate (N seeds)' or 'Simulate (N seeds, seed_start: M)'.");
+            return;
+        }
+
+        string[] parts = heading.Substring(open + 1, close - open - 1).Split(',');
+        if (parts.Length < 1 || parts.Length > 2)
+        {
+            errors.Add($"Line {lineNumber}: Invalid '#### Simulate' header '{heading}'.");
+            return;
+        }
+
+        string first = parts[0].Trim();
+        string rawSeeds = first.EndsWith(" seeds", StringComparison.Ordinal)
+            ? first.Substring(0, first.Length - 6).Trim()
+            : first.EndsWith(" seed", StringComparison.Ordinal)
+                ? first.Substring(0, first.Length - 5).Trim()
+                : string.Empty;
+        if (!int.TryParse(rawSeeds, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int seeds))
+        {
+            errors.Add($"Line {lineNumber}: Invalid simulation seed count in '{heading}'.");
+            return;
+        }
+
+        long seedStart = 1;
+        if (parts.Length == 2)
+        {
+            string second = parts[1].Trim();
+            int sep = second.IndexOf(':');
+            if (sep <= 0)
+            {
+                sep = second.IndexOf('=');
+            }
+
+            if (sep <= 0 || sep >= second.Length - 1
+                || !string.Equals(second.Substring(0, sep).Trim('`', ' '), "seed_start", StringComparison.Ordinal)
+                || !long.TryParse(second.Substring(sep + 1).Trim('`', ' '), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out seedStart))
+            {
+                errors.Add($"Line {lineNumber}: Invalid simulation option '{second}'. Expected 'seed_start: <M>'.");
+                return;
+            }
+        }
+
+        if (seeds < 1 || seeds > 10_000 || seedStart < 0 || seedStart > long.MaxValue - (seeds - 1))
+        {
+            errors.Add($"Line {lineNumber}: Invalid simulation bounds (seeds={seeds}, seed_start={seedStart}).");
+        }
     }
 
     public static void ValidateDocumentRole(

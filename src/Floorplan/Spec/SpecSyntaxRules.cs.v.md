@@ -172,3 +172,20 @@ Rejects empty, leading/trailing-space, absolute, drive-qualified, or parent-trav
 | " /etc/passwd" | false |
 | "C:\\secret.txt" | false |
 | "" | false |
+
+### `IsValidSimulationBounds(seeds: int, seedStart: long) -> bool`
+
+Validates `#### Simulate (N seeds, seed_start: M)` bounds (`1 <= seeds <= 10000`, `seedStart >= 0`, and `seedStart + (seeds - 1)` fits in signed 64-bit `long`).
+
+- Returns `result == (1 <= seeds <= 10000 and seedStart >= 0 and seedStart <= 9223372036854775807 - (seeds - 1))`
+
+| seeds | seedStart | returns |
+| --- | --- | --- |
+| 1 | 0 | true |
+| 50 | 1000 | true |
+| 10000 | 1 | true |
+| 1 | 9223372036854775807 | true |
+| 2 | 9223372036854775807 | false |
+| 0 | 1 | false |
+| 10001 | 1 | false |
+| 10 | -1 | false |
