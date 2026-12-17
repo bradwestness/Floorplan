@@ -14,7 +14,8 @@ Guidance for AI agents and contributors working in this repository.
 
 - `src/Floorplan/` — Core library (`Floorplan` NuGet package, `net10.0;net11.0`). Zero third-party runtime dependencies (BCL only). Contains `*.cs.v.md` parser (`Spec/`), contract AST / SMT-LIB2 encoder / Z3 solver (`Verification/`), `[FloorplanCore]` / `[FloorplanCapability]` / `[FloorplanShell]` attributes, and self-verified modules (`Verification/BudgetRules.cs.v.md` → `BudgetRules.g.cs`). Self-hosts `Floorplan.Analyzers` at compile time.
 - `src/Floorplan.Analyzers/` — `netstandard2.0` Roslyn analyzers (`FP0001`–`FP0004`) and incremental source generator (`FloorplanSpecGenerator`) packaged as a `DevelopmentDependency` (`Floorplan.Analyzers` NuGet package). Includes `buildTransitive/Floorplan.Analyzers.props` to auto-register `**/*.cs.v.md` as `AdditionalFiles`.
-- `src/Floorplan.Tool/` — Global/local .NET CLI tool (`Floorplan.Tool`, command `dotnet-fp` / `dotnet fp`) providing `init`, `guide`, `verify` (Roslyn boundary checks + Z3 proofs + Markdown example execution), `parse`, and `check`.
+- `src/Floorplan.Tool/` — Global/local .NET CLI tool (`Floorplan.Tool`, command `dotnet-fp` / `dotnet fp`) providing `init` (including `--mcp`), `guide`, `verify` (Roslyn boundary/permission checks + Z3 proofs + Markdown example execution), `parse`, `check`, and `mcp`.
+- `src/Floorplan.Templates/` — `dotnet new` template pack (`Floorplan.Templates` NuGet package) providing `floorplan-lib`, `floorplan-web`, and `floorplan-spec`.
 - `src/Directory.Build.props` — Enables `GenerateDocumentationFile=true`, `Ferrous.Analyzers`, `Faultline.Analyzers`, and `src/CodeMetricsConfig.txt` across all production packages in `src/`.
 - `samples/MusicStore/` — Standalone reference solution (`MusicStore.slnx`) demonstrating Floorplan's canonical two-project idiom: zero-SDK verified core/shell library (`src/MusicStore.Core`), thin ASP.NET Core Minimal API host & adapters (`src/MusicStore.Web`), and auto-generated xUnit example + integration tests (`tests/MusicStore.Tests`).
 - `tests/Floorplan.Tests/` — xUnit test suite (`net10.0;net11.0`) covering `SpecParser`, vendored official `verifiedmark/conformance/` fixtures (`Conformance/`), Roslyn analyzers/generators, Z3/FSM/fuzz verification, and `dotnet fp` CLI behavior.
@@ -97,12 +98,13 @@ dotnet test --configuration Release --no-build
 dotnet test samples/MusicStore/MusicStore.slnx --configuration Release --no-build
 ```
 
-To verify NuGet packaging across all three packages:
+To verify NuGet packaging across all four packages:
 
 ```bash
 dotnet pack src/Floorplan/Floorplan.csproj -c Release --no-build -o ./artifacts
 dotnet pack src/Floorplan.Analyzers/Floorplan.Analyzers.csproj -c Release --no-build -o ./artifacts
 dotnet pack src/Floorplan.Tool/Floorplan.Tool.csproj -c Release --no-build -o ./artifacts
+dotnet pack src/Floorplan.Templates/Floorplan.Templates.csproj -c Release --no-build -o ./artifacts
 ```
 
 *(Note on Fedora Silverblue/Bazzite where `/home` symlinks to `/var/home`: run `cd -P` to the canonical path before `dotnet restore` if MSBuild reports duplicate dgspec paths.)*
@@ -111,4 +113,4 @@ dotnet pack src/Floorplan.Tool/Floorplan.Tool.csproj -c Release --no-build -o ./
 
 - Automated via `.github/workflows/release.yml` using **NuGet.org OIDC Trusted Publishing** (`NUGET_USER` repository variable).
 - Move `## [Unreleased]` entries in `CHANGELOG.md` under a dated `## [x.y.z] - YYYY-MM-DD` heading before tagging.
-- Pushing a `v*` tag (e.g., `v0.1.0`) verifies file sizes, formatting, builds, runs all tests, packs and pushes all packages (`Floorplan`, `Floorplan.Analyzers`, `Floorplan.Tool`) in lockstep, and creates a GitHub Release with notes extracted from `CHANGELOG.md`.
+- Pushing a `v*` tag (e.g., `v0.1.0`) verifies file sizes, formatting, builds, runs all tests, packs and pushes all packages (`Floorplan`, `Floorplan.Analyzers`, `Floorplan.Tool`, `Floorplan.Templates`) in lockstep, and creates a GitHub Release with notes extracted from `CHANGELOG.md`.

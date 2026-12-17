@@ -80,6 +80,24 @@ public enum Z3ResolutionAction
 }
 
 /// <summary>
+/// Target root JSON property selected when merging <c>.mcp.json</c> during <c>dotnet fp init --mcp</c>.
+/// </summary>
+public enum McpContainerTarget
+{
+    /// <summary>Merge into the existing <c>mcpServers</c> object.</summary>
+    McpServers,
+
+    /// <summary>Merge into the existing <c>servers</c> object.</summary>
+    Servers,
+
+    /// <summary>Insert a new <c>mcpServers</c> object into the root JSON document.</summary>
+    CreateMcpServers,
+
+    /// <summary>Existing <c>mcpServers</c> or <c>servers</c> property has an incompatible non-object type.</summary>
+    Invalid,
+}
+
+/// <summary>
 /// Floorplan-verified CLI routing, exit-code, and idempotent file-action rules for <c>dotnet fp</c>.
 /// </summary>
 [FloorplanCore("CliRoutingRules.cs.v.md")]
@@ -187,5 +205,37 @@ public static class CliRoutingRules
         }
 
         return allowDownload ? Z3ResolutionAction.Download : Z3ResolutionAction.Unavailable;
+    }
+
+    /// <summary>
+    /// Determines which root JSON property <c>.mcp.json</c> merging targets.
+    /// </summary>
+    /// <param name="hasMcpServersObj">Whether a JSON object property named <c>mcpServers</c> exists.</param>
+    /// <param name="hasMcpServersBadType">Whether <c>mcpServers</c> exists with a non-object JSON value.</param>
+    /// <param name="hasServersObj">Whether a JSON object property named <c>servers</c> exists.</param>
+    /// <param name="hasServersBadType">Whether <c>servers</c> exists with a non-object JSON value.</param>
+    /// <returns>The <see cref="McpContainerTarget"/> to update.</returns>
+    public static McpContainerTarget DecideMcpContainer(
+        bool hasMcpServersObj,
+        bool hasMcpServersBadType,
+        bool hasServersObj,
+        bool hasServersBadType)
+    {
+        if (hasMcpServersBadType)
+        {
+            return McpContainerTarget.Invalid;
+        }
+
+        if (hasMcpServersObj)
+        {
+            return McpContainerTarget.McpServers;
+        }
+
+        if (hasServersObj)
+        {
+            return McpContainerTarget.Servers;
+        }
+
+        return hasServersBadType ? McpContainerTarget.Invalid : McpContainerTarget.CreateMcpServers;
     }
 }

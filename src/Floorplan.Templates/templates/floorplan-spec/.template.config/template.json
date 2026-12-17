@@ -1,0 +1,70 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "Brad Westness",
+  "classifications": [
+    "Floorplan",
+    "Code",
+    "VerifiedMark"
+  ],
+  "identity": "Floorplan.Templates.Spec",
+  "name": "Floorplan Verified Spec Pair",
+  "shortName": "floorplan-spec",
+  "description": "Creates a paired VerifiedMark specification (*.cs.v.md) and agent-managed implementation (*.g.cs) for a [FloorplanCore] or [FloorplanShell].",
+  "sourceName": "RuleName",
+  "defaultName": "RuleName",
+  "preferDefaultName": true,
+  "preferNameDirectory": false,
+  "tags": {
+    "language": "C#",
+    "type": "item"
+  },
+  "symbols": {
+    "specIdentity": {
+      "type": "derived",
+      "valueSource": "name",
+      "valueTransform": "identity",
+      "replaces": "__SpecFile__"
+    },
+    "safeClassName": {
+      "type": "derived",
+      "valueSource": "name",
+      "valueTransform": "safe_name",
+      "replaces": "__RuleType__"
+    },
+    "namespace": {
+      "type": "parameter",
+      "datatype": "string",
+      "defaultValue": "MyApp.Core",
+      "replaces": "__SpecNs__",
+      "description": "Namespace for the generated C# class."
+    },
+    "kind": {
+      "type": "parameter",
+      "datatype": "choice",
+      "choices": [
+        {
+          "choice": "core",
+          "description": "Pure [FloorplanCore] Z3-verified rule pair"
+        },
+        {
+          "choice": "shell",
+          "description": "Capability-confined [FloorplanShell] orchestration pair"
+        }
+      ],
+      "defaultValue": "core",
+      "description": "Whether to scaffold a pure [FloorplanCore] or capability-confined [FloorplanShell] pair."
+    }
+  },
+  "sources": [
+    {
+      "source": "./Core",
+      "target": "./",
+      "condition": "(kind == 'core')"
+    },
+    {
+      "source": "./Shell",
+      "target": "./",
+      "condition": "(kind == 'shell')"
+    }
+  ]
+}

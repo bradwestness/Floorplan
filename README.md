@@ -44,7 +44,8 @@ Determines whether an order refund is permitted.
 | :--- | :--- |
 | **`Floorplan`** | Core `*.cs.v.md` parser (including Mermaid `stateDiagram-v2`), contract AST + SMT-LIB2 encoder, Z3 subprocess solver + persistent `.floorplan-cache/` SHA-256 proof cache, `[FloorplanCore]` / `[FloorplanCapability]` / `[FloorplanShell]` attributes, and self-verified rule cores (`net10.0;net11.0`, zero runtime NuGet dependencies) |
 | **`Floorplan.Analyzers`** | Roslyn 3-tier boundary, per-slice shell permission, and ASP.NET Core endpoint security analyzers (`FP0001`–`FP0006`, active on `*.g.cs`), `*.cs.v.md` incremental source generator (spec metadata + cross-assembly `[assembly: FloorplanSpecPermissions]`, `- Given` boundary precondition guards `*.Guards.g.cs`, and xUnit `[Fact]` example tests `*.Examples.g.cs`), and automatic MSBuild `<DependentUpon>` IDE file nesting (`netstandard2.0`) |
-| **`Floorplan.Tool`** | `dotnet fp` CLI tool (`init`, `setup`, `guide`, `verify`, `parse`, `check`) with automatic pinned SHA-256-verified Z3 provisioning, Roslyn boundary checks, disk-cached Z3 formal proofs, Mermaid `stateDiagram-v2` exhaustive FSM verification, and Markdown example tables (`net10.0`) |
+| **`Floorplan.Tool`** | `dotnet fp` CLI tool (`init`, `setup`, `guide`, `verify`, `parse`, `check`, `mcp`) with automatic pinned SHA-256-verified Z3 provisioning, Roslyn boundary/permission checks, disk-cached Z3 formal proofs, Mermaid `stateDiagram-v2` exhaustive FSM verification, Markdown example tables, and optional `.mcp.json` registration (`--mcp`) (`net10.0`) |
+| **`Floorplan.Templates`** | `dotnet new` project and item templates (`floorplan-lib`, `floorplan-web`, `floorplan-spec`) scaffolding verified core libraries, canonical two-project Minimal API solutions (`Core` + `Web` + `Tests`), and paired `*.cs.v.md` / `*.g.cs` specs |
 
 ## Quick Start
 
@@ -65,11 +66,14 @@ dotnet test samples/MusicStore/MusicStore.slnx --configuration Release
 Run the CLI directly from source:
 
 ```bash
-dotnet run --project src/Floorplan.Tool -- --help
-dotnet run --project src/Floorplan.Tool -- init /path/to/repo --sample
-dotnet run --project src/Floorplan.Tool -- verify /path/to/repo --json
-dotnet run --project src/Floorplan.Tool -- mcp
-dotnet run --project src/Floorplan.Tool -- guide
+dotnet tool install -g Floorplan.Tool
+dotnet new install Floorplan.Templates
+
+dotnet new floorplan-web -n MyShop --mcp
+dotnet fp init --sample --mcp
+dotnet fp verify ./src --json
+dotnet fp mcp
+dotnet fp guide
 ```
 
 ## Documentation

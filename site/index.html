@@ -423,14 +423,15 @@
             </p>
           </div>
 
-          <pre class="code-block cli-slate"><code><span class="tok-cm"># Install the Floorplan CLI tool</span>
+          <pre class="code-block cli-slate"><code><span class="tok-cm"># Install the Floorplan CLI tool and dotnet new templates</span>
 dotnet tool install -g Floorplan.Tool
+dotnet new install Floorplan.Templates
 
-<span class="tok-cm"># Optional: inspect or pre-provision the pinned, SHA-256-verified Z3 binary</span>
-dotnet fp setup
+<span class="tok-cm"># Scaffold a canonical two-project verified solution (or pure library / spec pair)</span>
+dotnet new floorplan-web -n MyShop --mcp
 
-<span class="tok-cm"># Bootstrap .gitattributes, AGENTS.md pointer, Floorplan agent skill, and a starter slice</span>
-dotnet fp init --sample
+<span class="tok-cm"># Or bootstrap an existing repo (.gitattributes, IDE nesting, skill, AGENTS.md, .mcp.json)</span>
+dotnet fp init --sample --mcp
 
 <span class="tok-cm"># Run Roslyn boundary analyzers, disk-cached Z3 proofs, Mermaid FSM checks, and examples</span>
 dotnet fp verify ./src --overflow

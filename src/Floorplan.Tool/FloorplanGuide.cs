@@ -77,6 +77,8 @@ internal static class FloorplanGuide
           - `FP0002`: Ambient capability escape (`DateTime.Now`/`UtcNow`, `Console`, `File`, `Directory`, `Environment`, `HttpClient`, `Guid.NewGuid`, `Random.Shared`) inside `[FloorplanCore]`.
           - `FP0003`: Non-Z3-provable datatype inside `[FloorplanCore]` (use primitives, enums, `readonly record struct`, `ReadOnlySpan<T>`, or other `[FloorplanCore]` types).
           - `FP0004`: Non-Floorplan dependency injected into `[FloorplanCore]` or `[FloorplanShell]` (wrap SDKs like EF `DbContext` or `HttpClient` behind a `[FloorplanCapability]` interface).
+          - `FP0005`: Per-slice `## Permissions` capability violation on a `[FloorplanShell]` type (missing or denied `[FloorplanCapability]`, `TimeProvider`, transitive shell, or ambient BCL call).
+          - `FP0006`: ASP.NET Core Minimal API or controller endpoint violating a shell spec's `- Auth:` or `- Tenant: required` directive.
         """;
 
     public const string WorkflowSection = """
@@ -86,7 +88,8 @@ internal static class FloorplanGuide
         2. Implement or update the corresponding `*.g.cs` file (`[FloorplanCore]` / `[FloorplanShell]`).
         3. Run `dotnet fp verify [dir]` (with optional `--json`, `--overflow`, `--no-cache`, `--cache-dir <dir>`, or `--no-download`) to run Roslyn boundary analyzers (`FP0002`–`FP0004`), Z3 formal proofs (persisted in `.floorplan-cache/`), Mermaid `stateDiagram-v2` FSM verification, and inline Markdown example tables. If `z3` is not on `PATH` (or `FLOORPLAN_Z3`), `dotnet fp` automatically provisions a pinned, SHA-256-verified Z3 binary into `~/.floorplan/tools/z3/` (or run `dotnet fp setup` ahead of time).
         4. Run `dotnet build` and `dotnet test` to verify full compilation and tests.
-        5. Run `dotnet fp init --sync` after upgrading `Floorplan.Tool` to refresh `.agents/skills/floorplan/SKILL.md` and the `AGENTS.md` pointer block.
+        5. Run `dotnet fp init --sync` after upgrading `Floorplan.Tool` to refresh `.agents/skills/floorplan/SKILL.md` and the `AGENTS.md` pointer block (add `--mcp` to register `dotnet fp mcp` in `.mcp.json`).
+        6. Scaffold new Floorplan projects or spec pairs with `dotnet new install Floorplan.Templates` (`floorplan-lib`, `floorplan-web`, `floorplan-spec`).
         """;
 
     public const string SampleSpec = """

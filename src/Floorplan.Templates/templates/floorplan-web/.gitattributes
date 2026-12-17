@@ -1,0 +1,4 @@
+* text=auto
+
+# Collapse generated and agent-authored *.g.cs files in PR diffs
+*.g.cs linguist-generated=true

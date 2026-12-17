@@ -1,0 +1,76 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "Brad Westness",
+  "classifications": [
+    "Floorplan",
+    "Web",
+    "WebAPI",
+    "VerifiedMark"
+  ],
+  "identity": "Floorplan.Templates.Web",
+  "name": "Floorplan Verified Core + Minimal API Solution",
+  "shortName": "floorplan-web",
+  "description": "Canonical two-project Floorplan solution: zero-SDK *.Core library (Z3-verified *.cs.v.md cores, capabilities, and shells), thin ASP.NET Core Minimal API host (*.Web), and xUnit test suite (*.Tests).",
+  "sourceName": "FloorplanApp",
+  "preferNameDirectory": true,
+  "tags": {
+    "language": "C#",
+    "type": "solution"
+  },
+  "symbols": {
+    "appIdentity": {
+      "type": "derived",
+      "valueSource": "name",
+      "valueTransform": "identity",
+      "replaces": "__AppName__"
+    },
+    "safeNamespace": {
+      "type": "derived",
+      "valueSource": "name",
+      "valueTransform": "safe_namespace",
+      "replaces": "__AppNs__"
+    },
+    "Framework": {
+      "type": "parameter",
+      "description": "The target framework for the projects.",
+      "datatype": "choice",
+      "choices": [
+        {
+          "choice": "net10.0",
+          "description": "Target .NET 10.0"
+        },
+        {
+          "choice": "net11.0",
+          "description": "Target .NET 11.0"
+        }
+      ],
+      "defaultValue": "net10.0",
+      "replaces": "net10.0"
+    },
+    "mcp": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "false",
+      "description": "Generate a .mcp.json registering the Floorplan MCP verification oracle (dotnet fp mcp)."
+    },
+    "floorplan-version": {
+      "type": "parameter",
+      "datatype": "string",
+      "defaultValue": "0.1.0",
+      "replaces": "FLOORPLAN_VERSION",
+      "description": "Floorplan NuGet package version to reference."
+    }
+  },
+  "sources": [
+    {
+      "modifiers": [
+        {
+          "condition": "(!mcp)",
+          "exclude": [
+            ".mcp.json"
+          ]
+        }
+      ]
+    }
+  ]
+}

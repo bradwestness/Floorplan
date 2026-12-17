@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>__AppNs__.Web</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Floorplan.Analyzers" Version="FLOORPLAN_VERSION" PrivateAssets="all" />
+    <ProjectReference Include="..\__AppName__.Core\__AppName__.Core.csproj" />
+  </ItemGroup>
+
+</Project>
