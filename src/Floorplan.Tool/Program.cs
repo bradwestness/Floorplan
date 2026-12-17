@@ -151,7 +151,7 @@ public static class Program
         stdout.WriteLine("  dotnet fp init [dir] [--sync] [--sample] [--mcp] Bootstrap .gitattributes, IDE nesting, AGENTS.md, Floorplan agent skill, and optional .mcp.json");
         stdout.WriteLine("  dotnet fp setup [--check] [--force] [--json] Verify or provision the pinned Z3 solver binary");
         stdout.WriteLine("  dotnet fp guide [all|spec|core|workflow]   Print version-locked spec format & agent workflow guide");
-        stdout.WriteLine("  dotnet fp verify [dir] [--json] [--overflow] [--no-cache] [--cache-dir <dir>] [--no-download] Run Roslyn checks, Z3 proofs, FSM checks, and examples");
+        stdout.WriteLine("  dotnet fp verify [dir] [--json] [--overflow] [--completeness] [--branch-coverage] [--mutation] Run Roslyn checks, Z3 proofs, FSMs, examples, scenarios, and completeness gates");
         stdout.WriteLine("  dotnet fp parse <spec.cs.v.md>               Parse a spec and print its JSON AST");
         stdout.WriteLine("  dotnet fp check [path]                     Validate all *.cs.v.md specs under a file or directory");
         stdout.WriteLine("  dotnet fp mcp [--no-download]              Start the JSON-RPC 2.0 stdio MCP verification oracle");

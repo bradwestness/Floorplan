@@ -71,6 +71,12 @@ internal static class VerifiedMarkReportFormatter
         }
 
         root["diagnostics"] = diagnostics;
+
+        if (BuildCompletenessExtensions(report) is JsonObject extensions)
+        {
+            root["extensions"] = extensions;
+        }
+
         return root;
     }
 
@@ -88,7 +94,13 @@ internal static class VerifiedMarkReportFormatter
             string fsmSuffix = report.StateMachinesVerified > 0 ? $", {report.StateMachinesVerified} state machine(s) verified" : string.Empty;
             string scenarioSuffix = report.ScenariosPassed > 0 ? $", {report.ScenariosPassed} scenario(s) passed" : string.Empty;
             string simSuffix = report.SimulationsRun > 0 ? $", {report.SimulationsRun} simulation seed(s) verified" : string.Empty;
-            return $"Verified {report.SpecsChecked} spec(s): {report.ProofsProved} Z3 proof(s) proved{cacheSuffix}, {report.ExampleRowsChecked} example row(s) passed{fsmSuffix}{scenarioSuffix}{simSuffix}.";
+            string branchSuffix = report.BranchesTotal is int bt && report.BranchesCovered is int bc
+                ? $", {bc}/{bt} ({CompletenessRules.ComputeWholePercent(bc, bt)}%) branch(es) covered"
+                : string.Empty;
+            string mutationSuffix = report.MutantsTotal is int mt && report.MutantsKilled is int mk
+                ? $", {mk}/{mt} ({CompletenessRules.ComputeWholePercent(mk, mt)}%) mutant(s) killed"
+                : string.Empty;
+            return $"Verified {report.SpecsChecked} spec(s): {report.ProofsProved} Z3 proof(s) proved{cacheSuffix}, {report.ExampleRowsChecked} example row(s) passed{fsmSuffix}{scenarioSuffix}{simSuffix}{branchSuffix}{mutationSuffix}.";
         }
 
         if (report.Issues.Count == 1)
@@ -164,6 +176,7 @@ internal static class VerifiedMarkReportFormatter
             "examples" => "example",
             "fuzz" => "fuzz",
             "scenario" => "scenario",
+            "branch-coverage" => "scenario",
             "simulate" => "simulate",
             _ => "smt",
         };
@@ -211,6 +224,39 @@ internal static class VerifiedMarkReportFormatter
             && char.IsAsciiDigit(target[3])
             && char.IsAsciiDigit(target[4])
             && char.IsAsciiDigit(target[5]);
+    }
+
+    private static JsonObject? BuildCompletenessExtensions(VerifyReport report)
+    {
+        bool hasBranch = report.BranchesTotal is int && report.BranchesCovered is int;
+        bool hasMutation = report.MutantsTotal is int && report.MutantsKilled is int;
+        if (!hasBranch && !hasMutation)
+        {
+            return null;
+        }
+
+        var extensions = new JsonObject();
+        if (report.BranchesTotal is int branchesTotal && report.BranchesCovered is int branchesCovered)
+        {
+            extensions["branch_coverage"] = new JsonObject
+            {
+                ["covered"] = branchesCovered,
+                ["total"] = branchesTotal,
+                ["percent"] = CompletenessRules.ComputeWholePercent(branchesCovered, branchesTotal),
+            };
+        }
+
+        if (report.MutantsTotal is int mutantsTotal && report.MutantsKilled is int mutantsKilled)
+        {
+            extensions["mutation_completeness"] = new JsonObject
+            {
+                ["killed"] = mutantsKilled,
+                ["total"] = mutantsTotal,
+                ["percent"] = CompletenessRules.ComputeWholePercent(mutantsKilled, mutantsTotal),
+            };
+        }
+
+        return extensions;
     }
 
     private static string ResolveToolVersion()

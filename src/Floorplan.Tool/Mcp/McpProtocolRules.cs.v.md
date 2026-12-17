@@ -72,8 +72,8 @@ Normalizes an internal Floorplan verification stage to a normative `verifiedmark
 
 - When `rawStage == "parse" or rawStage == "generator"`, returns `result == "parse"`
 - When `rawStage == "analyzer" or rawStage == "boundary" or rawStage == "capabilities"`, returns `result == "capabilities"`
-- When `rawStage == "proof" or rawStage == "overflow" or rawStage == "fsm"`, returns `result == "proof"`
-- When `rawStage == "examples" or rawStage == "fuzz" or rawStage == "scenario"`, returns `result == "scenario"`
+- When `rawStage == "proof" or rawStage == "overflow" or rawStage == "fsm" or rawStage == "mutation"`, returns `result == "proof"`
+- When `rawStage == "examples" or rawStage == "fuzz" or rawStage == "scenario" or rawStage == "branch-coverage"`, returns `result == "scenario"`
 - When `rawStage == "simulate"`, returns `result == "simulate"`
 - When `rawStage == "discover" or rawStage == "solver" or rawStage == "tool"`, returns `result == "tool"`
 
@@ -90,9 +90,11 @@ Normalizes an internal Floorplan verification stage to a normative `verifiedmark
 | "proof" | "proof" |
 | "overflow" | "proof" |
 | "fsm" | "proof" |
+| "mutation" | "proof" |
 | "examples" | "scenario" |
 | "fuzz" | "scenario" |
 | "scenario" | "scenario" |
+| "branch-coverage" | "scenario" |
 | "simulate" | "simulate" |
 | "discover" | "tool" |
 | "solver" | "tool" |
