@@ -345,7 +345,8 @@ internal static class FederationVerifier
                 && sv.ValueKind == JsonValueKind.String
                 && string.Equals(sv.GetString(), "verifiedmark-report/0.2", StringComparison.Ordinal)
                 && doc.RootElement.TryGetProperty("passed", out JsonElement passed)
-                && passed.ValueKind == JsonValueKind.True;
+                && passed.ValueKind == JsonValueKind.True
+                && VerifiedMarkReportFormatter.MatchesSpecDigest(doc.RootElement, foreignSpecPath, realWorkspaceRoot);
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {

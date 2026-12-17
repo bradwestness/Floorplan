@@ -21,7 +21,8 @@ internal sealed record VerifyReport(
     int? BranchesTotal = null,
     int? MutantsKilled = null,
     int? MutantsTotal = null,
-    IReadOnlyList<VerifyReport>? Reports = null);
+    IReadOnlyList<VerifyReport>? Reports = null,
+    IReadOnlyDictionary<string, string>? Digests = null);
 
 /// <summary>
 /// A single verification diagnostic emitted by <c>dotnet fp verify</c>.

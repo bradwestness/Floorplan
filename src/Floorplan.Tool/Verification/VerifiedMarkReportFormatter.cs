@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Floorplan.Tool.Mcp;
@@ -102,7 +103,53 @@ internal static class VerifiedMarkReportFormatter
             root["reports"] = reportsArray;
         }
 
+        if (report.Digests is { Count: > 0 } digests)
+        {
+            var digestsObj = new JsonObject();
+            foreach (KeyValuePair<string, string> entry in digests.OrderBy(static kv => kv.Key, StringComparer.Ordinal))
+            {
+                digestsObj[entry.Key] = entry.Value;
+            }
+
+            root["digests"] = digestsObj;
+        }
+
         return root;
+    }
+
+    public static bool MatchesSpecDigest(JsonElement reportRoot, string foreignSpecPath, string realWorkspaceRoot)
+    {
+        if (!reportRoot.TryGetProperty("digests", out JsonElement digests) || digests.ValueKind != JsonValueKind.Object)
+        {
+            return false;
+        }
+
+        string fileName = Path.GetFileName(foreignSpecPath);
+        string relPath = Path.GetRelativePath(realWorkspaceRoot, foreignSpecPath).Replace('\\', '/');
+        if (!TryGetDigestString(digests, relPath, out string? recorded) && !TryGetDigestString(digests, fileName, out recorded))
+        {
+            return false;
+        }
+
+        if (recorded is null || !recorded.StartsWith("sha256:", StringComparison.Ordinal) || recorded.Length != 71)
+        {
+            return false;
+        }
+
+        string expected = "sha256:" + Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(foreignSpecPath)));
+        return string.Equals(recorded, expected, StringComparison.Ordinal);
+    }
+
+    private static bool TryGetDigestString(JsonElement digests, string key, out string? value)
+    {
+        if (digests.TryGetProperty(key, out JsonElement prop) && prop.ValueKind == JsonValueKind.String)
+        {
+            value = prop.GetString();
+            return true;
+        }
+
+        value = null;
+        return false;
     }
 
     public static string SerializeReport(VerifyReport report, bool indented = true)
