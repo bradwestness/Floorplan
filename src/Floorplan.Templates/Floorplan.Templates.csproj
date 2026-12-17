@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <PackageType>Template</PackageType>
+    <PackageId>Floorplan.Templates</PackageId>
+    <TargetFramework>net10.0</TargetFramework>
+    <Title>Floorplan Project &amp; Item Templates</Title>
+    <Description>dotnet new templates for Floorplan VerifiedMark (*.cs.v.md -> *.g.cs) libraries, two-project Minimal API solutions, and spec pairs.</Description>
+    <PackageTags>dotnet-new;templates;spec-driven;formal-verification;z3;markdown;contracts;floorplan</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+
+    <IncludeContentInPack>true</IncludeContentInPack>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <IncludeSymbols>false</IncludeSymbols>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <ContentTargetFolders>content</ContentTargetFolders>
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+    <NoDefaultExcludes>true</NoDefaultExcludes>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <EnableDefaultNoneItems>false</EnableDefaultNoneItems>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="templates\**\*" Exclude="templates\**\bin\**;templates\**\obj\**;templates\**\.floorplan-cache\**;templates\**\TestResults\**" />
+    <Compile Remove="**\*" />
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <Target Name="StampTemplatePackageVersions" BeforeTargets="_GetPackageFiles;GenerateNuspec" Condition="'$(PackageVersion)' != '' and '$(PackageVersion)' != '1.0.0'">
+    <PropertyGroup>
+      <_LibManifestSrc>$(MSBuildProjectDirectory)/templates/floorplan-lib/.template.config/template.json</_LibManifestSrc>
+      <_WebManifestSrc>$(MSBuildProjectDirectory)/templates/floorplan-web/.template.config/template.json</_WebManifestSrc>
+      <_LibManifestOut>$(IntermediateOutputPath)stamped/floorplan-lib.template.json</_LibManifestOut>
+      <_WebManifestOut>$(IntermediateOutputPath)stamped/floorplan-web.template.json</_WebManifestOut>
+      <_VersionPattern>("floorplan-version"\s*:\s*\{[^{}]*"defaultValue"\s*:\s*")[^"]*(")</_VersionPattern>
+      <_VersionReplacement>${1}$(PackageVersion)${2}</_VersionReplacement>
+      <_LibStamped>$([MSBuild]::Escape($([System.Text.RegularExpressions.Regex]::Replace($([System.IO.File]::ReadAllText('$(_LibManifestSrc)')), '$(_VersionPattern)', '$(_VersionReplacement)'))))</_LibStamped>
+      <_WebStamped>$([MSBuild]::Escape($([System.Text.RegularExpressions.Regex]::Replace($([System.IO.File]::ReadAllText('$(_WebManifestSrc)')), '$(_VersionPattern)', '$(_VersionReplacement)'))))</_WebStamped>
+    </PropertyGroup>
+    <MakeDir Directories="$(IntermediateOutputPath)stamped" />
+    <WriteLinesToFile File="$(_LibManifestOut)" Lines="$(_LibStamped)" Overwrite="true" Encoding="UTF-8" />
+    <WriteLinesToFile File="$(_WebManifestOut)" Lines="$(_WebStamped)" Overwrite="true" Encoding="UTF-8" />
+    <ItemGroup>
+      <Content Remove="templates\floorplan-lib\.template.config\template.json" />
+      <Content Remove="templates\floorplan-web\.template.config\template.json" />
+      <Content Include="$(_LibManifestOut)" Pack="true" PackagePath="content/templates/floorplan-lib/.template.config/template.json" />
+      <Content Include="$(_WebManifestOut)" Pack="true" PackagePath="content/templates/floorplan-web/.template.config/template.json" />
+    </ItemGroup>
+  </Target>
+
+</Project>

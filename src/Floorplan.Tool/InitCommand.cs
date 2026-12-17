@@ -3,29 +3,33 @@ namespace Floorplan.Tool;
 /// <summary>
 /// Bootstraps or refreshes Floorplan conventions in a target repository
 /// (<c>.gitattributes</c>, <c>.vscode/settings.json</c> file nesting, <c>.agents/skills/floorplan/SKILL.md</c>,
-/// <c>AGENTS.md</c>, and optional starter slice).
+/// <c>AGENTS.md</c>, optional <c>.mcp.json</c> registration, and optional starter slice).
 /// </summary>
 internal static class InitCommand
 {
-
     public static int Run(string[] args, TextWriter stdout, TextWriter stderr)
     {
-        if (!TryParseArgs(args, out string targetDir, out bool sync, out bool includeSample, out string? error))
+        if (!TryParseArgs(args, out InitOptions options, out string? error))
         {
             stderr.WriteLine(error);
-            stderr.WriteLine("Usage: dotnet fp init [directory] [--sync] [--sample]");
+            stderr.WriteLine("Usage: dotnet fp init [directory] [--sync] [--sample] [--mcp]");
             return 2;
         }
 
-        string fullDir = Path.GetFullPath(targetDir);
+        string fullDir = Path.GetFullPath(options.TargetDir);
         Directory.CreateDirectory(fullDir);
 
         WriteStatus(stdout, "gitattributes", EnsureGitAttributes(fullDir));
-        WriteStatus(stdout, "ide-nesting", EnsureVsCodeNesting(fullDir, sync));
-        WriteStatus(stdout, "skill", EnsureSkillFile(fullDir, sync));
-        WriteStatus(stdout, "agents", EnsureAgentsFile(fullDir, sync));
+        WriteStatus(stdout, "ide-nesting", EnsureVsCodeNesting(fullDir, options.Sync));
+        WriteStatus(stdout, "skill", EnsureSkillFile(fullDir, options.Sync));
+        WriteStatus(stdout, "agents", EnsureAgentsFile(fullDir, options.Sync));
 
-        if (includeSample)
+        if (options.IncludeMcp)
+        {
+            WriteStatus(stdout, "mcp", EnsureMcpConfig(fullDir, options.Sync));
+        }
+
+        if (options.IncludeSample)
         {
             WriteStatus(stdout, "sample-spec", EnsureSampleFile(fullDir, "FloorplanSample/RefundRules.cs.v.md", FloorplanGuide.SampleSpec));
             WriteStatus(stdout, "sample-impl", EnsureSampleFile(fullDir, "FloorplanSample/RefundRules.g.cs", FloorplanGuide.SampleImplementation));
@@ -38,19 +42,25 @@ internal static class InitCommand
 
     private static bool TryParseArgs(
         string[] args,
-        out string targetDir,
-        out bool sync,
-        out bool includeSample,
+        out InitOptions options,
         out string? error)
     {
-        targetDir = ".";
-        sync = false;
-        includeSample = false;
+        string targetDir = ".";
+        bool sync = false;
+        bool includeSample = false;
+        bool includeMcp = false;
         error = null;
         bool hasDir = false;
 
         foreach (string arg in args)
         {
+            if (string.IsNullOrWhiteSpace(arg))
+            {
+                error = "Target directory cannot be empty.";
+                options = default;
+                return false;
+            }
+
             if (arg is "--sync" or "--force")
             {
                 sync = true;
@@ -59,14 +69,20 @@ internal static class InitCommand
             {
                 includeSample = true;
             }
+            else if (arg == "--mcp")
+            {
+                includeMcp = true;
+            }
             else if (arg.StartsWith('-'))
             {
                 error = $"Unknown option '{arg}' for 'init'.";
+                options = default;
                 return false;
             }
             else if (hasDir)
             {
                 error = $"Unexpected extra argument '{arg}' for 'init'.";
+                options = default;
                 return false;
             }
             else
@@ -76,8 +92,11 @@ internal static class InitCommand
             }
         }
 
+        options = new InitOptions(targetDir, sync, includeSample, includeMcp);
         return true;
     }
+
+    private readonly record struct InitOptions(string TargetDir, bool Sync, bool IncludeSample, bool IncludeMcp);
 
     private static (string Action, string RelativePath) EnsureGitAttributes(string rootDir)
     {
@@ -224,6 +243,34 @@ internal static class InitCommand
         string separator = existing.Length == 0 || existing.EndsWith('\n') ? "\n" : "\n\n";
         File.WriteAllText(fullPath, $"{existing}{separator}{snippet}\n");
         return ("UPDATED", relativePath);
+    }
+
+    private static (string Action, string RelativePath) EnsureMcpConfig(string rootDir, bool sync)
+    {
+        const string relativePath = ".mcp.json";
+        string fullPath = Path.Combine(rootDir, relativePath);
+
+        if (!File.Exists(fullPath))
+        {
+            File.WriteAllText(fullPath, McpConfigMerger.BuildFreshConfigJson());
+            return ("CREATED", relativePath);
+        }
+
+        McpConfigMerger.MergeResult result = McpConfigMerger.Merge(File.ReadAllText(fullPath), sync);
+        switch (result.Outcome)
+        {
+            case McpConfigMerger.MergeOutcome.Updated:
+                File.WriteAllText(fullPath, result.UpdatedContent);
+                return ("UPDATED", relativePath);
+            case McpConfigMerger.MergeOutcome.Unchanged:
+                return ("UNCHANGED", relativePath);
+            case McpConfigMerger.MergeOutcome.Exists:
+                return ("EXISTS", $"{relativePath} (pass --sync to refresh '{McpConfigMerger.FloorplanServerKey}' MCP server)");
+            case McpConfigMerger.MergeOutcome.SkippedUnexpectedServersType:
+                return ("SKIPPED", $"{relativePath} (unexpected '{McpConfigMerger.McpServersKey}' / '{McpConfigMerger.ServersKey}' value)");
+            default:
+                return ("SKIPPED", $"{relativePath} (could not parse existing JSON)");
+        }
     }
 
     private static (string Action, string RelativePath) EnsureSampleFile(string rootDir, string relativePath, string content)

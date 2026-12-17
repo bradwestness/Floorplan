@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "floorplan": {
+      "command": "dotnet",
+      "args": [
+        "fp",
+        "mcp"
+      ]
+    }
+  }
+}

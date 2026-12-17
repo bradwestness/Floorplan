@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 
 namespace Floorplan.Tool;
 
@@ -235,5 +236,20 @@ internal static class JsoncPatcher
         }
 
         return Math.Min(index + 2, end);
+    }
+
+    public static byte[] ToUtf8Bytes(string rawJson)
+    {
+        return Encoding.UTF8.GetBytes(rawJson.TrimStart('\uFEFF'));
+    }
+
+    public static int Offset(long value) => checked((int)value);
+
+    public static void SkipCompositeValue(ref Utf8JsonReader reader)
+    {
+        if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray)
+        {
+            reader.Skip();
+        }
     }
 }

@@ -53,7 +53,7 @@ Computes standard POSIX CLI exit codes (`0` = success, `1` = verification/parse 
 
 ### `DecideManagedFileAction(fileExists: bool, contentMatches: bool, syncRequested: bool) -> ManagedFileAction`
 
-Determines whether `dotnet fp init` creates, leaves unchanged, preserves, or updates a managed file (`SKILL.md`, `AGENTS.md` block).
+Determines whether `dotnet fp init` creates, leaves unchanged, preserves, or updates a managed file or entry (`SKILL.md`, `AGENTS.md` block, `.vscode/settings.json`, `.mcp.json`).
 
 - When `not fileExists`, returns `result == ManagedFileAction.Create`
 - When `fileExists and contentMatches`, returns `result == ManagedFileAction.Unchanged`
@@ -88,3 +88,22 @@ Determines how `dotnet fp` resolves or provisions the `z3` executable (`FLOORPLA
 | false | false | false | false | false | Unavailable |
 | true | true | true | true | true | Download |
 | false | true | true | false | true | Unavailable |
+
+### `DecideMcpContainer(hasMcpServersObj: bool, hasMcpServersBadType: bool, hasServersObj: bool, hasServersBadType: bool) -> McpContainerTarget`
+
+Determines which root JSON property `.mcp.json` merging targets (`mcpServers` preferred, falling back to `servers` if present, or creating `mcpServers` when absent).
+
+- When `hasMcpServersBadType`, returns `result == McpContainerTarget.Invalid`
+- When `not hasMcpServersBadType and hasMcpServersObj`, returns `result == McpContainerTarget.McpServers`
+- When `not hasMcpServersBadType and not hasMcpServersObj and hasServersObj`, returns `result == McpContainerTarget.Servers`
+- When `not hasMcpServersBadType and not hasMcpServersObj and not hasServersObj and hasServersBadType`, returns `result == McpContainerTarget.Invalid`
+- When `not hasMcpServersBadType and not hasMcpServersObj and not hasServersObj and not hasServersBadType`, returns `result == McpContainerTarget.CreateMcpServers`
+
+| hasMcpServersObj | hasMcpServersBadType | hasServersObj | hasServersBadType | returns |
+| --- | --- | --- | --- | --- |
+| true | false | false | false | McpServers |
+| true | false | false | true | McpServers |
+| false | true | true | false | Invalid |
+| false | false | true | false | Servers |
+| false | false | false | true | Invalid |
+| false | false | false | false | CreateMcpServers |

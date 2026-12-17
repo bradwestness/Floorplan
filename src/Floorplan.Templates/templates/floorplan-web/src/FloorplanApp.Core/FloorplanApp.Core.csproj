@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>__AppNs__.Core</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Floorplan" Version="FLOORPLAN_VERSION" />
+    <PackageReference Include="Floorplan.Analyzers" Version="FLOORPLAN_VERSION" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

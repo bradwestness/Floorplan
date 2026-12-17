@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **`dotnet new` Project & Item Templates (`Floorplan.Templates`) and `dotnet fp init --mcp`:**
+  - Added the `Floorplan.Templates` NuGet template package (`src/Floorplan.Templates/`) providing `floorplan-lib` (pure verified core library), `floorplan-web` (canonical two-project `Core` + `Web` + `Tests` Minimal API solution with generated guards & xUnit example tests), and `floorplan-spec` (paired `*.cs.v.md` / `*.g.cs` item template supporting `--kind core|shell`), each supporting `--mcp` and `--framework net10.0|net11.0`.
+  - Added optional `--mcp` flag to `dotnet fp init` backed by Z3-proved `CliRoutingRules.DecideMcpContainer` and surgical comment-preserving JSONC merging (`McpConfigMerger`) supporting both `mcpServers` and `servers` root containers in `.mcp.json` (with `--sync` refresh).
 - **Per-Slice `## Permissions` Shell Analyzer (`FP0005`) & ASP.NET Core Endpoint Auth/Tenant Analyzer (`FP0006`):**
   - Added Z3-verified `PermissionRules.cs.v.md` → `PermissionRules.g.cs` (18 proofs, 40 example rows) formalizing VerifiedMark capability alias canonicalization, `- Auth:` / `- Tenant:` directive validation, least-privilege capability policy evaluation, and endpoint authorization truth tables.
   - Added `FloorplanCapabilityAttribute.Capability` (mapping capability interfaces to canonical VerifiedMark categories such as `db`, `http`, `clock`, `fs`, `tenant`) and `[assembly: FloorplanSpecPermissions(...)]` (emitted automatically by `FloorplanSpecGenerator` so downstream host/web assemblies enforce core slice permissions across project boundaries without copying `*.cs.v.md` files).

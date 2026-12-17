@@ -6,11 +6,12 @@ Welcome to **Floorplan** (`dotnet fp`)—a .NET / C# implementation of **[Verifi
 
 - **Humans own `*.cs.v.md`:** Concise, GitHub-rendered VerifiedMark specifications declaring capabilities (`## Permissions`), verification bounds (`## Limits`), formal contracts (`Given` / `When` / `Returns`), Mermaid state machines (`## States`), and executable example tables.
 - **Agents own `*.g.cs`:** Generated and agent-authored C# implementations nested under sibling `*.cs.v.md` specs in your IDE and collapsed in GitHub PR diffs via `*.g.cs linguist-generated=true`.
-- **Mechanical verification replaces manual code review:** Roslyn 3-tier boundary analyzers (`FP0001`–`FP0004`), disk-cached Z3 formal proofs on `[FloorplanCore]` types, and concrete Markdown example execution (`dotnet fp verify`) verify that implementations match their specs.
+- **Mechanical verification replaces manual code review:** Roslyn 3-tier boundary, per-slice permission, and ASP.NET Core endpoint analyzers (`FP0001`–`FP0006`), disk-cached Z3 formal proofs on `[FloorplanCore]` types, and concrete Markdown example execution (`dotnet fp verify`) verify that implementations match their specs.
 
 ## Quick Onboarding
 
-- `dotnet fp init [--sample]` — bootstraps `.gitattributes`, `.vscode/settings.json` file nesting, `.agents/skills/floorplan/SKILL.md`, and a fenced `AGENTS.md` pointer block (refresh later with `dotnet fp init --sync`).
+- `dotnet new install Floorplan.Templates` — installs `floorplan-lib` (pure verified core library), `floorplan-web` (canonical two-project `Core` + `Web` + `Tests` Minimal API solution), and `floorplan-spec` (`*.cs.v.md` + `*.g.cs` item pair; supports `--kind core|shell`).
+- `dotnet fp init [--sample] [--mcp]` — bootstraps `.gitattributes`, `.vscode/settings.json` file nesting, `.agents/skills/floorplan/SKILL.md`, a fenced `AGENTS.md` pointer block, and optional `.mcp.json` registration for `dotnet fp mcp` (refresh later with `dotnet fp init --sync`).
 - `dotnet fp setup [--check|--force]` — inspects or pre-provisions the pinned, SHA-256-verified Z3 binary (`FLOORPLAN_Z3` → `PATH` → `~/.floorplan/tools/z3/`).
 - `dotnet fp guide [all|spec|core|workflow]` — prints the version-locked spec and workflow reference directly from the CLI.
 - `dotnet fp verify [path] [--overflow] [--json]` — runs Roslyn boundary analyzers, Z3 formal proofs, Mermaid FSM verification, and Markdown example tables (emitting canonical `verifiedmark-report/0.1` JSON with `--json`).

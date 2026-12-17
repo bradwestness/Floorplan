@@ -55,7 +55,7 @@ internal static class VsCodeSettingsMerger
 
     public static MergeResult Merge(string rawJson, bool sync)
     {
-        byte[] utf8 = Encoding.UTF8.GetBytes(rawJson);
+        byte[] utf8 = JsoncPatcher.ToUtf8Bytes(rawJson);
         if (!TryScanDocument(utf8, out DocumentScan scan))
         {
             return new MergeResult(MergeOutcome.SkippedInvalidJson, UpdatedContent: null);
@@ -164,7 +164,7 @@ internal static class VsCodeSettingsMerger
                 return false;
             }
 
-            int rootStart = Offset(reader.TokenStartIndex);
+            int rootStart = JsoncPatcher.Offset(reader.TokenStartIndex);
             int rootLastValueEnd = -1;
             bool rootHasProperties = false;
             string? rootPropertyIndent = null;
@@ -176,7 +176,7 @@ internal static class VsCodeSettingsMerger
             {
                 if (reader.TokenType == JsonTokenType.EndObject)
                 {
-                    int rootEnd = Offset(reader.TokenStartIndex);
+                    int rootEnd = JsoncPatcher.Offset(reader.TokenStartIndex);
                     if (reader.Read())
                     {
                         return false;
@@ -197,7 +197,7 @@ internal static class VsCodeSettingsMerger
                     return false;
                 }
 
-                rootPropertyIndent ??= JsoncPatcher.TryGetLineIndent(utf8, Offset(reader.TokenStartIndex));
+                rootPropertyIndent ??= JsoncPatcher.TryGetLineIndent(utf8, JsoncPatcher.Offset(reader.TokenStartIndex));
                 string propertyName = reader.GetString() ?? string.Empty;
 
                 if (!reader.Read())
@@ -219,7 +219,7 @@ internal static class VsCodeSettingsMerger
                     }
                     else
                     {
-                        SkipCompositeValue(ref reader);
+                        JsoncPatcher.SkipCompositeValue(ref reader);
                         patternsScan = null;
                         patternsHasInvalidType = true;
                     }
@@ -231,10 +231,10 @@ internal static class VsCodeSettingsMerger
                         hasEnabled = true;
                     }
 
-                    SkipCompositeValue(ref reader);
+                    JsoncPatcher.SkipCompositeValue(ref reader);
                 }
 
-                rootLastValueEnd = Offset(reader.BytesConsumed);
+                rootLastValueEnd = JsoncPatcher.Offset(reader.BytesConsumed);
                 rootHasProperties = true;
             }
 
@@ -256,7 +256,7 @@ internal static class VsCodeSettingsMerger
         out PatternsScan patterns)
     {
         patterns = default;
-        int startBrace = Offset(reader.TokenStartIndex);
+        int startBrace = JsoncPatcher.Offset(reader.TokenStartIndex);
         int lastValueEnd = -1;
         bool hasProperties = false;
         string? propertyIndent = null;
@@ -271,7 +271,7 @@ internal static class VsCodeSettingsMerger
             {
                 var span = new JsoncPatcher.ObjectSpan(
                     startBrace,
-                    Offset(reader.TokenStartIndex),
+                    JsoncPatcher.Offset(reader.TokenStartIndex),
                     lastValueEnd,
                     hasProperties,
                     propertyIndent);
@@ -284,7 +284,7 @@ internal static class VsCodeSettingsMerger
                 return false;
             }
 
-            propertyIndent ??= JsoncPatcher.TryGetLineIndent(utf8, Offset(reader.TokenStartIndex));
+            propertyIndent ??= JsoncPatcher.TryGetLineIndent(utf8, JsoncPatcher.Offset(reader.TokenStartIndex));
             string key = reader.GetString() ?? string.Empty;
 
             if (!reader.Read())
@@ -293,12 +293,12 @@ internal static class VsCodeSettingsMerger
             }
 
             bool isSpecPattern = string.Equals(key, SpecPatternKey, StringComparison.Ordinal);
-            int valueStart = Offset(reader.TokenStartIndex);
+            int valueStart = JsoncPatcher.Offset(reader.TokenStartIndex);
             string? stringValue = isSpecPattern && reader.TokenType == JsonTokenType.String
                 ? reader.GetString()
                 : null;
-            SkipCompositeValue(ref reader);
-            int valueEnd = Offset(reader.BytesConsumed);
+            JsoncPatcher.SkipCompositeValue(ref reader);
+            int valueEnd = JsoncPatcher.Offset(reader.BytesConsumed);
 
             if (isSpecPattern)
             {
@@ -313,16 +313,6 @@ internal static class VsCodeSettingsMerger
         }
 
         return false;
-    }
-
-    private static int Offset(long value) => checked((int)value);
-
-    private static void SkipCompositeValue(ref Utf8JsonReader reader)
-    {
-        if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray)
-        {
-            reader.Skip();
-        }
     }
 
     private readonly record struct PatternsScan(

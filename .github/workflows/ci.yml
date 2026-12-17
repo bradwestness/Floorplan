@@ -96,3 +96,4 @@ jobs:
           dotnet pack src/Floorplan/Floorplan.csproj --configuration Release --no-build --output ./artifacts
           dotnet pack src/Floorplan.Analyzers/Floorplan.Analyzers.csproj --configuration Release --no-build --output ./artifacts
           dotnet pack src/Floorplan.Tool/Floorplan.Tool.csproj --configuration Release --no-build --output ./artifacts
+          dotnet pack src/Floorplan.Templates/Floorplan.Templates.csproj --configuration Release --no-build --output ./artifacts

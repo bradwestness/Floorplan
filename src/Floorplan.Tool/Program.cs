@@ -151,7 +151,7 @@ public static class Program
         stdout.WriteLine("Floorplan (dotnet fp) — Agent-first Executable Markdown (*.cs.v.md) verifier for .NET");
         stdout.WriteLine();
         stdout.WriteLine("Usage:");
-        stdout.WriteLine("  dotnet fp init [dir] [--sync] [--sample]   Bootstrap .gitattributes, IDE nesting, AGENTS.md, and Floorplan agent skill");
+        stdout.WriteLine("  dotnet fp init [dir] [--sync] [--sample] [--mcp] Bootstrap .gitattributes, IDE nesting, AGENTS.md, Floorplan agent skill, and optional .mcp.json");
         stdout.WriteLine("  dotnet fp setup [--check] [--force] [--json] Verify or provision the pinned Z3 solver binary");
         stdout.WriteLine("  dotnet fp guide [all|spec|core|workflow]   Print version-locked spec format & agent workflow guide");
         stdout.WriteLine("  dotnet fp verify [dir] [--json] [--overflow] [--no-cache] [--cache-dir <dir>] [--no-download] Run Roslyn checks, Z3 proofs, FSM checks, and examples");
