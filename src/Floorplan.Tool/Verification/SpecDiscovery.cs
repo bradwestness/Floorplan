@@ -39,6 +39,11 @@ internal static class SpecDiscovery
         return WalkFiles(rootDir, "*.cs.v.md", stopAtNestedProjects: false);
     }
 
+    public static List<string> DiscoverCSharpFiles(string rootDir)
+    {
+        return WalkFiles(rootDir, "*.cs", stopAtNestedProjects: false);
+    }
+
     public static List<string> DiscoverProjectFiles(string compilationRoot, string pattern)
     {
         return WalkFiles(compilationRoot, pattern, stopAtNestedProjects: true);

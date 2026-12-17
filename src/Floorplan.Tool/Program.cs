@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Floorplan.Spec;
+using Floorplan.Tool.Docs;
 using Floorplan.Tool.Mcp;
 using Floorplan.Tool.Verification;
 
@@ -41,6 +42,7 @@ public static class Program
             CliCommand.Verify => VerifyCommand.RunAsync(args[1..], stdout, stderr),
             CliCommand.Parse => Task.FromResult(RunParse(args[1..], stdout, stderr)),
             CliCommand.Check => Task.FromResult(RunCheck(args[1..], stdout, stderr)),
+            CliCommand.Doc => Task.FromResult(DocCommand.Run(args[1..], stdout, stderr)),
             CliCommand.Mcp => McpServer.RunCommandAsync(args[1..], stdin, stdout, stderr),
             _ => Task.FromResult(PrintUnknownCommand(args[0], stderr)),
         };
@@ -154,6 +156,7 @@ public static class Program
         stdout.WriteLine("  dotnet fp verify [dir] [--json] [--overflow] [--completeness] [--branch-coverage] [--mutation] Run Roslyn checks, Z3 proofs, FSMs, examples, scenarios, and completeness gates");
         stdout.WriteLine("  dotnet fp parse <spec.cs.v.md>               Parse a spec and print its JSON AST");
         stdout.WriteLine("  dotnet fp check [path]                     Validate all *.cs.v.md specs under a file or directory");
+        stdout.WriteLine("  dotnet fp doc [path] [--output <dir>] [--title <title>] [--logo <path>] [--open] [--watch] Generate static HTML API & specification docs");
         stdout.WriteLine("  dotnet fp mcp [--no-download]              Start the JSON-RPC 2.0 stdio MCP verification oracle");
         stdout.WriteLine("  dotnet fp --version                        Print CLI version");
         stdout.WriteLine("  dotnet fp --help                           Show this help");

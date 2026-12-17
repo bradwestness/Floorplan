@@ -19,6 +19,7 @@ Maps the first CLI argument to a strongly-typed `CliCommand`.
 - When `arg == "verify"`, returns `result == CliCommand.Verify`
 - When `arg == "parse"`, returns `result == CliCommand.Parse`
 - When `arg == "check"`, returns `result == CliCommand.Check`
+- When `arg == "doc"`, returns `result == CliCommand.Doc`
 - When `arg == "mcp"`, returns `result == CliCommand.Mcp`
 
 | arg | returns |
@@ -31,6 +32,7 @@ Maps the first CLI argument to a strongly-typed `CliCommand`.
 | "verify" | Verify |
 | "parse" | Parse |
 | "check" | Check |
+| "doc" | Doc |
 | "mcp" | Mcp |
 | "bogus" | Unknown |
 
