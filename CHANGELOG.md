@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-16
+
 ### Added
 - **`dotnet new` Project & Item Templates (`Floorplan.Templates`) and `dotnet fp init --mcp`:**
   - Added the `Floorplan.Templates` NuGet template package (`src/Floorplan.Templates/`) providing `floorplan-lib` (pure verified core library), `floorplan-web` (canonical two-project `Core` + `Web` + `Tests` Minimal API solution with generated guards & xUnit example tests), and `floorplan-spec` (paired `*.cs.v.md` / `*.g.cs` item template supporting `--kind core|shell`), each supporting `--mcp` and `--framework net10.0|net11.0`.

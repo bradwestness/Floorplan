@@ -139,7 +139,7 @@ public static class Program
 
     private static int PrintVersion(TextWriter stdout)
     {
-        stdout.WriteLine("floorplan 0.1.0");
+        stdout.WriteLine("floorplan 0.2.0");
         return 0;
     }
 
