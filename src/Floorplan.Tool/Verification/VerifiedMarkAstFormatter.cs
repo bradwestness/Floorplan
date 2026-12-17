@@ -234,12 +234,35 @@ internal static class VerifiedMarkAstFormatter
                 props.Add(expr);
             }
 
-            arr.Add(new JsonObject
+            var simObj = new JsonObject
             {
                 ["seeds"] = sim.Seeds,
                 ["seed_start"] = sim.SeedStart,
                 ["properties"] = props,
-            });
+            };
+            if (sim.Given.Count > 0)
+            {
+                var givenArr = new JsonArray();
+                foreach (string g in sim.Given)
+                {
+                    givenArr.Add(g);
+                }
+
+                simObj["given"] = givenArr;
+            }
+
+            if (sim.Faults.Count > 0)
+            {
+                var faultsArr = new JsonArray();
+                foreach (string f in sim.Faults)
+                {
+                    faultsArr.Add(f);
+                }
+
+                simObj["faults"] = faultsArr;
+            }
+
+            arr.Add(simObj);
         }
 
         return arr;

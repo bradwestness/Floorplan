@@ -48,4 +48,13 @@ public interface IFloorplanFileSystem
     /// <param name="path">Virtual file path.</param>
     /// <returns><see langword="true"/> if a file existed and was deleted; otherwise <see langword="false"/>.</returns>
     bool Delete(string path);
+
+    /// <summary>
+    /// Flushes buffered writes for <paramref name="path"/> to durable virtual storage so they survive
+    /// a simulated host crash (<c>When crash</c>).
+    /// </summary>
+    /// <param name="path">Virtual file path.</param>
+    void Flush(string path)
+    {
+    }
 }

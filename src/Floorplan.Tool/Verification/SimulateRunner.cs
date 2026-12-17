@@ -77,16 +77,21 @@ internal static class SimulateRunner
         Dictionary<string, object?> baseEnv,
         ref int seedsExecuted)
     {
+        if (!TryParsePreState(sim, out List<ParsedScenarioClause> setupClauses, out DateTimeOffset? startTime, out SimulateFailure? parseFailure))
+        {
+            return parseFailure;
+        }
+
         // Normative Replay Determinism Gate (VerifiedMark Core v0.1 §8.5):
         // Execute the first seed twice in isolated Faultline worlds and assert identical outcomes and state.
         seedsExecuted++;
-        SeedRunResult firstRun = ExecuteSeed(assembly, targetType, sim, sim.SeedStart, baseEnv);
+        SeedRunResult firstRun = ExecuteSeed(assembly, targetType, sim, sim.SeedStart, baseEnv, setupClauses, startTime);
         if (firstRun.Failure is not null)
         {
             return firstRun.Failure;
         }
 
-        SeedRunResult replayRun = ExecuteSeed(assembly, targetType, sim, sim.SeedStart, baseEnv);
+        SeedRunResult replayRun = ExecuteSeed(assembly, targetType, sim, sim.SeedStart, baseEnv, setupClauses, startTime);
         if (replayRun.Failure is not null)
         {
             return new SimulateFailure(
@@ -121,7 +126,7 @@ internal static class SimulateRunner
             }
 
             seedsExecuted++;
-            SeedRunResult result = ExecuteSeed(assembly, targetType, sim, seed, baseEnv);
+            SeedRunResult result = ExecuteSeed(assembly, targetType, sim, seed, baseEnv, setupClauses, startTime);
             if (result.Failure is not null)
             {
                 return result.Failure;
@@ -131,14 +136,63 @@ internal static class SimulateRunner
         return null;
     }
 
+    private static bool TryParsePreState(
+        SpecSimulation sim,
+        out List<ParsedScenarioClause> setupClauses,
+        out DateTimeOffset? startTime,
+        out SimulateFailure? failure)
+    {
+        setupClauses = [];
+        startTime = null;
+        failure = null;
+
+        try
+        {
+            foreach (string rawGiven in sim.Given)
+            {
+                ParsedScenarioClause clause = ScenarioClauseParser.ParseGiven(rawGiven);
+                if (clause is GivenClockClause clock)
+                {
+                    if (startTime is not null)
+                    {
+                        failure = new SimulateFailure($"Simulation (line {sim.LineNumber}): duplicate 'Given clock = ...' directive.");
+                        return false;
+                    }
+
+                    startTime = clock.StartTime;
+                }
+
+                setupClauses.Add(clause);
+            }
+
+            foreach (string rawFault in sim.Faults)
+            {
+                setupClauses.Add(ScenarioFaultParser.ParseFault(rawFault));
+            }
+
+            return true;
+        }
+        catch (FormatException ex)
+        {
+            failure = new SimulateFailure($"Simulation (line {sim.LineNumber}): {ex.Message}");
+            return false;
+        }
+    }
+
     private static SeedRunResult ExecuteSeed(
         Assembly assembly,
         Type targetType,
         SpecSimulation sim,
         ulong seed,
-        Dictionary<string, object?> baseEnv)
+        Dictionary<string, object?> baseEnv,
+        IReadOnlyList<ParsedScenarioClause> setupClauses,
+        DateTimeOffset? startTime)
     {
-        using FaultlineVirtualHost host = FaultlineVirtualHost.Create(seed);
+        using FaultlineVirtualHost host = FaultlineVirtualHost.Create(seed, startTime);
+        foreach (ParsedScenarioClause setup in setupClauses)
+        {
+            _ = ScenarioFaultParser.TryApplySetupOrFault(host, setup);
+        }
         object? instance;
         try
         {

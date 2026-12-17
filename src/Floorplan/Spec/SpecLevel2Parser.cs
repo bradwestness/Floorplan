@@ -476,8 +476,14 @@ internal static class SpecLevel2Parser
             return;
         }
 
+        if (TryExtractScenarioClause(trimmed, "Fault ", out string faultExpr))
+        {
+            scenario.Steps.Add(new SpecScenarioStep("Fault", faultExpr, lineNumber));
+            return;
+        }
+
         throw new SpecParseException(
-            $"Invalid scenario step '{trimmed}'. Expected '- Given `...`', '- When `...`', or '- Then `...`'.",
+            $"Invalid scenario step '{trimmed}'. Expected '- Given `...`', '- When `...`', '- Then `...`', or '- Fault `...`'.",
             lineNumber);
     }
 

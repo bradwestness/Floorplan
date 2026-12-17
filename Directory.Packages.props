@@ -5,8 +5,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="coverlet.collector" Version="6.0.4" />
-    <PackageVersion Include="Faultline" Version="2.1.0" />
-    <PackageVersion Include="Faultline.Analyzers" Version="2.1.0" />
+    <PackageVersion Include="Faultline" Version="2.1.1" />
+    <PackageVersion Include="Faultline.Analyzers" Version="2.1.1" />
     <PackageVersion Include="Ferrous.Analyzers" Version="3.9.0" />
     <!-- Keep pinned to the .NET 10 RTM Roslyn baseline (5.0.0) so Floorplan.Analyzers runs on all .NET 10+ & 11+ SDKs without CS9057 -->
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />

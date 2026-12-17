@@ -90,11 +90,22 @@ public sealed record SpecScenario(
 /// <param name="SeedStart">Initial seed value (defaults to <c>1</c>).</param>
 /// <param name="Expressions">Boolean property expressions asserted on every seed.</param>
 /// <param name="LineNumber">1-based line number of the <c>#### Simulate</c> heading.</param>
+/// <param name="GivenClauses">Optional <c>- Given</c> virtual host pre-state clauses applied before each seed.</param>
+/// <param name="FaultClauses">Optional <c>- Fault</c> simulator fault-injection directives (<c>verifiedmark-dotnet/0.1</c>).</param>
 public sealed record SpecSimulation(
     int Seeds,
     ulong SeedStart,
     IReadOnlyList<string> Expressions,
-    int LineNumber);
+    int LineNumber,
+    IReadOnlyList<string>? GivenClauses = null,
+    IReadOnlyList<string>? FaultClauses = null)
+{
+    /// <summary>Gets the optional <c>- Given</c> pre-state clauses (never <see langword="null"/>).</summary>
+    public IReadOnlyList<string> Given { get; } = GivenClauses ?? [];
+
+    /// <summary>Gets the optional <c>- Fault</c> fault-injection clauses (never <see langword="null"/>).</summary>
+    public IReadOnlyList<string> Faults { get; } = FaultClauses ?? [];
+}
 
 /// <summary>
 /// A Mermaid <c>sequenceDiagram</c> block declared under <c>## Sequence: &lt;label&gt;</c>.
