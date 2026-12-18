@@ -128,4 +128,14 @@ All generated and agent-authored Floorplan implementations use the `*.g.cs` (or 
 
 ## VerifiedMark Conformance Status
 
-Floorplan conforms to **`verifiedmark-core/0.2`** (`## Constants`, `## Invariants`, `## Implements`, `## Bindings`, `## Imports`, `## State Machine` / `#### State Machine` with `- Terminal check:`, `#### Fuzz`, `#### Case:` with safe `@file(...)`, `#### Scenario:`, `#### Simulate`, `## Sequence:`, `## Interface`, `## Tests`, `## Expect Failure`), **`verifiedmark-dotnet/0.2`**, and **`verifiedmark-report/0.2`** / **`verifiedmark-ast/0.2`** / **`verifiedmark-oracle-mcp/0.2`**. CI matches the vendored Core and .NET Markdown fixtures to the [frozen `v0.2.0` corpus](https://github.com/bradwestness/verifiedmark/tree/v0.2.0/conformance) and uses the reference validator on the JSON report emitted while verifying the samples.
+Floorplan targets `verifiedmark-core/0.2`, `verifiedmark-dotnet/0.2`,
+`verifiedmark-report/0.2`, `verifiedmark-ast/0.2`, and
+`verifiedmark-oracle-mcp/0.2`.
+
+CI matches the vendored Core and .NET Markdown fixtures to the frozen
+corpus, validates JSON emitted when verifying the samples, and runs the
+VerifiedMark v0.2.2 shared proof and examples through the CLI. It also
+requires a refutation with the exact counterexample when the implementation
+is changed. The shared audit tracks the remaining evidence for the .NET
+profile, including its native bindings and deterministic fault behavior.
+[VerifiedMark conformance audit](https://github.com/bradwestness/verifiedmark/wiki/Reference-Implementations)
