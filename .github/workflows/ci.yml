@@ -20,6 +20,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Check out the frozen VerifiedMark corpus
+        uses: actions/checkout@v7
+        with:
+          repository: bradwestness/verifiedmark
+          ref: 3dcc2150369b735473c713cfd31edaed0d92d289 # v0.2.0
+          path: .verifiedmark-reference
+
+      - name: Check upstream fixtures
+        run: |
+          for directory in valid invalid profiles/dotnet; do
+            diff -qr ".verifiedmark-reference/conformance/$directory" "tests/Floorplan.Tests/Conformance/$directory"
+          done
+          python3 .verifiedmark-reference/scripts/validate-conformance.py
+
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:
@@ -57,10 +71,12 @@ jobs:
           done
 
       - name: Self-Verify Floorplan Specs (Roslyn + Z3 + Examples)
+        shell: bash
         run: |
           dotnet run --project src/Floorplan.Tool/Floorplan.Tool.csproj --configuration Release --no-build -- verify src/Floorplan
           dotnet run --project src/Floorplan.Tool/Floorplan.Tool.csproj --configuration Release --no-build -- verify src/Floorplan.Tool
-          dotnet run --project src/Floorplan.Tool/Floorplan.Tool.csproj --configuration Release --no-build -- verify samples
+          dotnet run --project src/Floorplan.Tool/Floorplan.Tool.csproj --configuration Release --no-build -- verify samples --json | tee "$RUNNER_TEMP/floorplan-report.json"
+          PYTHONPATH=.verifiedmark-reference/src python3 -m verifiedmark validate-report "$RUNNER_TEMP/floorplan-report.json"
 
       - name: Test (net10.0 & net11.0) & Enforce Coverage Floor
         shell: bash
