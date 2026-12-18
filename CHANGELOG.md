@@ -7,8 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-18
+
 ### Added
-- Check the vendored Core and .NET fixtures and validate Floorplan's sample verification report against the frozen VerifiedMark reference in CI.
+- Check the vendored Core and .NET fixtures and validate Floorplan's sample verification report against the frozen VerifiedMark reference in CI. Run the VerifiedMark v0.2.2 shared proof, examples, and refutation through the CLI.
 - Added RoomBooking and WebhookOutbox sample applications with interface refinement, checked nullable contracts, concurrent reservations, durable dispatch, crash recovery scenarios, and seeded fault simulations. CI builds, tests, and verifies both samples.
 
 ## [0.5.0] - 2026-12-17
