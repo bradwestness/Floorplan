@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-18
+
+### Fixed
+- Stop at the dependency gate for a specification with an unresolved import.
+  Skip its proofs, refinements, and concrete examples.
+
 ## [0.5.1] - 2026-12-18
 
 ### Added

@@ -64,7 +64,23 @@ internal static class FederationVerifier
         return false;
     }
 
-    public static void VerifyImports(
+    public static void RemoveUnresolvedImports(
+        Dictionary<string, FloorplanSpec> specs,
+        string workspaceRoot,
+        List<VerifyIssue> issues)
+    {
+        foreach (string specPath in specs.Keys.ToArray())
+        {
+            int issuesBefore = issues.Count;
+            VerifyImports(specPath, Path.GetFileName(specPath), specs[specPath], workspaceRoot, issues);
+            if (issues.Count > issuesBefore)
+            {
+                specs.Remove(specPath);
+            }
+        }
+    }
+
+    private static void VerifyImports(
         string specPath,
         string specFileName,
         FloorplanSpec spec,
