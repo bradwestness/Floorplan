@@ -99,6 +99,8 @@ For real-world .NET applications, split verified business logic from framework b
 
 See the standalone reference solution in [`samples/MusicStore`](https://github.com/bradwestness/Floorplan/tree/main/samples/MusicStore) (`MusicStore.slnx`: `src/MusicStore.Core` + `src/MusicStore.Web` + `tests/MusicStore.Tests`) and the full [MusicStore Case Study](MusicStore-Case-Study) walkthrough.
 
+See [VerifiedMark .NET Profile Samples](Profile-Samples) for interface refinement in RoomBooking and executable fault scenarios in WebhookOutbox.
+
 ---
 
 ## MSBuild Integration, Generated Files (`*.g.cs`) & IDE Nesting

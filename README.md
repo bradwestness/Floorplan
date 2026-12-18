@@ -58,9 +58,11 @@ dotnet format --verify-no-changes --no-restore
 dotnet build --configuration Release --no-restore
 dotnet run --project src/Floorplan.Tool --configuration Release --no-build -- verify src/Floorplan
 dotnet run --project src/Floorplan.Tool --configuration Release --no-build -- verify src/Floorplan.Tool
-dotnet run --project src/Floorplan.Tool --configuration Release --no-build -- verify samples/MusicStore/src/MusicStore.Core
+dotnet run --project src/Floorplan.Tool --configuration Release --no-build -- verify samples
 dotnet test --configuration Release --no-build
-dotnet test samples/MusicStore/MusicStore.slnx --configuration Release
+for solution in samples/*/*.slnx; do
+  dotnet test "$solution" --configuration Release
+done
 ```
 
 Run the CLI directly from source:
@@ -78,6 +80,7 @@ dotnet fp guide
 
 ## Documentation
 
+- [VerifiedMark .NET Profile Samples](https://github.com/bradwestness/Floorplan/wiki/Profile-Samples). [RoomBooking](https://github.com/bradwestness/Floorplan/tree/main/samples/RoomBooking) proves booking rules against a spec-only interface, and [WebhookOutbox](https://github.com/bradwestness/Floorplan/tree/main/samples/WebhookOutbox) exercises durable delivery under simulated faults.
 - [MusicStore Case Study](https://github.com/bradwestness/Floorplan/wiki/MusicStore-Case-Study), [Live MusicStore API & Spec Docs](https://floorplan.westness.cc/examples/musicstore/), & [Sample Solution](https://github.com/bradwestness/Floorplan/tree/main/samples/MusicStore) — end-to-end architectural walkthrough of `MusicStore.slnx` showcasing Floorplan's two-project idiom (`MusicStore.Core` + `MusicStore.Web` + auto-generated xUnit tests) and live `dotnet fp doc` output
 - [Spec Format (`*.cs.v.md`) & VerifiedMark Conformance](https://github.com/bradwestness/Floorplan/wiki/Spec-Format) — implementing [VerifiedMark Core `v0.2`](https://github.com/bradwestness/verifiedmark/blob/main/SPEC.md) + the canonical [.NET / C# Profile (`verifiedmark-dotnet/0.2`)](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md)
 - [Wiki](https://github.com/bradwestness/Floorplan/wiki)

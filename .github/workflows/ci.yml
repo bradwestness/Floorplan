@@ -38,29 +38,37 @@ jobs:
       - name: Restore
         run: |
           dotnet restore
-          dotnet restore samples/MusicStore/MusicStore.slnx
+          for solution in samples/*/*.slnx; do
+            dotnet restore "$solution"
+          done
 
       - name: Verify Formatting
         run: |
           dotnet format --verify-no-changes --no-restore
-          dotnet format samples/MusicStore/MusicStore.slnx --verify-no-changes --no-restore
+          for solution in samples/*/*.slnx; do
+            dotnet format "$solution" --verify-no-changes --no-restore
+          done
 
       - name: Build
         run: |
           dotnet build --configuration Release --no-restore
-          dotnet build samples/MusicStore/MusicStore.slnx --configuration Release --no-restore
+          for solution in samples/*/*.slnx; do
+            dotnet build "$solution" --configuration Release --no-restore
+          done
 
       - name: Self-Verify Floorplan Specs (Roslyn + Z3 + Examples)
         run: |
           dotnet run --project src/Floorplan.Tool/Floorplan.Tool.csproj --configuration Release --no-build -- verify src/Floorplan
           dotnet run --project src/Floorplan.Tool/Floorplan.Tool.csproj --configuration Release --no-build -- verify src/Floorplan.Tool
-          dotnet run --project src/Floorplan.Tool/Floorplan.Tool.csproj --configuration Release --no-build -- verify samples/MusicStore/src/MusicStore.Core
+          dotnet run --project src/Floorplan.Tool/Floorplan.Tool.csproj --configuration Release --no-build -- verify samples
 
       - name: Test (net10.0 & net11.0) & Enforce Coverage Floor
         shell: bash
         run: |
           dotnet test --configuration Release --no-build --verbosity normal
-          dotnet test samples/MusicStore/MusicStore.slnx --configuration Release --no-build --verbosity normal
+          for solution in samples/*/*.slnx; do
+            dotnet test "$solution" --configuration Release --no-build --verbosity normal
+          done
           dotnet test -f net10.0 --configuration Release --no-build --collect:"XPlat Code Coverage" --results-directory ./TestResults/coverage --verbosity minimal
           python3 - << 'EOF'
           import glob, sys, xml.etree.ElementTree as ET

@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\RoomBooking.Core\RoomBooking.Core.csproj" />
+    <ProjectReference Include="..\..\src\RoomBooking.Web\RoomBooking.Web.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Floorplan.Analyzers\Floorplan.Analyzers.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
+    <AdditionalFiles Include="..\..\src\RoomBooking.Core\**\*.cs.v.md"
+                     Exclude="..\..\src\RoomBooking.Core\bin\**;..\..\src\RoomBooking.Core\obj\**"
+                     Link="Specs\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>
