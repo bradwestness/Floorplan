@@ -136,6 +136,7 @@ CI matches the vendored Core and .NET Markdown fixtures to the frozen
 corpus, validates JSON emitted when verifying the samples, and runs the
 VerifiedMark v0.2.2 shared proof and examples through the CLI. It also
 requires a refutation with the exact counterexample when the implementation
-is changed. The shared audit tracks the remaining evidence for the .NET
+is changed. An unresolved import stops verification for its spec before
+contract proofs or concrete examples run. The shared audit tracks the remaining evidence for the .NET
 profile, including its native bindings and deterministic fault behavior.
 [VerifiedMark conformance audit](https://github.com/bradwestness/verifiedmark/wiki/Reference-Implementations)

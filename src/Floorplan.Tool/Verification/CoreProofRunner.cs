@@ -135,9 +135,29 @@ internal static class CoreProofRunner
         int issuesBeforeScope = totals.Issues.Count;
         Dictionary<string, FloorplanSpec> parsedSpecs = SpecDiscovery.ParseAllSpecs(scope.SpecFiles, totals.Issues);
         totals.SpecsChecked += parsedSpecs.Count;
+        string workspaceRoot = FederationVerifier.ResolveWorkspaceRoot(node.CompilationRoot, fullTarget);
+        foreach ((_, FloorplanSpec spec) in parsedSpecs)
+        {
+            foreach (SpecFunction function in spec.Functions)
+            {
+                totals.DeclaredFunctions.Add(function.Name);
+            }
+        }
+
+        FederationVerifier.RemoveUnresolvedImports(parsedSpecs, workspaceRoot, totals.Issues);
+        if (totals.Issues.Count != issuesBeforeScope)
+        {
+            plan.MarkViolated(node);
+        }
+
         List<string> guardSpecFiles = SpecDiscovery.CollectGuardSpecFiles(scope.CompilationRoot, parsedSpecs);
         var generatorIssues = new List<VerifyIssue>();
         CSharpCompilation compilation = plan.CompileNode(node, sourceFiles, guardSpecFiles, generatorIssues);
+        if (parsedSpecs.Count == 0)
+        {
+            return;
+        }
+
         AddRelevantGeneratorIssues(parsedSpecs, scope.IsScopedSubset, generatorIssues, totals.Issues);
 
         CoreDiscovery.PartitionByPurity(
@@ -159,7 +179,6 @@ internal static class CoreProofRunner
             plan.MarkViolated(node);
         }
 
-        string workspaceRoot = FederationVerifier.ResolveWorkspaceRoot(node.CompilationRoot, fullTarget);
         using var emittedCore = new EmittedCoreAssembly(compilation);
         foreach ((string specPath, FloorplanSpec spec) in parsedSpecs)
         {
@@ -171,7 +190,6 @@ internal static class CoreProofRunner
                 coreMap,
                 shellMap,
                 violatedTrees,
-                workspaceRoot,
                 hasViolatedDependency,
                 overflowOverride,
                 seedOverride,
@@ -215,7 +233,6 @@ internal static class CoreProofRunner
         Dictionary<string, CoreBinding> coreMap,
         Dictionary<string, List<INamedTypeSymbol>> shellMap,
         HashSet<string> violatedTrees,
-        string workspaceRoot,
         bool hasViolatedDependency,
         OverflowMode? overflowOverride,
         ulong? seedOverride,
@@ -225,13 +242,7 @@ internal static class CoreProofRunner
         EmittedCoreAssembly emittedCore,
         VerificationTotals totals)
     {
-        foreach (SpecFunction fn in spec.Functions)
-        {
-            totals.DeclaredFunctions.Add(fn.Name);
-        }
-
         string specFileName = Path.GetFileName(specPath);
-        FederationVerifier.VerifyImports(specPath, specFileName, spec, workspaceRoot, totals.Issues);
 
         if (FederationVerifier.HasPairedInterfaceArtifact(specPath, specFileName, spec, coreMap, shellMap, totals.Issues))
         {

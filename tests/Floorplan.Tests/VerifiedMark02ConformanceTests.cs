@@ -331,6 +331,52 @@ public sealed class VerifiedMark02ConformanceTests
     }
 
     [Fact]
+    public async Task CoreProofRunner_StopsAtFailedImportBeforeProofOrExamples()
+    {
+        string root = CreateTempDir();
+        try
+        {
+            string specPath = Path.Combine(root, "Limit.cs.v.md");
+            File.WriteAllText(specPath, """
+                # Limit
+
+                ## Permissions
+                - Only: `pure`
+
+                ## Imports
+                - `missing.rs.v.md` (allow: `pure`)
+
+                ## Behavior
+                ### `WithinLimit(value: long) -> bool`
+                - Returns `result == (value <= 7)`
+
+                | value | returns |
+                | --- | --- |
+                | 7 | true |
+                """);
+            File.WriteAllText(Path.Combine(root, "Limit.g.cs"), """
+                using Floorplan;
+
+                [FloorplanSpec("Limit.cs.v.md")]
+                public static class Limit
+                {
+                    public static bool WithinLimit(long value) => value < 7;
+                }
+                """);
+            VerifyReport result = await CoreProofRunner.VerifyTargetAsync(specPath, new Z3Solver());
+            Assert.False(result.Passed);
+            VerifyIssue issue = Assert.Single(result.Issues);
+            Assert.Equal("dependencies", issue.Stage);
+            Assert.Contains("was not found", issue.Message, StringComparison.Ordinal);
+            Assert.Equal(0, result.ExampleRowsChecked);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task CoreProofRunner_VerifiesImplementsAndBindingsRefinement()
     {
         string dir = CreateTempDir();
