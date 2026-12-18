@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/WebhookOutbox.Core/WebhookOutbox.Core.csproj" />
+    <Project Path="src/WebhookOutbox.Cli/WebhookOutbox.Cli.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/WebhookOutbox.Tests/WebhookOutbox.Tests.csproj" />
+  </Folder>
+</Solution>
