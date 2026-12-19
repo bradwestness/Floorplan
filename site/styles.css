@@ -991,12 +991,6 @@ code {
   width: 100%;
 }
 
-.callout-ecosystem {
-  width: 100%;
-  padding-top: 8px;
-  border-top: 1px dashed var(--vellum-card-border);
-}
-
 .inline-link {
   display: inline-flex;
   align-items: center;
