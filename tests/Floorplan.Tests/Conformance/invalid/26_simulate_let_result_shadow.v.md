@@ -1,4 +1,4 @@
-# Simulate let must not shadow result
+# Simulate/LetResultShadow
 
 ## Behavior
 

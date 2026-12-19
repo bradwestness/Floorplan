@@ -1,4 +1,4 @@
-# Scenario HTTP count must be a non-negative integer
+# Scenario/BadHttpCount
 
 ## Permissions
 - Allow: `http`

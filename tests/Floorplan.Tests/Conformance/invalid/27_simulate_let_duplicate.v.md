@@ -1,4 +1,4 @@
-# Simulate let must not rebind a name
+# Simulate/LetDuplicate
 
 ## Behavior
 

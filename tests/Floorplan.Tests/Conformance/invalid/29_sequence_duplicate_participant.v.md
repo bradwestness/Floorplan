@@ -1,4 +1,4 @@
-# Duplicate sequence participant alias
+# Sequence/DuplicateParticipant
 
 ## Permissions
 - Only: `pure`

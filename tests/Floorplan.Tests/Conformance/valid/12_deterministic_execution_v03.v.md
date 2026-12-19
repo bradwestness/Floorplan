@@ -19,7 +19,7 @@ Exercises Core v0.3 deterministic execution and observation rules: scoped HTTP r
 - Then `http POST "https://api.example/charge" was called 1 times in last call`
 - Given `http POST "https://api.example/charge" -> 200 'ok'`
 - When `dispatch(2)`
-- Then `returns true`
+- Then `returns == true`
 - Then `http POST "https://api.example/charge" was called 1 times in last call`
 - Then `http POST "https://api.example/charge" was called 2 times`
 
