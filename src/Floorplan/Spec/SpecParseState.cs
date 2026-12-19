@@ -49,6 +49,8 @@ internal sealed class SpecParseState
 
     public List<SpecFunction> Functions { get; } = [];
 
+    public List<PendingFuzzBlock> PendingFuzzBlocks { get; } = [];
+
     public List<SpecStateMachine> StateMachines { get; } = [];
 
     public List<SpecSequence> Sequences { get; } = [];
@@ -237,6 +239,12 @@ internal sealed class SpecParseState
         }
 
         CurrentFunction.FlushSubSection();
+        int fnIndex = Functions.Count;
+        foreach ((int fuzzIndex, int runs, List<SpecFuzzGeneratorDraft> drafts, int lineNumber) in CurrentFunction.PendingFuzzDrafts)
+        {
+            PendingFuzzBlocks.Add(new PendingFuzzBlock(fnIndex, fuzzIndex, runs, drafts, lineNumber));
+        }
+
         Functions.Add(CurrentFunction.Build());
         CurrentFunction = null;
     }
@@ -281,6 +289,8 @@ internal sealed class SpecFunctionBuilder(string name, List<SpecParameter> param
 
     public List<SpecFuzzProperty> FuzzProperties { get; } = [];
 
+    public List<(int FuzzIndex, int Runs, List<SpecFuzzGeneratorDraft> Drafts, int LineNumber)> PendingFuzzDrafts { get; } = [];
+
     public List<SpecCaseFixture> Cases { get; } = [];
 
     public List<SpecScenario> Scenarios { get; } = [];
@@ -306,7 +316,9 @@ internal sealed class SpecFunctionBuilder(string name, List<SpecParameter> param
                 throw new SpecParseException("'#### Fuzz' block must declare at least one '- `...`' property expression.", CurrentFuzz.LineNumber);
             }
 
-            FuzzProperties.Add(new SpecFuzzProperty(CurrentFuzz.Runs, CurrentFuzz.Generators, CurrentFuzz.Expressions, CurrentFuzz.LineNumber));
+            int fuzzIndex = FuzzProperties.Count;
+            FuzzProperties.Add(new SpecFuzzProperty(CurrentFuzz.Runs, [], CurrentFuzz.Expressions, CurrentFuzz.LineNumber));
+            PendingFuzzDrafts.Add((fuzzIndex, CurrentFuzz.Runs, CurrentFuzz.GeneratorDrafts, CurrentFuzz.LineNumber));
             CurrentFuzz = null;
         }
 
@@ -335,7 +347,9 @@ internal sealed class SpecFunctionBuilder(string name, List<SpecParameter> param
                 CurrentSimulation.Expressions,
                 CurrentSimulation.LineNumber,
                 CurrentSimulation.GivenClauses,
-                CurrentSimulation.FaultClauses));
+                CurrentSimulation.FaultClauses,
+                CurrentSimulation.Bindings,
+                CurrentSimulation.Statements));
             CurrentSimulation = null;
         }
 
@@ -352,11 +366,11 @@ internal sealed class SpecFunctionBuilder(string name, List<SpecParameter> param
     }
 }
 
-internal sealed class SpecFuzzBuilder(int runs, List<SpecFuzzGenerator> generators, int lineNumber)
+internal sealed class SpecFuzzBuilder(int runs, List<SpecFuzzGeneratorDraft> generatorDrafts, int lineNumber)
 {
     public int Runs { get; } = runs;
 
-    public List<SpecFuzzGenerator> Generators { get; } = generators;
+    public List<SpecFuzzGeneratorDraft> GeneratorDrafts { get; } = generatorDrafts;
 
     public List<string> Expressions { get; } = [];
 
@@ -396,6 +410,12 @@ internal sealed class SpecSimulationBuilder(int seeds, ulong seedStart, int line
     public List<string> GivenClauses { get; } = [];
 
     public List<string> FaultClauses { get; } = [];
+
+    public List<SpecSimulateBinding> Bindings { get; } = [];
+
+    public HashSet<string> BindingNames { get; } = new(StringComparer.Ordinal);
+
+    public List<SpecSimulateStatement> Statements { get; } = [];
 
     public List<string> Expressions { get; } = [];
 }

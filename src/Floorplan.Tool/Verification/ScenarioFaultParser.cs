@@ -3,9 +3,9 @@ using System.Globalization;
 namespace Floorplan.Tool.Verification;
 
 /// <summary>
-/// Parses VerifiedMark Core v0.2 clock/duration clauses (<c>Given clock = "..."</c>,
-/// <c>When advance_clock(&lt;duration&gt;)</c>) and <c>verifiedmark-dotnet/0.2</c> Faultline
-/// crash and fault-injection directives (<c>When crash</c>, <c>Fault http/fs ...</c>).
+/// Parses VerifiedMark Core v0.3 clock/duration clauses (<c>Given clock = "..."</c>,
+/// <c>When advance_clock(&lt;duration&gt;)</c>), HTTP count &amp; modeled failure assertions,
+/// and <c>verifiedmark-dotnet/0.3</c> Faultline crash and fault-injection directives.
 /// </summary>
 internal static class ScenarioFaultParser
 {
@@ -64,6 +64,80 @@ internal static class ScenarioFaultParser
         }
 
         return false;
+    }
+
+    public static bool TryParseThenFailsWith(string trimmed, out ThenFailsWithClause? clause)
+    {
+        clause = null;
+        if (!string.Equals(trimmed, "fails", StringComparison.Ordinal)
+            && !trimmed.StartsWith("fails ", StringComparison.Ordinal)
+            && !trimmed.StartsWith("fails\t", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        string afterFails = trimmed[5..].TrimStart();
+        if (!afterFails.StartsWith("with", StringComparison.Ordinal)
+            || afterFails.Length <= 4
+            || !char.IsWhiteSpace(afterFails[4]))
+        {
+            throw new FormatException($"Invalid scenario failure assertion '{trimmed}'. Expected 'fails with \"<fault>\"'.");
+        }
+
+        string rawFault = afterFails[4..].Trim();
+        if (!ScenarioClauseParser.TryParseQuotedString(rawFault, out string faultName) || faultName.Length == 0)
+        {
+            throw new FormatException($"Expected non-empty quoted fault name in '{trimmed}'.");
+        }
+
+        clause = new ThenFailsWithClause(faultName);
+        return true;
+    }
+
+    public static bool TryParseThenHttpCount(
+        string method,
+        string url,
+        string tail,
+        string original,
+        out ThenHttpCalledCountClause? clause)
+    {
+        clause = null;
+        if (!tail.StartsWith("was called ", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        string afterCalled = tail[11..].TrimStart();
+        int countEnd = afterCalled.IndexOfAny([' ', '\t']);
+        if (countEnd <= 0)
+        {
+            return false;
+        }
+
+        string countToken = afterCalled[..countEnd];
+        string suffix = afterCalled[countEnd..].Trim();
+        bool lastCallOnly;
+        if (string.Equals(suffix, "times", StringComparison.Ordinal))
+        {
+            lastCallOnly = false;
+        }
+        else if (string.Equals(suffix, "times in last call", StringComparison.Ordinal))
+        {
+            lastCallOnly = true;
+        }
+        else
+        {
+            return false;
+        }
+
+        if (countToken.Any(static c => c is < '0' or > '9')
+            || !int.TryParse(countToken, NumberStyles.None, CultureInfo.InvariantCulture, out int expectedCount))
+        {
+            throw new FormatException($"Invalid HTTP call count '{countToken}' in '{original}'; expected a non-negative integer.");
+        }
+
+        clause = new ThenHttpCalledCountClause(method, url, expectedCount, lastCallOnly);
+        return true;
     }
 
     public static ParsedScenarioClause ParseFault(string expr)

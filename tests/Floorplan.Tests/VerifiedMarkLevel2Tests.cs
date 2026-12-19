@@ -24,6 +24,8 @@ public sealed class VerifiedMarkLevel2Tests
     [InlineData("08_clock_and_simulate.v.md")]
     [InlineData("09_string_predicates_and_implies.v.md")]
     [InlineData("10_implements_and_imports.v.md")]
+    [InlineData("11_fuzz_endpoint_counts.v.md")]
+    [InlineData("12_deterministic_execution_v03.v.md")]
     public void OfficialValidConformanceFixturesParseCleanlyInCoreAndAnalyzer(string fileName)
     {
         string path = Path.Combine(ConformanceRoot, "valid", fileName);
@@ -60,6 +62,12 @@ public sealed class VerifiedMarkLevel2Tests
     [InlineData("21_removed_permission_alias.v.md")]
     [InlineData("22_removed_overflow_alias.v.md")]
     [InlineData("23_removed_capability_alias.v.md")]
+    [InlineData("24_fuzz_one_run_varying.v.md")]
+    [InlineData("25_fuzz_one_run_varying_buffer.v.md")]
+    [InlineData("26_simulate_let_result_shadow.v.md")]
+    [InlineData("27_simulate_let_duplicate.v.md")]
+    [InlineData("28_scenario_bad_http_count.v.md")]
+    [InlineData("29_sequence_duplicate_participant.v.md")]
     public void OfficialInvalidConformanceFixturesFailInCoreAndAnalyzer(string fileName)
     {
         string path = Path.Combine(ConformanceRoot, "invalid", fileName);
@@ -112,6 +120,7 @@ public sealed class VerifiedMarkLevel2Tests
     [InlineData("02_nullable_and_bitvec.cs.v.md")]
     [InlineData("03_shell_permissions_and_auth.cs.v.md")]
     [InlineData("04_faultline_chaos_simulate.cs.v.md")]
+    [InlineData("05_signal_visibility.cs.v.md")]
     public void OfficialDotnetProfileConformanceFixturesParseCleanlyInCoreAndAnalyzer(string fileName)
     {
         string path = Path.Combine(ConformanceRoot, "profiles", "dotnet", fileName);

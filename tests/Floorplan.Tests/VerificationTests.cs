@@ -105,8 +105,8 @@ public sealed class VerificationTests
         using var jsonOut = new StringWriter();
         using var jsonErr = new StringWriter();
         Assert.Equal(0, await Program.RunAsync(["verify", floorplanSrc, "--json"], jsonOut, jsonErr));
-        Assert.Contains("\"schema_version\": \"verifiedmark-report/0.2\"", jsonOut.ToString(), StringComparison.Ordinal);
-        Assert.Contains("\"profile\": \"verifiedmark-dotnet/0.2\"", jsonOut.ToString(), StringComparison.Ordinal);
+        Assert.Contains("\"schema_version\": \"verifiedmark-report/0.3\"", jsonOut.ToString(), StringComparison.Ordinal);
+        Assert.Contains("\"profile\": \"verifiedmark-dotnet/0.3\"", jsonOut.ToString(), StringComparison.Ordinal);
         Assert.Contains("\"passed\": true", jsonOut.ToString(), StringComparison.Ordinal);
         Assert.Contains("\"stage\": \"ok\"", jsonOut.ToString(), StringComparison.Ordinal);
     }

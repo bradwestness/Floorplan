@@ -8,12 +8,13 @@ namespace Floorplan.Tool.Verification;
 
 /// <summary>
 /// Serializes Floorplan <see cref="VerifyReport"/> outcomes into the normative
-/// <c>verifiedmark-report/0.2</c> JSON Schema format.
+/// <c>verifiedmark-report/0.3</c> JSON Schema format.
 /// </summary>
 internal static class VerifiedMarkReportFormatter
 {
-    public const string ReportSchemaVersion = "verifiedmark-report/0.2";
-    public const string ProfileId = "verifiedmark-dotnet/0.2";
+    public const string CoreId = "verifiedmark-core/0.3";
+    public const string ReportSchemaVersion = "verifiedmark-report/0.3";
+    public const string ProfileId = "verifiedmark-dotnet/0.3";
     public const string ToolName = "floorplan";
 
     private static readonly JsonSerializerOptions IndentedOptions = new()
@@ -114,7 +115,88 @@ internal static class VerifiedMarkReportFormatter
             root["digests"] = digestsObj;
         }
 
+        if (report.Evidence is { Count: > 0 } evidenceList)
+        {
+            var evidenceArr = new JsonArray();
+            foreach (VerificationEvidence ev in evidenceList)
+            {
+                evidenceArr.Add(BuildEvidenceObject(ev));
+            }
+
+            root["evidence"] = evidenceArr;
+        }
+
         return root;
+    }
+
+    private static JsonObject BuildEvidenceObject(VerificationEvidence ev)
+    {
+        var caps = new JsonArray();
+        foreach (string cap in ev.EffectivePolicy.Permissions.Capabilities)
+        {
+            caps.Add(cap);
+        }
+
+        var permsObj = new JsonObject
+        {
+            ["mode"] = ev.EffectivePolicy.Permissions.Mode,
+            ["capabilities"] = caps,
+        };
+        if (ev.EffectivePolicy.Permissions.Denied is { Count: > 0 } deniedList)
+        {
+            var deniedArr = new JsonArray();
+            foreach (string d in deniedList)
+            {
+                deniedArr.Add(d);
+            }
+
+            permsObj["denied"] = deniedArr;
+        }
+
+        var policyObj = new JsonObject
+        {
+            ["permissions"] = permsObj,
+            ["overflow"] = ev.EffectivePolicy.Overflow,
+        };
+        if (ev.EffectivePolicy.Limits is { Count: > 0 } limits)
+        {
+            var limitsObj = new JsonObject();
+            foreach (KeyValuePair<string, string> kv in limits.OrderBy(static p => p.Key, StringComparer.Ordinal))
+            {
+                limitsObj[kv.Key] = kv.Value;
+            }
+
+            policyObj["limits"] = limitsObj;
+        }
+
+        var checkedInputs = new JsonObject();
+        foreach (KeyValuePair<string, string> kv in ev.CheckedInputs.OrderBy(static p => p.Key, StringComparer.Ordinal))
+        {
+            checkedInputs[kv.Key] = kv.Value;
+        }
+
+        var obj = new JsonObject
+        {
+            ["spec"] = ev.Spec,
+            ["spec_digest"] = ev.SpecDigest,
+            ["core"] = ev.Core,
+            ["profile"] = ev.Profile,
+            ["effective_policy"] = policyObj,
+            ["checked_inputs"] = checkedInputs,
+            ["eligible"] = ev.Eligible,
+        };
+
+        if (ev.Artifact is ArtifactBindingEvidence artifact)
+        {
+            obj["artifact"] = new JsonObject
+            {
+                ["path"] = artifact.Path,
+                ["digest"] = artifact.Digest,
+                ["abi"] = artifact.Abi,
+            };
+        }
+
+        return obj;
     }
 
     public static bool MatchesSpecDigest(JsonElement reportRoot, string foreignSpecPath, string realWorkspaceRoot)
@@ -131,12 +213,29 @@ internal static class VerifiedMarkReportFormatter
             return false;
         }
 
-        if (recorded is null || recorded.Length != 71)
+        return recorded is not null && MatchesDigestValue(recorded, foreignSpecPath);
+    }
+
+    public static bool MatchesOptionalSpecDigest(JsonElement digests, string foreignSpecPath, string realWorkspaceRoot)
+    {
+        string fileName = Path.GetFileName(foreignSpecPath);
+        string relPath = Path.GetRelativePath(realWorkspaceRoot, foreignSpecPath).Replace('\\', '/');
+        if (!TryGetDigestString(digests, relPath, out string? recorded) && !TryGetDigestString(digests, fileName, out recorded))
+        {
+            return true;
+        }
+
+        return recorded is not null && MatchesDigestValue(recorded, foreignSpecPath);
+    }
+
+    public static bool MatchesDigestValue(string recorded, string filePath)
+    {
+        if (recorded.Length != 71)
         {
             return false;
         }
 
-        byte[] bytes = File.ReadAllBytes(foreignSpecPath);
+        byte[] bytes = File.ReadAllBytes(filePath);
         if (recorded.StartsWith("sha256:", StringComparison.Ordinal))
         {
             string expected = "sha256:" + Convert.ToHexStringLower(SHA256.HashData(bytes));

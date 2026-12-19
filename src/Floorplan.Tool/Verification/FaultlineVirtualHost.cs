@@ -63,6 +63,8 @@ internal sealed class FaultlineVirtualHost : IDisposable
 
     public IReadOnlyList<VirtualHttpCall> HttpCalls => _http.Calls;
 
+    public IReadOnlyList<VirtualHttpCall> StepHttpCalls => _http.StepCalls;
+
     public string StepStdout => _console.StepOutput;
 
     public static FaultlineVirtualHost Create(ulong seed, DateTimeOffset? startTime = null, int maxSteps = DefaultMaxSteps)
@@ -130,6 +132,7 @@ internal sealed class FaultlineVirtualHost : IDisposable
     public void BeginInvocationStep()
     {
         _console.BeginStep();
+        _http.BeginStep();
     }
 
     public object? CreateTargetInstance(Type targetType)

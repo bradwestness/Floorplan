@@ -35,10 +35,18 @@ public sealed record SpecInvariant(string TypeName, string Expression, int LineN
 /// A bounded deterministic generator parameter declared in a <c>#### Fuzz (...)</c> header.
 /// </summary>
 /// <param name="Name">Bound variable identifier.</param>
-/// <param name="Kind">Generator kind (e.g. <c>int</c>, <c>long</c>, <c>bytes</c>, <c>ascii</c>, <c>string</c>).</param>
+/// <param name="Kind">Generator kind (e.g. <c>int</c>, <c>long</c>, <c>bytes</c>, <c>ascii</c>, <c>string</c>, <c>buf</c>).</param>
 /// <param name="Min">Inclusive lower bound (value or length).</param>
 /// <param name="Max">Inclusive upper bound (value or length).</param>
-public sealed record SpecFuzzGenerator(string Name, string Kind, long Min, long Max);
+/// <param name="ElementMin">Optional inclusive element lower bound for <c>buf</c> generators.</param>
+/// <param name="ElementMax">Optional inclusive element upper bound for <c>buf</c> generators.</param>
+public sealed record SpecFuzzGenerator(
+    string Name,
+    string Kind,
+    long Min,
+    long Max,
+    long? ElementMin = null,
+    long? ElementMax = null);
 
 /// <summary>
 /// A deterministic property-based fuzz block declared via <c>#### Fuzz (N runs, ...)</c>.
@@ -90,6 +98,23 @@ public sealed record SpecScenario(
     int LineNumber);
 
 /// <summary>
+/// An immutable local binding (<c>- `let &lt;ident&gt; = &lt;expr&gt;`</c>) declared inside a <c>#### Simulate</c> block.
+/// </summary>
+/// <param name="Name">Bound variable identifier.</param>
+/// <param name="Expression">Initializer expression evaluated once per seed.</param>
+/// <param name="LineNumber">1-based line number in the specification.</param>
+public sealed record SpecSimulateBinding(string Name, string Expression, int LineNumber);
+
+/// <summary>
+/// An ordered statement (either an immutable <c>let</c> binding or a boolean property assertion) inside a <c>#### Simulate</c> block.
+/// </summary>
+/// <param name="IsBinding">True when this statement binds a <c>let</c> variable; false for a boolean property assertion.</param>
+/// <param name="BindingName">Bound variable identifier when <paramref name="IsBinding"/> is true; otherwise <see langword="null"/>.</param>
+/// <param name="Expression">Binding initializer expression or boolean property expression.</param>
+/// <param name="LineNumber">1-based line number in the specification.</param>
+public sealed record SpecSimulateStatement(bool IsBinding, string? BindingName, string Expression, int LineNumber);
+
+/// <summary>
 /// A multi-seed deterministic chaos simulation block declared via <c>#### Simulate (N seeds, seed_start: M)</c>.
 /// </summary>
 /// <param name="Seeds">Number of sequential seeds to execute (<c>1..=10000</c>).</param>
@@ -97,21 +122,61 @@ public sealed record SpecScenario(
 /// <param name="Expressions">Boolean property expressions asserted on every seed.</param>
 /// <param name="LineNumber">1-based line number of the <c>#### Simulate</c> heading.</param>
 /// <param name="GivenClauses">Optional <c>- Given</c> virtual host pre-state clauses applied before each seed.</param>
-/// <param name="FaultClauses">Optional <c>- Fault</c> simulator fault-injection directives (<c>verifiedmark-dotnet/0.2</c>).</param>
+/// <param name="FaultClauses">Optional <c>- Fault</c> simulator fault-injection directives (<c>verifiedmark-dotnet/0.3</c>).</param>
+/// <param name="BindingClauses">Optional immutable <c>let</c> local bindings evaluated once per seed.</param>
+/// <param name="StatementClauses">Optional lexically ordered statements interleaving <c>let</c> bindings and property expressions.</param>
 public sealed record SpecSimulation(
     int Seeds,
     ulong SeedStart,
     IReadOnlyList<string> Expressions,
     int LineNumber,
     IReadOnlyList<string>? GivenClauses = null,
-    IReadOnlyList<string>? FaultClauses = null)
+    IReadOnlyList<string>? FaultClauses = null,
+    IReadOnlyList<SpecSimulateBinding>? BindingClauses = null,
+    IReadOnlyList<SpecSimulateStatement>? StatementClauses = null)
 {
     /// <summary>Gets the optional <c>- Given</c> pre-state clauses (never <see langword="null"/>).</summary>
     public IReadOnlyList<string> Given { get; } = GivenClauses ?? [];
 
     /// <summary>Gets the optional <c>- Fault</c> fault-injection clauses (never <see langword="null"/>).</summary>
     public IReadOnlyList<string> Faults { get; } = FaultClauses ?? [];
+
+    /// <summary>Gets the optional immutable <c>let</c> local bindings (never <see langword="null"/>).</summary>
+    public IReadOnlyList<SpecSimulateBinding> Bindings { get; } = BindingClauses ?? [];
+
+    /// <summary>Gets the lexically ordered statements (bindings and properties) executed per seed.</summary>
+    public IReadOnlyList<SpecSimulateStatement> Statements { get; } = StatementClauses ?? BuildDefaultStatements(BindingClauses, Expressions, LineNumber);
+
+    private static List<SpecSimulateStatement> BuildDefaultStatements(
+        IReadOnlyList<SpecSimulateBinding>? bindings,
+        IReadOnlyList<string> expressions,
+        int lineNumber)
+    {
+        var list = new List<SpecSimulateStatement>((bindings?.Count ?? 0) + expressions.Count);
+        if (bindings is not null)
+        {
+            foreach (SpecSimulateBinding b in bindings)
+            {
+                list.Add(new SpecSimulateStatement(true, b.Name, b.Expression, b.LineNumber));
+            }
+        }
+
+        foreach (string expr in expressions)
+        {
+            list.Add(new SpecSimulateStatement(false, null, expr, lineNumber));
+        }
+
+        return list;
+    }
 }
+
+/// <summary>
+/// A declared <c>participant</c> or <c>actor</c> inside a Mermaid <c>sequenceDiagram</c>.
+/// </summary>
+/// <param name="Alias">Participant alias identifier.</param>
+/// <param name="Target">Optional explicit workspace/module target following <c>as</c>, or <see langword="null"/> when unbound.</param>
+/// <param name="LineNumber">1-based line number in the specification.</param>
+public sealed record SpecSequenceParticipant(string Alias, string? Target, int LineNumber);
 
 /// <summary>
 /// A Mermaid <c>sequenceDiagram</c> block declared under <c>## Sequence: &lt;label&gt;</c> or <c>#### Sequence</c>.
@@ -120,11 +185,17 @@ public sealed record SpecSimulation(
 /// <param name="Lines">Trimmed diagram lines inside the Mermaid fence.</param>
 /// <param name="LineNumber">1-based line number of the section or fence.</param>
 /// <param name="Seed">Optional deterministic seed declared via <c>- Seed: &lt;N&gt;</c>.</param>
+/// <param name="Participants">Optional declared <c>participant</c> / <c>actor</c> entries.</param>
 public sealed record SpecSequence(
     string Label,
     IReadOnlyList<string> Lines,
     int LineNumber,
-    ulong? Seed = null);
+    ulong? Seed = null,
+    IReadOnlyList<SpecSequenceParticipant>? Participants = null)
+{
+    /// <summary>Gets the declared <c>participant</c> / <c>actor</c> entries (never <see langword="null"/>).</summary>
+    public IReadOnlyList<SpecSequenceParticipant> DeclaredParticipants { get; } = Participants ?? [];
+}
 
 /// <summary>
 /// A single directed dependency edge declared inside a <c>## Topology</c> Mermaid <c>flowchart</c>.

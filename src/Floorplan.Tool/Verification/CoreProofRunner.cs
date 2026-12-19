@@ -1,5 +1,4 @@
 using Floorplan.Spec;
-using Floorplan.Tool.Mcp;
 using Floorplan.Verification;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -89,21 +88,7 @@ internal static class CoreProofRunner
         ScopeDiagnosticsHelper.ReportUnmatchedFunctions(fullTarget, totals.SpecsChecked, totals.DeclaredFunctions, functionFilter, totals.MatchedFunctions, totals.Issues);
         completenessSession.EnforceAggregateThresholds(totals.Issues);
 
-        return new VerifyReport(
-            totals.Issues.Count == 0,
-            totals.SpecsChecked,
-            totals.Proved,
-            totals.ExampleRows,
-            totals.Issues,
-            totals.Cached,
-            totals.StateMachinesVerified,
-            totals.FuzzRuns,
-            totals.ScenariosPassed,
-            totals.SimulationsRun,
-            completenessSession.BranchesCovered,
-            completenessSession.BranchesTotal,
-            completenessSession.MutantsKilled,
-            completenessSession.MutantsTotal);
+        return totals.BuildReport(completenessSession);
     }
 
     private static async Task VerifyProjectNodeAsync(
@@ -156,7 +141,7 @@ internal static class CoreProofRunner
         }
 
         var rejectedSpecPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        FederationVerifier.RemoveUnresolvedImports(parsedSpecs, workspaceRoot, totals.Issues, rejectedSpecPaths, attestationStore);
+        FederationVerifier.RemoveUnresolvedImports(parsedSpecs, workspaceRoot, totals.Issues, rejectedSpecPaths, attestationStore, overflowOverride);
 
         List<string> guardSpecFiles = SpecDiscovery.CollectGuardSpecFiles(scope.CompilationRoot, parsedSpecs);
         var generatorIssues = new List<VerifyIssue>();
@@ -175,7 +160,7 @@ internal static class CoreProofRunner
             out Dictionary<string, CoreBinding> coreMap,
             out Dictionary<string, List<INamedTypeSymbol>> shellMap);
         ExpectFailureEvaluator.AttachBoundTypeFiles(expectFailureRecords, coreMap, shellMap);
-        TopologyVerifier.RemoveInvalidTopologies(parsedSpecs, plan, node, compilation, coreMap, shellMap, rejectedSpecPaths, totals.Issues);
+        TopologyVerifier.RemoveInvalidTopologies(parsedSpecs, plan, node, compilation, coreMap, shellMap, rejectedSpecPaths, totals.Issues, workspaceRoot);
         if (parsedSpecs.Count == 0)
         {
             FinalizeScope(plan, node, expectFailureRecords, violatedTrees: null, hasViolatedDependency, issuesBeforeScope, totals.Issues);
@@ -194,9 +179,62 @@ internal static class CoreProofRunner
         CoreDiscovery.MarkRejectedSpecTrees(compilation, rejectedSpecPaths, violatedTrees);
         CoreDiscovery.RemoveSpecsWithUnlistedExports(parsedSpecs, coreMap, shellMap, violatedTrees, rejectedSpecPaths, totals.Issues);
 
+        VerifyScopeSpecs(
+            compilation,
+            parsedSpecs,
+            coreMap,
+            shellMap,
+            violatedTrees,
+            rejectedSpecPaths,
+            hasViolatedDependency,
+            overflowOverride,
+            seedOverride,
+            solver,
+            functionFilter,
+            skipExamplesAndFsm,
+            attestationStore,
+            workspaceRoot,
+            totals);
+
+        FinalizeScope(plan, node, expectFailureRecords, violatedTrees, hasViolatedDependency, issuesBeforeScope, totals.Issues);
+
+        if (!skipExamplesAndFsm && completeness.IsAnyEnabled && !hasViolatedDependency && totals.Issues.Count == issuesBeforeScope)
+        {
+            completenessSession.RunScope(
+                compilation,
+                parsedSpecs,
+                coreMap,
+                shellMap,
+                violatedTrees,
+                overflowOverride,
+                solver,
+                functionFilter,
+                totals.Issues);
+        }
+    }
+
+    private static void VerifyScopeSpecs(
+        CSharpCompilation compilation,
+        Dictionary<string, FloorplanSpec> parsedSpecs,
+        Dictionary<string, CoreBinding> coreMap,
+        Dictionary<string, List<INamedTypeSymbol>> shellMap,
+        HashSet<string> violatedTrees,
+        HashSet<string> rejectedSpecPaths,
+        bool hasViolatedDependency,
+        OverflowMode? overflowOverride,
+        ulong? seedOverride,
+        Z3Solver solver,
+        IReadOnlySet<string>? functionFilter,
+        bool skipExamplesAndFsm,
+        ForeignAttestationStore attestationStore,
+        string workspaceRoot,
+        VerificationTotals totals)
+    {
+        bool isFullCoverageRun = !skipExamplesAndFsm && (functionFilter is null || functionFilter.Count == 0);
         using var emittedCore = new EmittedCoreAssembly(compilation);
         foreach ((string specPath, FloorplanSpec spec) in parsedSpecs)
         {
+            int issuesBeforeSpec = totals.Issues.Count;
             VerifySingleSpec(
                 compilation,
                 specPath,
@@ -214,7 +252,20 @@ internal static class CoreProofRunner
                 skipExamplesAndFsm,
                 emittedCore,
                 attestationStore,
+                workspaceRoot,
                 totals);
+
+            totals.RecordSubjectEvidence(
+                specPath,
+                workspaceRoot,
+                spec,
+                overflowOverride,
+                coreMap,
+                shellMap,
+                isFullCoverageRun,
+                hasViolatedDependency,
+                violatedTrees.Count,
+                totals.Issues.Count == issuesBeforeSpec);
         }
 
         FederationVerifier.VerifyRefinements(
@@ -226,22 +277,6 @@ internal static class CoreProofRunner
             totals.Issues,
             ref totals.Proved,
             ref totals.Cached);
-
-        FinalizeScope(plan, node, expectFailureRecords, violatedTrees, hasViolatedDependency, issuesBeforeScope, totals.Issues);
-
-        if (!skipExamplesAndFsm && completeness.IsAnyEnabled && !hasViolatedDependency && totals.Issues.Count == issuesBeforeScope)
-        {
-            completenessSession.RunScope(
-                compilation,
-                parsedSpecs,
-                coreMap,
-                shellMap,
-                violatedTrees,
-                overflowOverride,
-                solver,
-                functionFilter,
-                totals.Issues);
-        }
     }
 
     private static void VerifySingleSpec(
@@ -261,6 +296,7 @@ internal static class CoreProofRunner
         bool skipExamplesAndFsm,
         EmittedCoreAssembly emittedCore,
         ForeignAttestationStore attestationStore,
+        string workspaceRoot,
         VerificationTotals totals)
     {
         string specFileName = Path.GetFileName(specPath);
@@ -321,7 +357,8 @@ internal static class CoreProofRunner
                     specPath,
                     parsedSpecs,
                     coreMap,
-                    shellMap);
+                    shellMap,
+                    workspaceRoot);
             }
             else
             {
@@ -331,11 +368,7 @@ internal static class CoreProofRunner
             return;
         }
 
-        OverflowMode effectiveOverflow = McpProtocolRules.ResolveEffectiveOverflow(
-            spec.Overflow,
-            spec.HasExplicitOverflow,
-            overflowOverride ?? OverflowMode.Unbounded,
-            hasOverride: overflowOverride is not null);
+        OverflowMode effectiveOverflow = VerificationTotals.ResolveEffectiveOverflow(spec, overflowOverride);
         SpecCoreVerifier.VerifySpecAgainstCore(
             compilation,
             specFileName,
@@ -363,7 +396,8 @@ internal static class CoreProofRunner
             specPath: specPath,
             coreMap: coreMap,
             shellMap: shellMap,
-            foreignImports: attestationStore.GetVerifiedForeignImports(specPath));
+            foreignImports: attestationStore.GetVerifiedForeignImports(specPath),
+            workspaceRoot: workspaceRoot);
     }
 
     private static void FinalizeScope(
@@ -380,25 +414,5 @@ internal static class CoreProofRunner
             || issues.Count > issuesBeforeScope
             || (violatedTrees is { Count: > 0 } && expectFailureRecords.Count == 0);
         plan.MarkViolated(node, scopeFailed);
-    }
-
-    private sealed class VerificationTotals(IReadOnlySet<string>? functionFilter)
-    {
-        public List<VerifyIssue> Issues { get; } = [];
-
-        public HashSet<string> DeclaredFunctions { get; } = new(StringComparer.Ordinal);
-
-        public HashSet<string>? MatchedFunctions { get; } = functionFilter is { Count: > 0 }
-            ? new HashSet<string>(StringComparer.Ordinal)
-            : null;
-
-        public int SpecsChecked;
-        public int Proved;
-        public int Cached;
-        public int ExampleRows;
-        public int StateMachinesVerified;
-        public int FuzzRuns;
-        public int ScenariosPassed;
-        public int SimulationsRun;
     }
 }

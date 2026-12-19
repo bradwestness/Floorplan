@@ -55,3 +55,7 @@ internal sealed record ThenHttpCalledClause(string Method, string Url) : ParsedS
 internal sealed record ThenHttpCalledWithClause(string Method, string Url, string ExpectedBody) : ParsedScenarioClause;
 
 internal sealed record ThenHttpNotCalledClause(string Method, string Url) : ParsedScenarioClause;
+
+internal sealed record ThenHttpCalledCountClause(string Method, string Url, int ExpectedCount, bool LastCallOnly) : ParsedScenarioClause;
+
+internal sealed record ThenFailsWithClause(string FaultName) : ParsedScenarioClause;

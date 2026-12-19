@@ -63,6 +63,7 @@ public static class SpecParser
 
         state.EnsureNoPendingStateTarget();
         state.FlushFunction();
+        SpecV03Validator.ResolveAndValidateFuzzBlocks(state);
 
         if (string.IsNullOrWhiteSpace(state.Name))
         {

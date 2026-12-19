@@ -59,7 +59,8 @@ internal static class ShellSpecVerifier
         string? specPath = null,
         IReadOnlyDictionary<string, FloorplanSpec>? workspaceSpecs = null,
         IReadOnlyDictionary<string, CoreBinding>? coreMap = null,
-        IReadOnlyDictionary<string, List<INamedTypeSymbol>>? shellMap = null)
+        IReadOnlyDictionary<string, List<INamedTypeSymbol>>? shellMap = null,
+        string? workspaceRoot = null)
     {
         foreach (SpecStateMachine fsm in spec.StateMachines)
         {
@@ -103,7 +104,7 @@ internal static class ShellSpecVerifier
             && coreMap is not null
             && shellMap is not null)
         {
-            SequenceRunner.RunAndRecordSequences(specPath, specFileName, spec, workspaceSpecs, coreMap, shellMap, emittedCore, seedOverride, issues, ref scenariosPassed);
+            SequenceRunner.RunAndRecordSequences(specPath, specFileName, spec, workspaceSpecs, coreMap, shellMap, emittedCore, seedOverride, issues, ref scenariosPassed, workspaceRoot);
         }
     }
 
@@ -229,7 +230,8 @@ internal static class ShellSpecVerifier
             fn,
             spec.Constants,
             out int executed,
-            emittedAssembly);
+            emittedAssembly,
+            spec.Functions);
         foreach (ScenarioFailure failure in scenarioFailures)
         {
             issues.Add(new VerifyIssue(

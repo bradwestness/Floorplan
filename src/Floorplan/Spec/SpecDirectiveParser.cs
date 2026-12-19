@@ -397,7 +397,8 @@ internal static class SpecDirectiveParser
             .ToList();
         if (nonEmpty.Count > 0 && string.Equals(nonEmpty[0], "sequenceDiagram", StringComparison.Ordinal))
         {
-            state.Sequences.Add(new SpecSequence(state.CurrentSequenceLabel, nonEmpty.Skip(1).ToList(), state.FenceStartLine, state.CurrentSequenceSeed));
+            List<SpecSequenceParticipant> participants = SpecV03Validator.ParseSequenceParticipants(state.FenceLines);
+            state.Sequences.Add(new SpecSequence(state.CurrentSequenceLabel, nonEmpty.Skip(1).ToList(), state.FenceStartLine, state.CurrentSequenceSeed, participants));
             state.CurrentSequenceSeed = null;
         }
     }

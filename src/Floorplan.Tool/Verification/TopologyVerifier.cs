@@ -19,8 +19,14 @@ internal static class TopologyVerifier
         Dictionary<string, CoreBinding> coreMap,
         Dictionary<string, List<INamedTypeSymbol>> shellMap,
         HashSet<string> rejectedSpecPaths,
-        List<VerifyIssue> issues)
+        List<VerifyIssue> issues,
+        string? workspaceRoot = null)
     {
+        if (workspaceRoot is not null)
+        {
+            SequenceBindingVerifier.RemoveInvalidSequences(parsedSpecs, workspaceRoot, coreMap, shellMap, rejectedSpecPaths, issues);
+        }
+
         bool anyTopology = parsedSpecs.Values.Any(static s => s.Topologies.Count > 0);
         if (!anyTopology)
         {

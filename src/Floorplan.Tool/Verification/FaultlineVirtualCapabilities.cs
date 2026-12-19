@@ -186,8 +186,13 @@ internal sealed class VirtualHttpClient(SimWorld world) : IFloorplanHttpClient
     private readonly Dictionary<(string Method, string Url), Queue<StubOutcome>> _stubs = [];
     private readonly Dictionary<(string Method, string Url), StubOutcome> _lastStub = [];
     private readonly List<VirtualHttpCall> _calls = [];
+    private int _stepStartIndex;
 
     public IReadOnlyList<VirtualHttpCall> Calls => _calls;
+
+    public IReadOnlyList<VirtualHttpCall> StepCalls => _calls.GetRange(_stepStartIndex, _calls.Count - _stepStartIndex);
+
+    public void BeginStep() => _stepStartIndex = _calls.Count;
 
     public double FailRate { get; set; }
 

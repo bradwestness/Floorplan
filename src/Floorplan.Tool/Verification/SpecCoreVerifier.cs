@@ -39,7 +39,8 @@ internal static class SpecCoreVerifier
         string? specPath = null,
         IReadOnlyDictionary<string, CoreBinding>? coreMap = null,
         IReadOnlyDictionary<string, List<INamedTypeSymbol>>? shellMap = null,
-        IReadOnlyList<VerifiedForeignImport>? foreignImports = null)
+        IReadOnlyList<VerifiedForeignImport>? foreignImports = null,
+        string? workspaceRoot = null)
     {
         if (functionFilter is { Count: > 0 } && !HasAnyMatchingFunction(spec.Functions, functionFilter))
         {
@@ -111,6 +112,7 @@ internal static class SpecCoreVerifier
             workspaceSpecs,
             coreMap,
             shellMap,
+            workspaceRoot,
             seedOverride,
             issues,
             ref exampleRows,
@@ -223,6 +225,7 @@ internal static class SpecCoreVerifier
         IReadOnlyDictionary<string, FloorplanSpec>? workspaceSpecs,
         IReadOnlyDictionary<string, CoreBinding>? coreMap,
         IReadOnlyDictionary<string, List<INamedTypeSymbol>>? shellMap,
+        string? workspaceRoot,
         ulong? seedOverride,
         List<VerifyIssue> issues,
         ref int exampleRows,
@@ -258,7 +261,7 @@ internal static class SpecCoreVerifier
             && coreMap is not null
             && shellMap is not null)
         {
-            SequenceRunner.RunAndRecordSequences(specPath, specFileName, spec, workspaceSpecs, coreMap, shellMap, emittedAssembly, seedOverride, issues, ref scenariosPassed);
+            SequenceRunner.RunAndRecordSequences(specPath, specFileName, spec, workspaceSpecs, coreMap, shellMap, emittedAssembly, seedOverride, issues, ref scenariosPassed, workspaceRoot);
         }
 
         if (issues.Count > issuesBeforeScenarios || suppressInProcessExecution)

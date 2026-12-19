@@ -33,7 +33,8 @@ internal static class SequenceRunner
         EmittedCoreAssembly emittedAssembly,
         ulong? seedOverride,
         List<VerifyIssue> issues,
-        ref int scenariosPassed)
+        ref int scenariosPassed,
+        string? workspaceRoot = null)
     {
         IReadOnlyList<SequenceFailure> failures = RunSequences(
             specPath,
@@ -43,7 +44,8 @@ internal static class SequenceRunner
             shellMap,
             emittedAssembly,
             seedOverride,
-            out int executed);
+            out int executed,
+            workspaceRoot);
         foreach (SequenceFailure failure in failures)
         {
             issues.Add(new VerifyIssue(
@@ -68,7 +70,8 @@ internal static class SequenceRunner
         IReadOnlyDictionary<string, List<INamedTypeSymbol>> shellMap,
         EmittedCoreAssembly emittedAssembly,
         ulong? seedOverride,
-        out int sequencesExecuted)
+        out int sequencesExecuted,
+        string? workspaceRoot = null)
     {
         sequencesExecuted = 0;
         if (spec.Sequences.Count == 0)
@@ -81,16 +84,17 @@ internal static class SequenceRunner
             return [new SequenceFailure(spec.Name, $"Failed to emit in-memory assembly for sequence execution: {emitError}", seedOverride ?? 1UL)];
         }
 
-        string? specDirectory = Path.GetDirectoryName(Path.GetFullPath(specPath));
+        string fullSpecPath = Path.GetFullPath(specPath);
+        string? specDirectory = Path.GetDirectoryName(fullSpecPath);
         Dictionary<string, string> constants = BuildConstantMap(spec.Constants);
-        List<SequenceParticipantCandidate> candidates = CollectCandidates(assembly, parsedSpecs, coreMap, shellMap);
+        List<SequenceParticipantCandidate> candidates = CollectCandidates(assembly, parsedSpecs, coreMap, shellMap, workspaceRoot);
         var failures = new List<SequenceFailure>();
 
         foreach (SpecSequence seq in spec.Sequences)
         {
             sequencesExecuted++;
             ulong seed = seedOverride ?? seq.Seed ?? 1UL;
-            SequenceFailure? failure = ExecuteSingleSequence(seq, spec.Name, candidates, constants, specDirectory, seed);
+            SequenceFailure? failure = ExecuteSingleSequence(seq, spec.Name, fullSpecPath, candidates, constants, specDirectory, seed);
             if (failure is not null)
             {
                 failures.Add(failure);
@@ -103,6 +107,7 @@ internal static class SequenceRunner
     private static SequenceFailure? ExecuteSingleSequence(
         SpecSequence seq,
         string specName,
+        string localSpecPath,
         List<SequenceParticipantCandidate> candidates,
         Dictionary<string, string> constants,
         string? specDirectory,
@@ -110,7 +115,7 @@ internal static class SequenceRunner
     {
         string label = string.IsNullOrWhiteSpace(seq.Label) ? specName : seq.Label;
         using FaultlineVirtualHost host = FaultlineVirtualHost.Create(seed, startTime: null);
-        var state = new SequenceExecutionState(label, candidates, constants, specDirectory, seed, host);
+        var state = new SequenceExecutionState(label, localSpecPath, candidates, constants, specDirectory, seed, host);
 
         foreach (string rawLine in seq.Lines)
         {
@@ -148,7 +153,7 @@ internal static class SequenceRunner
 
     private static SequenceFailure? RegisterParticipant(SequenceExecutionState state, SequenceParticipantStep p)
     {
-        state.Aliases[p.Alias] = p.DisplayName;
+        state.Aliases[p.Alias] = p.Target;
         return null;
     }
 
@@ -216,7 +221,7 @@ internal static class SequenceRunner
         {
             object? actual = state.Host.ExecuteMethod(instance, method, args);
             string stdoutDelta = state.Host.StepStdout;
-            Type effectiveReturn = UnwrapTaskReturnType(method.ReturnType);
+            Type effectiveReturn = VirtualHostInvoker.UnwrapAsyncReturnType(method.ReturnType);
             state.LastCall = new PendingCall(call.Caller, call.Callee, call.FunctionName, effectiveReturn, method.ReturnParameter, actual, stdoutDelta);
             return null;
         }
@@ -306,64 +311,62 @@ internal static class SequenceRunner
 
         if (state.BoundTypes.TryGetValue(callee, out SequenceParticipantCandidate? alreadyBound))
         {
-            if (TryFindExportedMethod(alreadyBound, fnName, arity, out matchedMethod, out error))
+            return BindAndResolveMethod(state, callee, alreadyBound, fnName, arity, out matchedCandidate, out matchedMethod, out error);
+        }
+
+        if (state.Aliases.TryGetValue(callee, out string? explicitTarget) && !string.IsNullOrWhiteSpace(explicitTarget))
+        {
+            List<SequenceParticipantCandidate> boundMatches = state.Candidates.Where(c => c.MatchesName(explicitTarget)).ToList();
+            if (boundMatches.Count == 1)
             {
-                matchedCandidate = alreadyBound;
-                return true;
+                return BindAndResolveMethod(state, callee, boundMatches[0], fnName, arity, out matchedCandidate, out matchedMethod, out error);
             }
 
+            error = boundMatches.Count > 1
+                ? $"Ambiguous participant '{callee}' binding '{explicitTarget}' matches multiple spec types ({string.Join(", ", boundMatches.Select(static c => c.ClrType.Name))})."
+                : $"Participant '{callee}' binding '{explicitTarget}' was not found in verified workspace modules.";
             return false;
         }
 
-        string display = state.Aliases.TryGetValue(callee, out string? mapped) ? mapped : callee;
-        List<SequenceParticipantCandidate> nameMatches = state.Candidates
-            .Where(c => c.MatchesName(callee) || c.MatchesName(display))
+        List<SequenceParticipantCandidate> localMatches = state.Candidates
+            .Where(c => string.Equals(c.SpecPath, state.LocalSpecPath, StringComparison.OrdinalIgnoreCase))
             .ToList();
-
-        if (nameMatches.Count > 1)
+        if (localMatches.Count == 1)
         {
-            error = $"Ambiguous participant '{callee}' matches multiple spec types ({string.Join(", ", nameMatches.Select(static c => c.ClrType.Name))}).";
-            return false;
+            return BindAndResolveMethod(state, callee, localMatches[0], fnName, arity, out matchedCandidate, out matchedMethod, out error);
         }
 
+        List<SequenceParticipantCandidate> nameMatches = state.Candidates.Where(c => c.MatchesName(callee)).ToList();
         if (nameMatches.Count == 1)
         {
-            state.BoundTypes[callee] = nameMatches[0];
-            if (TryFindExportedMethod(nameMatches[0], fnName, arity, out matchedMethod, out error))
-            {
-                matchedCandidate = nameMatches[0];
-                return true;
-            }
-
-            return false;
+            return BindAndResolveMethod(state, callee, nameMatches[0], fnName, arity, out matchedCandidate, out matchedMethod, out error);
         }
 
-        List<(SequenceParticipantCandidate Candidate, MethodInfo Method)> exportMatches = [];
-        foreach (SequenceParticipantCandidate candidate in state.Candidates)
+        error = nameMatches.Count > 1
+            ? $"Ambiguous participant '{callee}' matches multiple spec types ({string.Join(", ", nameMatches.Select(static c => c.ClrType.Name))})."
+            : $"Participant '{callee}' / exported method '{fnName}' with {arity} argument(s) was not found.";
+        return false;
+    }
+
+    private static bool BindAndResolveMethod(
+        SequenceExecutionState state,
+        string callee,
+        SequenceParticipantCandidate candidate,
+        string fnName,
+        int arity,
+        out SequenceParticipantCandidate? matchedCandidate,
+        out MethodInfo? matchedMethod,
+        out string? error)
+    {
+        state.BoundTypes[callee] = candidate;
+        if (TryFindExportedMethod(candidate, fnName, arity, out matchedMethod, out error))
         {
-            if (TryFindExportedMethod(candidate, fnName, arity, out MethodInfo? m, out _) && m is not null)
-            {
-                exportMatches.Add((candidate, m));
-            }
+            matchedCandidate = candidate;
+            return true;
         }
 
-        if (exportMatches.Count == 0)
-        {
-            error = $"Participant '{callee}' / exported method '{fnName}' with {arity} argument(s) was not found.";
-            return false;
-        }
-
-        if (exportMatches.Count > 1)
-        {
-            string owners = string.Join(", ", exportMatches.Select(static x => x.Candidate.ClrType.Name).Distinct(StringComparer.Ordinal));
-            error = $"Ambiguous duplicate export '{fnName}' across multiple participants ({owners}); bind participant '{callee}' explicitly.";
-            return false;
-        }
-
-        state.BoundTypes[callee] = exportMatches[0].Candidate;
-        matchedCandidate = exportMatches[0].Candidate;
-        matchedMethod = exportMatches[0].Method;
-        return true;
+        matchedCandidate = null;
+        return false;
     }
 
     private static bool TryFindExportedMethod(
@@ -405,7 +408,8 @@ internal static class SequenceRunner
         Assembly assembly,
         IReadOnlyDictionary<string, FloorplanSpec> parsedSpecs,
         IReadOnlyDictionary<string, CoreBinding> coreMap,
-        IReadOnlyDictionary<string, List<INamedTypeSymbol>> shellMap)
+        IReadOnlyDictionary<string, List<INamedTypeSymbol>> shellMap,
+        string? workspaceRoot)
     {
         var result = new List<SequenceParticipantCandidate>();
         var seenTypes = new HashSet<Type>();
@@ -420,31 +424,12 @@ internal static class SequenceRunner
                 string clrName = CompletenessMethodResolver.GetClrMetadataName(symbol);
                 if (assembly.GetType(clrName) is Type clrType && seenTypes.Add(clrType))
                 {
-                    result.Add(new SequenceParticipantCandidate(clrType, spec, specPath));
+                    result.Add(new SequenceParticipantCandidate(clrType, spec, specPath, workspaceRoot));
                 }
             }
         }
 
         return result;
-    }
-
-    private static Type UnwrapTaskReturnType(Type returnType)
-    {
-        if (returnType == typeof(Task) || returnType == typeof(ValueTask))
-        {
-            return typeof(void);
-        }
-
-        if (returnType.IsGenericType)
-        {
-            Type def = returnType.GetGenericTypeDefinition();
-            if (def == typeof(Task<>) || def == typeof(ValueTask<>))
-            {
-                return returnType.GetGenericArguments()[0];
-            }
-        }
-
-        return returnType;
     }
 
     private static Dictionary<string, string> BuildConstantMap(IReadOnlyList<SpecConstant> constants)
@@ -460,6 +445,7 @@ internal static class SequenceRunner
 
     private sealed class SequenceExecutionState(
         string label,
+        string localSpecPath,
         List<SequenceParticipantCandidate> candidates,
         Dictionary<string, string> constants,
         string? specDirectory,
@@ -467,6 +453,8 @@ internal static class SequenceRunner
         FaultlineVirtualHost host)
     {
         public string Label { get; } = label;
+
+        public string LocalSpecPath { get; } = localSpecPath;
 
         public List<SequenceParticipantCandidate> Candidates { get; } = candidates;
 
@@ -478,7 +466,7 @@ internal static class SequenceRunner
 
         public FaultlineVirtualHost Host { get; } = host;
 
-        public Dictionary<string, string> Aliases { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, string?> Aliases { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         public Dictionary<string, SequenceParticipantCandidate> BoundTypes { get; } = new(StringComparer.OrdinalIgnoreCase);
 

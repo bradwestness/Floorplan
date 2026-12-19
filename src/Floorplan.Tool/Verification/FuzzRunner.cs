@@ -204,6 +204,24 @@ internal static class FuzzRunner
             _ => NextInRange(gen.Min, gen.Max, ref state),
         }));
 
+        if (string.Equals(gen.Kind, "buf", StringComparison.Ordinal))
+        {
+            long elemMin = gen.ElementMin ?? 0;
+            long elemMax = gen.ElementMax ?? 0;
+            long[] values = new long[len];
+            for (int i = 0; i < len; i++)
+            {
+                values[i] = run switch
+                {
+                    0 => elemMin,
+                    1 => elemMax,
+                    _ => NextInRange(elemMin, elemMax, ref state),
+                };
+            }
+
+            return values;
+        }
+
         if (string.Equals(gen.Kind, "bytes", StringComparison.Ordinal))
         {
             byte[] buffer = new byte[len];

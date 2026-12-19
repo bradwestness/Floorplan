@@ -24,6 +24,8 @@ internal static class ScenarioAssertions
             ThenHttpCalledClause httpCalled => CheckHttpCall(state, lineNumber, httpCalled.Method, httpCalled.Url, expectedBody: null, expectCalled: true),
             ThenHttpCalledWithClause httpWith => CheckHttpCall(state, lineNumber, httpWith.Method, httpWith.Url, httpWith.ExpectedBody, expectCalled: true),
             ThenHttpNotCalledClause httpNotCalled => CheckHttpCall(state, lineNumber, httpNotCalled.Method, httpNotCalled.Url, expectedBody: null, expectCalled: false),
+            ThenHttpCalledCountClause httpCount => CheckHttpCallCount(state, lineNumber, httpCount),
+            ThenFailsWithClause failsWith => CheckFailsWith(state, lineNumber, failsWith.FaultName),
             _ => new ScenarioFailure($"Scenario '{state.Label}' (line {lineNumber}): unsupported Then clause.", state.WitnessSeed),
         };
     }
@@ -88,6 +90,74 @@ internal static class ScenarioAssertions
             : new ScenarioFailure($"Scenario '{state.Label}' (line {lineNumber}): expected HTTP {method} \"{url}\" to be called with matching body.", state.WitnessSeed, expectedBody, actual);
     }
 
+    private static ScenarioFailure? CheckHttpCallCount(
+        ScenarioExecutionState state,
+        int lineNumber,
+        ThenHttpCalledCountClause clause)
+    {
+        if (clause.LastCallOnly && !state.HasInvoked)
+        {
+            return new ScenarioFailure(
+                $"Scenario '{state.Label}' (line {lineNumber}): 'was called {clause.ExpectedCount} times in last call' requires a preceding 'When' function invocation.",
+                state.WitnessSeed);
+        }
+
+        IReadOnlyList<VirtualHttpCall> calls = clause.LastCallOnly ? state.Host.StepHttpCalls : state.Host.HttpCalls;
+        int actualCount = calls.Count(c =>
+            string.Equals(c.Method, clause.Method, StringComparison.Ordinal)
+            && string.Equals(c.Url, clause.Url, StringComparison.Ordinal));
+        if (actualCount == clause.ExpectedCount)
+        {
+            return null;
+        }
+
+        string scope = clause.LastCallOnly ? " in last call" : string.Empty;
+        return new ScenarioFailure(
+            $"Scenario '{state.Label}' (line {lineNumber}): expected HTTP {clause.Method} \"{clause.Url}\" to be called {clause.ExpectedCount} times{scope}, but was called {actualCount} times.",
+            state.WitnessSeed,
+            clause.ExpectedCount.ToString(CultureInfo.InvariantCulture),
+            actualCount.ToString(CultureInfo.InvariantCulture));
+    }
+
+    private static ScenarioFailure? CheckFailsWith(ScenarioExecutionState state, int lineNumber, string expectedFault)
+    {
+        if (!state.HasInvoked)
+        {
+            return new ScenarioFailure(
+                $"Scenario '{state.Label}' (line {lineNumber}): 'Then fails with \"{expectedFault}\"' requires a preceding 'When' step.",
+                state.WitnessSeed);
+        }
+
+        if (state.LastException is null)
+        {
+            return new ScenarioFailure(
+                $"Scenario '{state.Label}' (line {lineNumber}): expected modeled failure '{expectedFault}', but invocation succeeded.",
+                state.WitnessSeed,
+                expectedFault,
+                state.LastReturnType == typeof(void) ? "unit" : FormatValue(state.LastReturn));
+        }
+
+        if (state.LastFailureSettled)
+        {
+            return new ScenarioFailure(
+                $"Scenario '{state.Label}' (line {lineNumber}): invocation failure was already settled by an earlier 'Then fails with' assertion.",
+                state.WitnessSeed);
+        }
+
+        if (!ScenarioFaultClassifier.MatchesFault(state.LastException, expectedFault))
+        {
+            string actualFault = ScenarioFaultClassifier.GetCanonicalFaultName(state.LastException.GetType());
+            return new ScenarioFailure(
+                $"Scenario '{state.Label}' (line {lineNumber}): expected modeled failure '{expectedFault}', but invocation failed with '{actualFault}' ({state.LastException.GetType().Name}).",
+                state.WitnessSeed,
+                expectedFault,
+                actualFault);
+        }
+
+        state.LastFailureSettled = true;
+        return null;
+    }
+
     public static object? ParseTypedValue(string raw, Type targetType, Dictionary<string, string> constants)
     {
         string trimmed = raw.Trim();
@@ -149,6 +219,16 @@ internal static class ScenarioAssertions
             return new ScenarioFailure($"Scenario '{state.Label}' (line {lineNumber}): 'Then returns ==' requires a preceding 'When' step.", state.WitnessSeed);
         }
 
+        if (state.LastException is not null)
+        {
+            string actualFault = ScenarioFaultClassifier.GetCanonicalFaultName(state.LastException.GetType());
+            return new ScenarioFailure(
+                $"Scenario '{state.Label}' (line {lineNumber}): 'Then returns ==' cannot match a failed invocation ({state.LastException.GetType().Name}: {state.LastException.Message}).",
+                state.WitnessSeed,
+                expectedRaw,
+                actualFault);
+        }
+
         if (state.LastReturnType == typeof(void))
         {
             string trimmedExpected = expectedRaw.Trim();
@@ -180,6 +260,16 @@ internal static class ScenarioAssertions
         if (!state.HasInvoked)
         {
             return new ScenarioFailure($"Scenario '{state.Label}' (line {lineNumber}): 'Then returns contains' requires a preceding 'When' step.", state.WitnessSeed);
+        }
+
+        if (state.LastException is not null)
+        {
+            string actualFault = ScenarioFaultClassifier.GetCanonicalFaultName(state.LastException.GetType());
+            return new ScenarioFailure(
+                $"Scenario '{state.Label}' (line {lineNumber}): 'Then returns contains' cannot match a failed invocation ({state.LastException.GetType().Name}: {state.LastException.Message}).",
+                state.WitnessSeed,
+                substring,
+                actualFault);
         }
 
         if (state.LastReturnType == typeof(void) || state.LastReturn is null)

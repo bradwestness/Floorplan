@@ -4,7 +4,7 @@ namespace Floorplan.Tool.Mcp;
 
 /// <summary>
 /// Builds static MCP <c>tools/list</c> and <c>resources/list</c> metadata matching
-/// VerifiedMark's <c>oracle-mcp.v0.2.schema.json</c> and version-locked <c>floorplan://guide/*</c> URIs.
+/// VerifiedMark's <c>oracle-mcp.v0.3.schema.json</c> and version-locked <c>floorplan://guide/*</c> URIs.
 /// </summary>
 internal static class McpCatalog
 {
@@ -31,7 +31,7 @@ internal static class McpCatalog
         {
             ["resources"] = new JsonArray(
                 BuildResource("floorplan://guide/all", "Floorplan Complete Guide", "Complete version-locked Floorplan spec syntax, core/shell rules, and workflow guide."),
-                BuildResource("floorplan://guide/spec", "Floorplan Spec Format (*.cs.v.md)", "VerifiedMark Core v0.2 + verifiedmark-dotnet/0.2 specification format reference."),
+                BuildResource("floorplan://guide/spec", "Floorplan Spec Format (*.cs.v.md)", "VerifiedMark Core v0.3 + verifiedmark-dotnet/0.3 specification format reference."),
                 BuildResource("floorplan://guide/core", "Floorplan Specs, Capabilities & Analyzers", "Rules for [FloorplanSpec], [FloorplanCapability], *.g.cs, and FP0001-FP0006."),
                 BuildResource("floorplan://guide/workflow", "Floorplan Agent Workflow", "Recommended spec-first verification workflow using dotnet fp.")),
         };
@@ -42,7 +42,7 @@ internal static class McpCatalog
         return new JsonObject
         {
             ["name"] = "verifiedmark_verify",
-            ["description"] = "Run the full Floorplan VerifiedMark verification pipeline (Roslyn boundary analyzers, Z3 proofs, Mermaid FSM checks, Markdown examples, and fuzzing) on a *.cs.v.md file or project directory. Returns verifiedmark-report/0.2 JSON.",
+            ["description"] = "Run the full Floorplan VerifiedMark verification pipeline (Roslyn boundary analyzers, Z3 proofs, Mermaid FSM checks, Markdown examples, and fuzzing) on a *.cs.v.md file or project directory. Returns verifiedmark-report/0.3 JSON.",
             ["inputSchema"] = new JsonObject
             {
                 ["type"] = "object",
@@ -86,7 +86,7 @@ internal static class McpCatalog
         return new JsonObject
         {
             ["name"] = "verifiedmark_prove_fn",
-            ["description"] = "Run fast targeted Z3 SMT verification for one or more functions in a *.cs.v.md specification or project directory (skipping unrelated functions, example tables, and FSMs). Returns verifiedmark-report/0.2 JSON.",
+            ["description"] = "Run fast targeted Z3 SMT verification for one or more functions in a *.cs.v.md specification or project directory (skipping unrelated functions, example tables, and FSMs). Returns verifiedmark-report/0.3 JSON.",
             ["inputSchema"] = new JsonObject
             {
                 ["type"] = "object",
@@ -135,7 +135,7 @@ internal static class McpCatalog
         return new JsonObject
         {
             ["name"] = "verifiedmark_parse",
-            ["description"] = "Parse a VerifiedMark *.cs.v.md specification (from a file path or inline Markdown) into canonical verifiedmark-ast/0.2 JSON without invoking Z3.",
+            ["description"] = "Parse a VerifiedMark *.cs.v.md specification (from a file path or inline Markdown) into canonical verifiedmark-ast/0.3 JSON without invoking Z3.",
             ["inputSchema"] = new JsonObject
             {
                 ["type"] = "object",
@@ -168,7 +168,7 @@ internal static class McpCatalog
         return new JsonObject
         {
             ["name"] = "verifiedmark_guide",
-            ["description"] = "Return the version-locked VerifiedMark Core v0.2 + Floorplan (.NET / C#) authoring and workflow reference.",
+            ["description"] = "Return the version-locked VerifiedMark Core v0.3 + Floorplan (.NET / C#) authoring and workflow reference.",
             ["inputSchema"] = new JsonObject
             {
                 ["type"] = "object",

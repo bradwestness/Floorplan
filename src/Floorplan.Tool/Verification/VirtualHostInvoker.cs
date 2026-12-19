@@ -69,6 +69,25 @@ internal static class VirtualHostInvoker
         return raw;
     }
 
+    public static Type UnwrapAsyncReturnType(Type returnType)
+    {
+        if (returnType == typeof(Task) || returnType == typeof(ValueTask))
+        {
+            return typeof(void);
+        }
+
+        if (returnType.IsGenericType)
+        {
+            Type def = returnType.GetGenericTypeDefinition();
+            if (def == typeof(Task<>) || def == typeof(ValueTask<>))
+            {
+                return returnType.GetGenericArguments()[0];
+            }
+        }
+
+        return returnType;
+    }
+
     private static bool IsGenericTaskType(Type returnType)
     {
         return returnType.IsGenericType && returnType.GetGenericTypeDefinition() == typeof(Task<>);

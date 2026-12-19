@@ -16,7 +16,7 @@ internal static class SpecMarkdownParser
         }
 
         string[] lines = SpecLevel2Validator.StripBom(content).Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
-        var state = new ParseState();
+        var state = new SpecMarkdownParseState();
 
         for (int i = 0; i < lines.Length; i++)
         {
@@ -30,6 +30,15 @@ internal static class SpecMarkdownParser
 
         state.FlushSimulate();
         state.FlushFunction();
+
+        for (int i = 0; i < state.FuzzHeadings.Count; i++)
+        {
+            SpecV03AnalyzerValidator.ValidateFuzzBlock(
+                state.FuzzHeadings[i].Heading,
+                state.FuzzHeadings[i].LineNumber,
+                state.Constants,
+                state.Errors);
+        }
 
         if (state.Title is not string title || string.IsNullOrWhiteSpace(title))
         {
@@ -47,7 +56,7 @@ internal static class SpecMarkdownParser
         return new SpecParseResult(filePath, document, state.Errors.ToImmutable());
     }
 
-    private static void ProcessLine(ParseState state, string trimmed, int lineNumber)
+    private static void ProcessLine(SpecMarkdownParseState state, string trimmed, int lineNumber)
     {
         if (HandleCodeFence(state, trimmed, lineNumber))
         {
@@ -81,44 +90,56 @@ internal static class SpecMarkdownParser
 
         switch (state.Section)
         {
-            case SectionKind.Permissions:
+            case SpecMarkdownSectionKind.Permissions:
                 SpecLevel2Validator.ValidatePermissionBullet(trimmed, lineNumber, ref state.DeclaredPermissionMode, state.AllowedPermissions, state.DeniedPermissions, ref state.AuthRequirement, ref state.TenantRequirement, state.Errors);
                 return;
-            case SectionKind.Limits:
+            case SpecMarkdownSectionKind.Limits:
                 SpecLevel2Validator.ValidateLimitBullet(trimmed, lineNumber, ref state.HasExplicitOverflow, state.Errors);
                 return;
-            case SectionKind.Constants:
+            case SpecMarkdownSectionKind.Constants:
                 SpecLevel2Validator.ParseConstantBullet(trimmed, lineNumber, state.Constants, state.Errors);
                 return;
-            case SectionKind.Implements:
+            case SpecMarkdownSectionKind.Implements:
                 SpecFederationValidator.ValidateImplementsBullet(trimmed, lineNumber, state.Errors);
                 return;
-            case SectionKind.Bindings:
+            case SpecMarkdownSectionKind.Bindings:
                 SpecFederationValidator.ValidateBindingBullet(trimmed, lineNumber, state.BindingInterfaces, state.Errors);
                 return;
-            case SectionKind.Imports:
+            case SpecMarkdownSectionKind.Imports:
                 SpecFederationValidator.ValidateImportBullet(trimmed, lineNumber, state.Errors);
                 return;
-            case SectionKind.AuxiliaryRole:
+            case SpecMarkdownSectionKind.AuxiliaryRole:
                 ProcessAuxiliaryRoleLine(state, trimmed, lineNumber);
                 return;
-            case SectionKind.Behavior:
+            case SpecMarkdownSectionKind.Behavior:
                 ProcessBehaviorLine(state, trimmed, lineNumber);
                 return;
-            case SectionKind.Header:
-            case SectionKind.Other:
+            case SpecMarkdownSectionKind.Sequence:
+            case SpecMarkdownSectionKind.Header:
+            case SpecMarkdownSectionKind.Other:
                 return;
         }
     }
 
-    private static bool HandleCodeFence(ParseState state, string trimmed, int lineNumber)
+    private static bool HandleCodeFence(SpecMarkdownParseState state, string trimmed, int lineNumber)
     {
         if (state.FenceLength > 0)
         {
             int run = CountLeadingRun(trimmed, state.FenceChar);
             if (run >= state.FenceLength && run == trimmed.Length)
             {
+                if (state.CaptureSequenceFence)
+                {
+                    SpecV03AnalyzerValidator.ValidateSequenceDiagram(state.FenceLines, state.Errors);
+                }
+
                 state.FenceLength = 0;
+                state.CaptureSequenceFence = false;
+                state.FenceLines.Clear();
+            }
+            else if (state.CaptureSequenceFence)
+            {
+                state.FenceLines.Add((trimmed, lineNumber));
             }
 
             return true;
@@ -127,9 +148,13 @@ internal static class SpecMarkdownParser
         int backticks = CountLeadingRun(trimmed, '`');
         if (backticks >= 3 && trimmed.IndexOf('`', backticks) < 0)
         {
+            string info = trimmed.Substring(backticks).Trim();
             state.FenceChar = '`';
             state.FenceLength = backticks;
             state.FenceStartLine = lineNumber;
+            state.CaptureSequenceFence = string.Equals(info, "mermaid", StringComparison.OrdinalIgnoreCase)
+                && (state.Section == SpecMarkdownSectionKind.Sequence || state.InSequenceSubSection);
+            state.FenceLines.Clear();
             return true;
         }
 
@@ -139,6 +164,8 @@ internal static class SpecMarkdownParser
             state.FenceChar = '~';
             state.FenceLength = tildes;
             state.FenceStartLine = lineNumber;
+            state.CaptureSequenceFence = false;
+            state.FenceLines.Clear();
             return true;
         }
 
@@ -156,13 +183,15 @@ internal static class SpecMarkdownParser
         return count;
     }
 
-    private static void ProcessAuxiliaryRoleLine(ParseState state, string trimmed, int lineNumber)
+    private static void ProcessAuxiliaryRoleLine(SpecMarkdownParseState state, string trimmed, int lineNumber)
     {
         if (trimmed.StartsWith("### ", StringComparison.Ordinal))
         {
             state.InAuxiliarySubSection = false;
+            state.InScenario = false;
+            state.InSequenceSubSection = false;
             string heading = trimmed.Substring(4).Trim();
-            FunctionBuilder? parsed = TryParseFunctionHeading(heading);
+            SpecMarkdownFunctionBuilder? parsed = TryParseFunctionHeading(heading);
             if (parsed is null)
             {
                 state.Errors.Add($"Line {lineNumber}: Invalid function heading '{heading}'. Expected 'name(arg: type) -> ret'.");
@@ -178,8 +207,16 @@ internal static class SpecMarkdownParser
 
         if (trimmed.StartsWith("#### ", StringComparison.Ordinal))
         {
-            state.InAuxiliarySubSection = SpecLevel2Validator.IsLevel2SubSection(trimmed.Substring(5).Trim());
+            string sub = trimmed.Substring(5).Trim();
+            state.InAuxiliarySubSection = SpecLevel2Validator.IsLevel2SubSection(sub);
+            state.InScenario = sub.StartsWith("Scenario:", StringComparison.Ordinal);
+            state.InSequenceSubSection = string.Equals(sub, "Sequence", StringComparison.Ordinal) || sub.StartsWith("Sequence:", StringComparison.Ordinal);
             return;
+        }
+
+        if (state.InScenario)
+        {
+            SpecV03AnalyzerValidator.ValidateScenarioLine(trimmed, lineNumber, state.Errors);
         }
 
         if (state.HasAuxiliaryFunction && !state.InAuxiliarySubSection && trimmed.StartsWith("- ", StringComparison.Ordinal))
@@ -191,13 +228,15 @@ internal static class SpecMarkdownParser
         SpecLevel2Validator.ValidateAtFileInLine(trimmed, lineNumber, state.Errors);
     }
 
-    private static void ProcessBehaviorLine(ParseState state, string trimmed, int lineNumber)
+    private static void ProcessBehaviorLine(SpecMarkdownParseState state, string trimmed, int lineNumber)
     {
         if (trimmed.StartsWith("### ", StringComparison.Ordinal))
         {
             state.FlushSimulate();
             state.FlushFunction();
             state.InSubSection = false;
+            state.InScenario = false;
+            state.InSequenceSubSection = false;
             string heading = trimmed.Substring(4).Trim();
             state.CurrentFunction = TryParseFunctionHeading(heading);
             if (state.CurrentFunction is null)
@@ -222,12 +261,24 @@ internal static class SpecMarkdownParser
             state.FlushSimulate();
             state.CurrentFunction.EndCurrentTable();
             string subHeading = trimmed.Substring(5).Trim();
+            state.InScenario = subHeading.StartsWith("Scenario:", StringComparison.Ordinal);
+            state.InSequenceSubSection = string.Equals(subHeading, "Sequence", StringComparison.Ordinal)
+                || subHeading.StartsWith("Sequence:", StringComparison.Ordinal);
+            if (string.Equals(subHeading, "Fuzz", StringComparison.Ordinal)
+                || subHeading.StartsWith("Fuzz ", StringComparison.Ordinal)
+                || subHeading.StartsWith("Fuzz(", StringComparison.Ordinal))
+            {
+                state.FuzzHeadings.Add((subHeading, lineNumber));
+            }
+
             if (SpecLevel2Validator.IsSimulateSubSection(subHeading))
             {
                 SpecLevel2Validator.ValidateSimulateHeading(subHeading, lineNumber, state.Errors);
                 state.InSimulate = true;
                 state.SimulateStartLine = lineNumber;
                 state.SimulateHasProperty = false;
+                state.SimulateHasBinding = false;
+                state.SimulateBindingNames.Clear();
             }
 
             state.InSubSection = SpecLevel2Validator.IsLevel2SubSection(subHeading);
@@ -236,15 +287,19 @@ internal static class SpecMarkdownParser
 
         if (state.InSubSection)
         {
-            if (state.InSimulate && trimmed.StartsWith("- ", StringComparison.Ordinal))
+            if (state.InSimulate)
             {
-                string simBody = trimmed.Substring(2).TrimStart();
-                if (!simBody.StartsWith("Given ", StringComparison.Ordinal)
-                    && !simBody.StartsWith("Fault ", StringComparison.Ordinal)
-                    && simBody.StartsWith("`", StringComparison.Ordinal))
-                {
-                    state.SimulateHasProperty = true;
-                }
+                SpecV03AnalyzerValidator.ValidateSimulateBullet(
+                    trimmed,
+                    lineNumber,
+                    ref state.SimulateHasProperty,
+                    ref state.SimulateHasBinding,
+                    state.SimulateBindingNames,
+                    state.Errors);
+            }
+            else if (state.InScenario)
+            {
+                SpecV03AnalyzerValidator.ValidateScenarioLine(trimmed, lineNumber, state.Errors);
             }
 
             SpecLevel2Validator.ValidateAtFileInLine(trimmed, lineNumber, state.Errors);
@@ -265,9 +320,7 @@ internal static class SpecMarkdownParser
         ParseTableRow(state, state.CurrentFunction, trimmed, lineNumber);
     }
 
-
-
-    private static FunctionBuilder? TryParseFunctionHeading(string heading)
+    private static SpecMarkdownFunctionBuilder? TryParseFunctionHeading(string heading)
     {
         string unwrapped = heading.Trim('`', ' ');
         int openParen = unwrapped.IndexOf('(');
@@ -306,10 +359,10 @@ internal static class SpecMarkdownParser
             }
         }
 
-        return new FunctionBuilder(name, parameters.ToImmutable(), returnType);
+        return new SpecMarkdownFunctionBuilder(name, parameters.ToImmutable(), returnType);
     }
 
-    private static void ParseTableRow(ParseState state, FunctionBuilder builder, string trimmed, int lineNumber)
+    private static void ParseTableRow(SpecMarkdownParseState state, SpecMarkdownFunctionBuilder builder, string trimmed, int lineNumber)
     {
         ImmutableArray<string> row = SpecTableRowSplitter.SplitRow(trimmed);
         bool allSeparator = row.Length > 0;
@@ -369,124 +422,4 @@ internal static class SpecMarkdownParser
     internal static bool IsIdentStart(char ch) => (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || ch == '_';
 
     internal static bool IsIdentPart(char ch) => IsIdentStart(ch) || (ch >= '0' && ch <= '9');
-
-    private enum SectionKind { Header, Behavior, Constants, Permissions, Limits, Implements, Bindings, Imports, AuxiliaryRole, Other }
-
-    private sealed class ParseState
-    {
-        public string? Title;
-        public string? DeclaredRole;
-        public bool HasImplements;
-        public HashSet<string> SeenSections { get; } = new(StringComparer.Ordinal);
-        public HashSet<string> BindingInterfaces { get; } = new(StringComparer.Ordinal);
-        public string? DeclaredPermissionMode;
-        public string? AuthRequirement;
-        public string? TenantRequirement;
-        public List<string> AllowedPermissions { get; } = [];
-        public List<string> DeniedPermissions { get; } = [];
-        public bool HasExplicitOverflow;
-        public SectionKind Section;
-        public bool HasAuxiliaryFunction;
-        public bool InAuxiliarySubSection;
-        public bool InSubSection;
-        public bool InSimulate;
-        public int SimulateStartLine;
-        public bool SimulateHasProperty;
-        public Dictionary<string, string> Constants { get; } = new(StringComparer.Ordinal);
-        public char FenceChar;
-        public int FenceLength;
-        public int FenceStartLine;
-        public FunctionBuilder? CurrentFunction;
-        public ImmutableArray<SpecFunctionModel>.Builder Functions { get; } = ImmutableArray.CreateBuilder<SpecFunctionModel>();
-        public ImmutableArray<string>.Builder Errors { get; } = ImmutableArray.CreateBuilder<string>();
-
-        public void ResetSectionFlags()
-        {
-            Section = SectionKind.Header;
-            HasAuxiliaryFunction = false;
-            InAuxiliarySubSection = false;
-            InSubSection = false;
-        }
-
-        public void SetSection(string section)
-        {
-            ResetSectionFlags();
-            Section = section switch
-            {
-                "Behavior" => SectionKind.Behavior,
-                "Constants" => SectionKind.Constants,
-                "Permissions" => SectionKind.Permissions,
-                "Limits" => SectionKind.Limits,
-                "Implements" => SectionKind.Implements,
-                "Bindings" => SectionKind.Bindings,
-                "Imports" => SectionKind.Imports,
-                "Interface" or "Tests" => SectionKind.AuxiliaryRole,
-                _ => SectionKind.Other,
-            };
-        }
-
-        public void FlushSimulate()
-        {
-            if (InSimulate && !SimulateHasProperty)
-            {
-                Errors.Add($"Line {SimulateStartLine}: '#### Simulate' block must declare at least one '- `...`' property expression.");
-            }
-
-            InSimulate = false;
-            SimulateStartLine = 0;
-            SimulateHasProperty = false;
-        }
-
-        public void FlushFunction()
-        {
-            if (CurrentFunction is null)
-            {
-                return;
-            }
-
-            Functions.Add(CurrentFunction.Build());
-            CurrentFunction = null;
-        }
-    }
-
-    private sealed class FunctionBuilder
-    {
-        private readonly ImmutableArray<SpecExampleTableModel>.Builder _tables = ImmutableArray.CreateBuilder<SpecExampleTableModel>();
-
-        public FunctionBuilder(string name, ImmutableArray<SpecParameterModel> parameters, string returnType)
-        {
-            Name = name;
-            Parameters = parameters;
-            ReturnType = returnType;
-        }
-
-        public string Name { get; }
-
-        public ImmutableArray<SpecParameterModel> Parameters { get; }
-
-        public string ReturnType { get; }
-
-        public ImmutableArray<string>.Builder GivenClauses { get; } = ImmutableArray.CreateBuilder<string>();
-
-        public ImmutableArray<string> CurrentHeaders;
-
-        public ImmutableArray<ImmutableArray<string>>.Builder CurrentRows { get; } = ImmutableArray.CreateBuilder<ImmutableArray<string>>();
-
-        public void EndCurrentTable()
-        {
-            if (!CurrentHeaders.IsDefault && CurrentRows.Count > 0)
-            {
-                _tables.Add(new SpecExampleTableModel(CurrentHeaders, CurrentRows.ToImmutable()));
-            }
-
-            CurrentHeaders = default;
-            CurrentRows.Clear();
-        }
-
-        public SpecFunctionModel Build()
-        {
-            EndCurrentTable();
-            return new SpecFunctionModel(Name, Parameters, ReturnType, GivenClauses.ToImmutable(), _tables.ToImmutable());
-        }
-    }
 }

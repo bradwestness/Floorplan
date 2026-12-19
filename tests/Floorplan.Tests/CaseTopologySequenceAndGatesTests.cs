@@ -417,7 +417,7 @@ public sealed class CaseTopologySequenceAndGatesTests
             Assert.Contains(mismatchReport.Issues, static i => i.Stage == "scenario" && i.WitnessSeed == 55UL && i.Expected == "wrong" && i.Actual == "hello world");
             Assert.Contains(mismatchReport.Issues, static i => i.Stage == "scenario" && i.WitnessSeed == 56UL && i.Expected == "nope\n" && i.Actual == "hello world\n");
 
-            // Ambiguous duplicate export across two participants fails closed
+            // Multi-receiver sequence without explicit participant bindings fails closed at dependencies stage (Core v0.3 §9.2 / #45)
             string ambigDir = CreateTempDir();
             try
             {
@@ -429,11 +429,13 @@ public sealed class CaseTopologySequenceAndGatesTests
                     ### `Compute(x: int) -> int`
                     - Returns `result == x + 1`
 
-                    ## Sequence: ambiguous participant
+                    ## Sequence: unbound multi-receiver
                     ```mermaid
                     sequenceDiagram
-                        Client->>Worker: Compute(5)
-                        Worker-->>Client: 6
+                        Client->>WorkerA: Compute(5)
+                        WorkerA-->>Client: 6
+                        Client->>WorkerB: Compute(5)
+                        WorkerB-->>Client: 7
                     ```
                     """);
                 File.WriteAllText(Path.Combine(ambigDir, "Alpha.g.cs"), """
@@ -463,7 +465,7 @@ public sealed class CaseTopologySequenceAndGatesTests
 
                 VerifyReport ambigReport = await CoreProofRunner.VerifyDirectoryAsync(ambigDir, new Z3Solver());
                 Assert.False(ambigReport.Passed);
-                Assert.Contains(ambigReport.Issues, static i => i.Stage == "scenario" && i.Message.Contains("Ambiguous duplicate export 'Compute'", StringComparison.Ordinal));
+                Assert.Contains(ambigReport.Issues, static i => i.Stage == "dependencies" && i.Message.Contains("multi-receiver sequence must bind", StringComparison.Ordinal));
             }
             finally
             {
@@ -596,14 +598,28 @@ public sealed class CaseTopologySequenceAndGatesTests
             string blake3Digest = "blake3:" + Blake3Hash.HashHexLower(File.ReadAllBytes(foreignSpec));
             File.WriteAllText(foreignSpec + ".verified.json", $$"""
                 {
-                  "schema_version": "verifiedmark-report/0.2",
-                  "profile": "verifiedmark-rust/0.2",
+                  "schema_version": "verifiedmark-report/0.3",
+                  "profile": "verifiedmark-rust/0.3",
                   "passed": true,
                   "stage": "ok",
                   "diagnostics": [],
                   "digests": {
                     "pricing.rs.v.md": "{{blake3Digest}}"
-                  }
+                  },
+                  "evidence": [
+                    {
+                      "spec": "pricing.rs.v.md",
+                      "spec_digest": "{{blake3Digest}}",
+                      "core": "verifiedmark-core/0.3",
+                      "profile": "verifiedmark-rust/0.3",
+                      "effective_policy": {
+                        "permissions": { "mode": "only", "capabilities": ["pure"] },
+                        "overflow": "checked"
+                      },
+                      "checked_inputs": {},
+                      "eligible": true
+                    }
+                  ]
                 }
                 """);
 
@@ -613,6 +629,9 @@ public sealed class CaseTopologySequenceAndGatesTests
 
                 ## Permissions
                 - Only: `pure`
+
+                ## Limits
+                - Overflow: checked
 
                 ## Imports
                 - `pricing` from `pricing.rs.v.md` (allow: `pure`)
@@ -642,6 +661,9 @@ public sealed class CaseTopologySequenceAndGatesTests
                 ## Permissions
                 - Only: `http`
 
+                ## Limits
+                - Overflow: checked
+
                 ## Behavior
                 ### `price(x: i64) -> i64`
                 """;
@@ -649,14 +671,28 @@ public sealed class CaseTopologySequenceAndGatesTests
             string httpDigest = "blake3:" + Blake3Hash.HashHexLower(File.ReadAllBytes(foreignSpec));
             File.WriteAllText(foreignSpec + ".verified.json", $$"""
                 {
-                  "schema_version": "verifiedmark-report/0.2",
-                  "profile": "verifiedmark-rust/0.2",
+                  "schema_version": "verifiedmark-report/0.3",
+                  "profile": "verifiedmark-rust/0.3",
                   "passed": true,
                   "stage": "ok",
                   "diagnostics": [],
                   "digests": {
                     "pricing.rs.v.md": "{{httpDigest}}"
-                  }
+                  },
+                  "evidence": [
+                    {
+                      "spec": "pricing.rs.v.md",
+                      "spec_digest": "{{httpDigest}}",
+                      "core": "verifiedmark-core/0.3",
+                      "profile": "verifiedmark-rust/0.3",
+                      "effective_policy": {
+                        "permissions": { "mode": "only", "capabilities": ["http"] },
+                        "overflow": "checked"
+                      },
+                      "checked_inputs": {},
+                      "eligible": true
+                    }
+                  ]
                 }
                 """);
 
