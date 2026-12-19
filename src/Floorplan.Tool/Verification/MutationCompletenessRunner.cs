@@ -32,6 +32,7 @@ internal static class MutationCompletenessRunner
         IReadOnlySet<string>? functionFilter)
     {
         List<VerifiedMethodTarget> targets = CompletenessExecutionHelper.DiscoverTargets(
+            compilation,
             parsedSpecs,
             coreMap,
             shellMap,

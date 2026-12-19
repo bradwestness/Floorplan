@@ -103,31 +103,6 @@ internal static class SpecLevel2Parser
         state.Invariants.Add(new SpecInvariant(typeName, expr, lineNumber));
     }
 
-    public static void ParseExpectFailureLine(SpecParseState state, string trimmed, int lineNumber)
-    {
-        if (state.ExpectFailure is null)
-        {
-            return;
-        }
-
-        if (SpecParser.TryStripBulletPrefix(trimmed, "Stage:", out string rawStage))
-        {
-            string stage = rawStage.Trim('`', ' ');
-            if (stage.Length == 0)
-            {
-                throw new SpecParseException("'- Stage:' in '## Expect Failure' cannot be empty.", lineNumber);
-            }
-
-            state.ExpectFailure.Stage = stage;
-            return;
-        }
-
-        if (SpecParser.TryStripBulletPrefix(trimmed, "Contains:", out string rawContains))
-        {
-            state.ExpectFailure.Contains = rawContains.Trim('`', ' ');
-        }
-    }
-
     public static void BeginFunctionSubSection(SpecParseState state, SpecFunctionBuilder fn, string heading, int lineNumber)
     {
         state.EnsureNoPendingStateTarget();

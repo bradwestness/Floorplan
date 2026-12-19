@@ -332,4 +332,51 @@ internal static class SpecDirectiveParser
         condition = body[1..endCond];
         return true;
     }
+
+    private static readonly HashSet<string> CanonicalExpectFailureStages = new(StringComparer.Ordinal)
+    {
+        "parse",
+        "dependencies",
+        "check",
+        "capabilities",
+        "export",
+        "proof",
+        "budget",
+        "scenario",
+        "simulate",
+        "coverage",
+        "mutation",
+    };
+
+    public static void ParseExpectFailureLine(SpecParseState state, string trimmed, int lineNumber)
+    {
+        if (state.ExpectFailure is null)
+        {
+            return;
+        }
+
+        if (SpecParser.TryStripBulletPrefix(trimmed, "Stage:", out string rawStage))
+        {
+            string stage = rawStage.Trim('`', ' ');
+            if (stage.Length == 0)
+            {
+                throw new SpecParseException("'- Stage:' in '## Expect Failure' cannot be empty.", lineNumber);
+            }
+
+            if (!CanonicalExpectFailureStages.Contains(stage))
+            {
+                throw new SpecParseException(
+                    $"Unrecognized stage '{stage}' in '## Expect Failure'. Expected one of: parse, dependencies, check, capabilities, export, proof, budget, scenario, simulate, coverage, mutation.",
+                    lineNumber);
+            }
+
+            state.ExpectFailure.Stage = stage;
+            return;
+        }
+
+        if (SpecParser.TryStripBulletPrefix(trimmed, "Contains:", out string rawContains))
+        {
+            state.ExpectFailure.Contains = rawContains.Trim('`', ' ');
+        }
+    }
 }

@@ -40,7 +40,8 @@ internal sealed record VerifyIssue(
     int? Line = null,
     int? Column = null,
     int? EndLine = null,
-    int? EndColumn = null);
+    int? EndColumn = null,
+    bool IsInconclusive = false);
 
 /// <summary>
 /// CLI entrypoint for <c>dotnet fp verify [directory] [--json]</c>.
@@ -133,7 +134,7 @@ internal static class VerifyCommand
                 0,
                 0,
                 0,
-                [new VerifyIssue("solver", options.TargetPath, "z3", resolution.Error ?? "Unable to locate or provision z3.")]);
+                [new VerifyIssue("solver", options.TargetPath, "z3", resolution.Error ?? "Unable to locate or provision z3.", IsInconclusive: true)]);
             return (null, failure);
         }
 

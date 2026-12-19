@@ -17,12 +17,13 @@ internal static class CrossSpecCallInliner
         LoweringContext context,
         string pathCondition)
     {
-        if (target.DeclaringSyntaxReferences.Length == 0)
+        IMethodSymbol implTarget = target.PartialImplementationPart ?? target;
+        SyntaxNode? syntax = FindImplementationSyntax(implTarget) ?? FindImplementationSyntax(target);
+        if (syntax is null)
         {
             throw new NotSupportedException($"Cross-core callee '{target.ContainingType.Name}.{target.Name}' has no available source body in this compilation.");
         }
 
-        SyntaxNode syntax = target.DeclaringSyntaxReferences[0].GetSyntax();
         Compilation? owningCompilation = ResolveOwningCompilation(context.Compilation, syntax.SyntaxTree);
         if (owningCompilation is null)
         {
@@ -30,7 +31,14 @@ internal static class CrossSpecCallInliner
         }
 
         SemanticModel model = owningCompilation.GetSemanticModel(syntax.SyntaxTree);
-        IMethodSymbol canonicalTarget = (model.GetDeclaredSymbol(syntax) as IMethodSymbol ?? target).OriginalDefinition;
+        IMethodSymbol canonicalTarget = (model.GetDeclaredSymbol(syntax) as IMethodSymbol ?? implTarget).OriginalDefinition;
+        if (!SymbolEqualityComparer.Default.Equals(canonicalTarget.ContainingType, context.CallerType)
+            && IsTypeInViolatedTrees(canonicalTarget.ContainingType, syntax.SyntaxTree.FilePath, context.ViolatedTrees))
+        {
+            throw new NotSupportedException(
+                $"Cross-spec callee '{target.ContainingType.Name}.{target.Name}' belongs to a specification that failed earlier verification gates and cannot be relied upon.");
+        }
+
         if (!context.ActiveCallStack.Add(canonicalTarget))
         {
             throw new NotSupportedException($"Recursive call to '{target.ContainingType.Name}.{target.Name}' is not supported without a termination measure.");
@@ -96,5 +104,51 @@ internal static class CrossSpecCallInliner
         }
 
         return null;
+    }
+
+    private static SyntaxNode? FindImplementationSyntax(IMethodSymbol symbol)
+    {
+        SyntaxNode? fallback = null;
+        foreach (SyntaxReference syntaxRef in symbol.DeclaringSyntaxReferences)
+        {
+            SyntaxNode node = syntaxRef.GetSyntax();
+            if (node is Microsoft.CodeAnalysis.CSharp.Syntax.MethodDeclarationSyntax methodDecl
+                && (methodDecl.Body is not null || methodDecl.ExpressionBody is not null))
+            {
+                return methodDecl;
+            }
+
+            fallback ??= node;
+        }
+
+        return fallback;
+    }
+
+    private static bool IsTypeInViolatedTrees(INamedTypeSymbol? type, string filePath, IReadOnlySet<string>? violatedTrees)
+    {
+        if (violatedTrees is not { Count: > 0 })
+        {
+            return false;
+        }
+
+        if (!string.IsNullOrEmpty(filePath) && violatedTrees.Contains(filePath))
+        {
+            return true;
+        }
+
+        if (type is null)
+        {
+            return false;
+        }
+
+        foreach (SyntaxReference syntaxRef in type.DeclaringSyntaxReferences)
+        {
+            if (violatedTrees.Contains(syntaxRef.SyntaxTree.FilePath))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

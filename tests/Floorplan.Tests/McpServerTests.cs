@@ -985,6 +985,8 @@ public sealed class McpServerTests
                 | s | returns |
                 | --- | --- |
                 | "x" | null |
+
+                ### `Normalize(s: string, limit: int) -> string?`
                 """);
             File.WriteAllText(Path.Combine(tempDir, "NullExample.g.cs"), """
                 using Floorplan;

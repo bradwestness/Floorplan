@@ -33,7 +33,20 @@ internal static class CalleeContractChecker
         CheckLimitsMonotonicity(callee, calleeSpec.Overflow, context.OverflowMode);
 
         SpecFunction? specFn = CalleeOverloadMatcher.FindMatchingSpecFunction(calleeSpec, callee);
-        if (specFn is null || (specFn.Contracts.Count == 0 && calleeSpec.Invariants.Count == 0))
+        if (specFn is null)
+        {
+            bool isCrossTypeCall = context.CallerType is not null
+                && !SymbolEqualityComparer.Default.Equals(callee.ContainingType, context.CallerType);
+            if (isCrossTypeCall && calleeSpec.HasBehaviorSection)
+            {
+                throw new NotSupportedException(
+                    $"Cross-spec callee '{callee.ContainingType.Name}.{callee.Name}' is not declared in '## Behavior' of specification '{calleeSpec.Name}'.");
+            }
+
+            return;
+        }
+
+        if (specFn.Contracts.Count == 0 && calleeSpec.Invariants.Count == 0)
         {
             return;
         }

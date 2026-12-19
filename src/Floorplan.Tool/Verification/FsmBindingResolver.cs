@@ -72,23 +72,22 @@ internal static class FsmBindingResolver
         foundMethod = null;
         bool sawAnyNameMatch = false;
 
-        foreach (MemberDeclarationSyntax member in core.Syntax.Members)
+        foreach (IMethodSymbol candidate in core.Type.GetMembers(methodName).OfType<IMethodSymbol>())
         {
-            if (member is not MethodDeclarationSyntax m || !string.Equals(m.Identifier.Text, methodName, StringComparison.Ordinal))
-            {
-                continue;
-            }
-
             sawAnyNameMatch = true;
-            if (core.Model.GetDeclaredSymbol(m) is IMethodSymbol candidate
-                && candidate.IsStatic
+            if (candidate.IsStatic
                 && candidate.Parameters.Length == 1
                 && SymbolEqualityComparer.Default.Equals(candidate.Parameters[0].Type, stateEnum)
                 && candidate.ReturnType.SpecialType == SpecialType.System_Boolean)
             {
-                foundSyntax = m;
-                foundMethod = candidate;
-                return true;
+                IMethodSymbol impl = candidate.PartialImplementationPart ?? candidate;
+                MethodDeclarationSyntax? syntax = FindMethodSyntax(impl) ?? FindMethodSyntax(candidate);
+                if (syntax is not null)
+                {
+                    foundSyntax = syntax;
+                    foundMethod = impl;
+                    return true;
+                }
             }
         }
 
@@ -111,10 +110,11 @@ internal static class FsmBindingResolver
         }
 
         List<FsmMethodBinding> allClassified = [];
-        foreach (MethodDeclarationSyntax syntax in core.Syntax.Members.OfType<MethodDeclarationSyntax>())
+        foreach (IMethodSymbol method in core.Type.GetMembers().OfType<IMethodSymbol>())
         {
-            if (core.Model.GetDeclaredSymbol(syntax) is IMethodSymbol { DeclaredAccessibility: Accessibility.Public } method
-                && TryClassifyMethod(method, syntax, out FsmMethodBinding? binding))
+            if (method.DeclaredAccessibility == Accessibility.Public
+                && !method.IsImplicitlyDeclared
+                && TryClassifySymbol(method, out FsmMethodBinding? binding))
             {
                 allClassified.Add(binding);
             }
@@ -149,9 +149,9 @@ internal static class FsmBindingResolver
         CoreBinding core,
         List<VerifyIssue> issues)
     {
-        List<MethodDeclarationSyntax> matching = core.Syntax.Members
-            .OfType<MethodDeclarationSyntax>()
-            .Where(m => string.Equals(m.Identifier.Text, methodName, StringComparison.Ordinal))
+        List<IMethodSymbol> matching = core.Type.GetMembers(methodName)
+            .OfType<IMethodSymbol>()
+            .Where(static m => m.MethodKind == MethodKind.Ordinary && !m.IsImplicitlyDeclared)
             .ToList();
 
         if (matching.Count == 0)
@@ -165,10 +165,9 @@ internal static class FsmBindingResolver
         }
 
         List<FsmMethodBinding> bindings = [];
-        foreach (MethodDeclarationSyntax syntax in matching)
+        foreach (IMethodSymbol method in matching)
         {
-            if (core.Model.GetDeclaredSymbol(syntax) is IMethodSymbol method
-                && TryClassifyMethod(method, syntax, out FsmMethodBinding? binding))
+            if (TryClassifySymbol(method, out FsmMethodBinding? binding))
             {
                 bindings.Add(binding);
             }
@@ -185,6 +184,37 @@ internal static class FsmBindingResolver
         }
 
         return bindings;
+    }
+
+    private static bool TryClassifySymbol(
+        IMethodSymbol method,
+        [NotNullWhen(true)] out FsmMethodBinding? binding)
+    {
+        binding = null;
+        IMethodSymbol impl = method.PartialImplementationPart ?? method;
+        MethodDeclarationSyntax? syntax = FindMethodSyntax(impl) ?? FindMethodSyntax(method);
+        return syntax is not null && TryClassifyMethod(impl, syntax, out binding);
+    }
+
+    private static MethodDeclarationSyntax? FindMethodSyntax(IMethodSymbol symbol)
+    {
+        MethodDeclarationSyntax? fallback = null;
+        foreach (SyntaxReference syntaxRef in symbol.DeclaringSyntaxReferences)
+        {
+            if (syntaxRef.GetSyntax() is not MethodDeclarationSyntax methodDecl)
+            {
+                continue;
+            }
+
+            if (methodDecl.Body is not null || methodDecl.ExpressionBody is not null)
+            {
+                return methodDecl;
+            }
+
+            fallback ??= methodDecl;
+        }
+
+        return fallback;
     }
 
     private static bool TryClassifyMethod(

@@ -561,6 +561,13 @@ public sealed class VerifiedMarkLevel2Tests
                 ### `SafeDiv(x: int, y: int) -> int`
                 #### Fuzz (3 runs, `x`: int(1..=3))
                 - `x / 0 == 0`
+
+                ### `IsPositive(x: int) -> bool`
+                ### `EchoStr(s: string) -> int`
+                ### `AddDec(a: decimal, b: decimal) -> decimal`
+                ### `FromUInt(v: uint) -> uint`
+                ### `Unbox(box: Box) -> Box`
+                ### `ColorVal(c: Color) -> int`
                 """);
 
             VerifyReport divZeroReport = await CoreProofRunner.VerifyDirectoryAsync(tempDir, new Z3Solver());

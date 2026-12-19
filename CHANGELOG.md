@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Enforced spec-driven public method visibility (`stage: "export"`, after `capabilities`) on `## Behavior` types with type-aware overload matching, C# `partial` method definition/implementation resolution, and same-project consumer propagation blocking reliance on specs that fail `export` or `dependencies`.
+- Emitted deterministic replay `seed` in `witness` on failing example table rows (honoring optional `seed` columns and `--seed` overrides).
+- Implemented VerifiedMark Core §11 `## Tests` zero-argument test suite execution (`-> bool` / `-> unit`) and `## Expect Failure` negative test enforcement (validating canonical Section 12 stages and rejecting wrong stages, unexpected passes, and inconclusive solver outcomes).
+
 ## [0.5.2] - 2026-12-18
 
 ### Fixed

@@ -62,7 +62,10 @@ public static class SpecParser
             state.TenantRequirement,
             state.Implements,
             state.Imports,
-            state.Bindings);
+            state.Bindings)
+        {
+            HasBehaviorSection = state.DeclaredDocumentKind == SpecDocumentKind.Behavior,
+        };
     }
 
     private static void ProcessLine(SpecParseState state, string rawLine, string trimmed, int lineNumber)
@@ -217,7 +220,7 @@ public static class SpecParser
                 SpecFederationParser.ParseBindingLine(state, trimmed, lineNumber);
                 break;
             case SpecSectionKind.ExpectFailure:
-                SpecLevel2Parser.ParseExpectFailureLine(state, trimmed, lineNumber);
+                SpecDirectiveParser.ParseExpectFailureLine(state, trimmed, lineNumber);
                 break;
             case SpecSectionKind.Behavior:
             case SpecSectionKind.Interface:
@@ -318,7 +321,7 @@ public static class SpecParser
             return list;
         }
 
-        foreach (string segment in rawParams.Split(',', StringSplitOptions.TrimEntries))
+        foreach (string segment in SplitTopLevelParams(rawParams))
         {
             int colon = segment.IndexOf(':', StringComparison.Ordinal);
             if (!SpecSyntaxRules.IsValidParamColonIndex(colon, segment.Length))
@@ -336,6 +339,33 @@ public static class SpecParser
         }
 
         return list;
+    }
+
+    private static List<string> SplitTopLevelParams(string rawParams)
+    {
+        var parts = new List<string>();
+        int depth = 0;
+        int start = 0;
+        for (int i = 0; i < rawParams.Length; i++)
+        {
+            char c = rawParams[i];
+            if (c is '<' or '(' or '[')
+            {
+                depth++;
+            }
+            else if (c is '>' or ')' or ']' && depth > 0)
+            {
+                depth--;
+            }
+            else if (c == ',' && depth == 0)
+            {
+                parts.Add(rawParams[start..i].Trim());
+                start = i + 1;
+            }
+        }
+
+        parts.Add(rawParams[start..].Trim());
+        return parts;
     }
 
 

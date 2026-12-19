@@ -1,3 +1,4 @@
+using System.Reflection;
 using Floorplan.Spec;
 using Microsoft.CodeAnalysis;
 
@@ -54,7 +55,68 @@ internal static class CalleeOverloadMatcher
         ["bytes"] = "byte[]",
         ["object"] = "object",
         ["Object"] = "object",
+        ["void"] = "void",
+        ["Void"] = "void",
+        ["unit"] = "void",
     };
+
+    public static bool ParametersMatchTypes(SpecFunction fn, ParameterInfo[] parameters)
+    {
+        if (fn.Parameters.Count != parameters.Length)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < fn.Parameters.Count; i++)
+        {
+            if (!TypeMatchesSpecName(fn.Parameters[i].TypeName, parameters[i].ParameterType))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public static bool TypeMatchesSpecName(string specTypeName, Type clrType)
+    {
+        string normSpec = NormalizeTypeName(specTypeName);
+        if (string.Equals(normSpec, NormalizeClrTypeName(clrType), StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        string? fullName = clrType.FullName;
+        return fullName is not null && string.Equals(normSpec, NormalizeTypeName(fullName), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string NormalizeClrTypeName(Type clrType)
+    {
+        if (Nullable.GetUnderlyingType(clrType) is Type underlying)
+        {
+            return NormalizeClrTypeName(underlying) + "?";
+        }
+
+        if (clrType.IsArray && clrType.GetElementType() is Type elem)
+        {
+            return NormalizeClrTypeName(elem) + "[]";
+        }
+
+        if (clrType.IsGenericType)
+        {
+            string baseName = clrType.Name;
+            int tick = baseName.IndexOf('`', StringComparison.Ordinal);
+            if (tick > 0)
+            {
+                baseName = baseName[..tick];
+            }
+
+            string args = string.Join(", ", clrType.GetGenericArguments().Select(NormalizeClrTypeName));
+            return $"{baseName}<{args}>";
+        }
+
+        return NormalizeTypeName(clrType.Name);
+    }
 
     public static SpecFunction? FindMatchingSpecFunction(FloorplanSpec spec, IMethodSymbol callee)
     {
@@ -106,8 +168,13 @@ internal static class CalleeOverloadMatcher
         return matched;
     }
 
-    private static bool ParametersMatchTypes(SpecFunction fn, IMethodSymbol callee)
+    public static bool ParametersMatchTypes(SpecFunction fn, IMethodSymbol callee)
     {
+        if (fn.Parameters.Count != callee.Parameters.Length)
+        {
+            return false;
+        }
+
         for (int i = 0; i < fn.Parameters.Count; i++)
         {
             if (!TypeMatchesSpecName(fn.Parameters[i].TypeName, callee.Parameters[i].Type))
@@ -132,7 +199,7 @@ internal static class CalleeOverloadMatcher
         return true;
     }
 
-    private static bool TypeMatchesSpecName(string specTypeName, ITypeSymbol csType)
+    public static bool TypeMatchesSpecName(string specTypeName, ITypeSymbol csType)
     {
         string normSpec = NormalizeTypeName(specTypeName);
         string minimal = NormalizeTypeName(csType.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat));
@@ -141,8 +208,41 @@ internal static class CalleeOverloadMatcher
             return true;
         }
 
+        string unqualified = NormalizeSymbolName(csType);
+        if (string.Equals(normSpec, unqualified, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
         return string.Equals(normSpec, NormalizeTypeName(csType.Name), StringComparison.OrdinalIgnoreCase)
             || string.Equals(normSpec, NormalizeTypeName(csType.ToDisplayString()), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string NormalizeSymbolName(ITypeSymbol csType)
+    {
+        if (csType is IArrayTypeSymbol arrayType)
+        {
+            return NormalizeSymbolName(arrayType.ElementType) + "[]";
+        }
+
+        if (csType is INamedTypeSymbol named && named.IsGenericType)
+        {
+            if (named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T && named.TypeArguments.Length == 1)
+            {
+                return NormalizeSymbolName(named.TypeArguments[0]) + "?";
+            }
+
+            string args = string.Join(", ", named.TypeArguments.Select(NormalizeSymbolName));
+            return $"{named.Name}<{args}>";
+        }
+
+        string baseName = NormalizeTypeName(csType.Name);
+        if (csType.NullableAnnotation == NullableAnnotation.Annotated && !baseName.EndsWith('?'))
+        {
+            return baseName + "?";
+        }
+
+        return baseName;
     }
 
     private static string NormalizeTypeName(string raw)
@@ -158,6 +258,12 @@ internal static class CalleeOverloadMatcher
             return NormalizeTypeName(trimmed[..^1]) + "?";
         }
 
+        if (trimmed.EndsWith("[]", StringComparison.Ordinal))
+        {
+            string elemNorm = NormalizeTypeName(trimmed[..^2]);
+            return elemNorm == "byte" ? "byte[]" : elemNorm + "[]";
+        }
+
         if (trimmed.StartsWith("System.Nullable<", StringComparison.Ordinal) && trimmed.EndsWith('>'))
         {
             return NormalizeTypeName(trimmed["System.Nullable<".Length..^1]) + "?";
@@ -166,6 +272,22 @@ internal static class CalleeOverloadMatcher
         if (trimmed.StartsWith("Nullable<", StringComparison.Ordinal) && trimmed.EndsWith('>'))
         {
             return NormalizeTypeName(trimmed["Nullable<".Length..^1]) + "?";
+        }
+
+        int lt = trimmed.IndexOf('<', StringComparison.Ordinal);
+        if (lt > 0 && trimmed.EndsWith('>'))
+        {
+            string outer = trimmed[..lt].Trim();
+            int lastDot = outer.LastIndexOf('.');
+            if (lastDot >= 0)
+            {
+                outer = outer[(lastDot + 1)..];
+            }
+
+            string inner = trimmed[(lt + 1)..^1];
+            string[] parts = SplitTopLevelGenericArgs(inner);
+            string normArgs = string.Join(", ", parts.Select(NormalizeTypeName));
+            return $"{outer}<{normArgs}>";
         }
 
         if (trimmed.StartsWith("System.", StringComparison.Ordinal))
@@ -178,5 +300,32 @@ internal static class CalleeOverloadMatcher
         }
 
         return TypeAliases.TryGetValue(trimmed, out string? alias) ? alias : trimmed;
+    }
+
+    private static string[] SplitTopLevelGenericArgs(string inner)
+    {
+        var args = new List<string>();
+        int depth = 0;
+        int start = 0;
+        for (int i = 0; i < inner.Length; i++)
+        {
+            char c = inner[i];
+            if (c == '<')
+            {
+                depth++;
+            }
+            else if (c == '>')
+            {
+                depth--;
+            }
+            else if (c == ',' && depth == 0)
+            {
+                args.Add(inner[start..i].Trim());
+                start = i + 1;
+            }
+        }
+
+        args.Add(inner[start..].Trim());
+        return [.. args];
     }
 }

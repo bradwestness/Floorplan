@@ -70,7 +70,7 @@ internal static class FsmTerminalVerifier
             return;
         }
 
-        IOperation? bodyOp = core.Model.GetOperation(syntax);
+        IOperation? bodyOp = compilation.GetSemanticModel(syntax.SyntaxTree).GetOperation(syntax);
         if (bodyOp is null)
         {
             issues.Add(new VerifyIssue("fsm", specFileName, methodName, $"Unable to inspect Roslyn IOperation tree for '{methodName}'."));
@@ -151,7 +151,7 @@ internal static class FsmTerminalVerifier
             return;
         }
 
-        issues.Add(new VerifyIssue("fsm", specFileName, methodName, $"Z3 returned unknown for terminal check '{methodName}': {verdict.RawOutput}"));
+        issues.Add(new VerifyIssue("fsm", specFileName, methodName, $"Z3 returned unknown for terminal check '{methodName}': {verdict.RawOutput}", IsInconclusive: true));
     }
 
     private static string BuildDisjunction(string paramName, List<long> sorted)

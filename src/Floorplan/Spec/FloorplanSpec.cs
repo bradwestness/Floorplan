@@ -131,6 +131,11 @@ public sealed record FloorplanSpec(
     IReadOnlyList<SpecBinding>? Bindings = null)
 {
     /// <summary>
+    /// Gets whether the specification explicitly declares a <c>## Behavior</c> boundary.
+    /// </summary>
+    public bool HasBehaviorSection { get; init; }
+
+    /// <summary>
     /// Gets the finite state machines declared in the specification (empty when none are present).
     /// </summary>
     public IReadOnlyList<SpecStateMachine> StateMachines { get; init; } = StateMachines ?? [];

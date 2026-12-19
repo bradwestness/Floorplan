@@ -288,6 +288,14 @@ public sealed class ProofCacheAndFsmTests
 
                 ## Behavior
 
+                ### `CanTransition(from: OrderState, to: OrderState) -> bool`
+
+                ### `CanApply(state: OrderState, ev: OrderEvent) -> bool`
+
+                ### `Transition(state: OrderState, ev: OrderEvent) -> OrderState`
+
+                ### `TryTransition(state: OrderState, ev: OrderEvent) -> TransitionOutcome`
+
                 ### `IsTerminalOutcome(outcome: TransitionOutcome) -> bool`
                 - Returns `result == (outcome.Accepted and (outcome.NextState == OrderState.Refunded or outcome.NextState == OrderState.Cancelled))`
                 """);
@@ -559,7 +567,7 @@ public sealed class ProofCacheAndFsmTests
                     Ready --> [*]
                 ```
 
-                ## Behavior
+                ## State Machine
 
                 ```mermaid
                 stateDiagram-v2
@@ -655,7 +663,7 @@ public sealed class ProofCacheAndFsmTests
                     Idle --> [*]
                 ```
 
-                ## Behavior
+                ## State Machine
 
                 ```mermaid
                 stateDiagram-v2

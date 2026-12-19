@@ -57,6 +57,33 @@ internal static class SpecTableRowSplitter
         return cells.ToImmutable();
     }
 
+    public static ImmutableArray<string> SplitTopLevelParams(string rawParams)
+    {
+        ImmutableArray<string>.Builder parts = ImmutableArray.CreateBuilder<string>();
+        int depth = 0;
+        int start = 0;
+        for (int i = 0; i < rawParams.Length; i++)
+        {
+            char c = rawParams[i];
+            if (c is '<' or '(' or '[')
+            {
+                depth++;
+            }
+            else if (c is '>' or ')' or ']' && depth > 0)
+            {
+                depth--;
+            }
+            else if (c == ',' && depth == 0)
+            {
+                parts.Add(rawParams.Substring(start, i - start).Trim());
+                start = i + 1;
+            }
+        }
+
+        parts.Add(rawParams.Substring(start).Trim());
+        return parts.ToImmutable();
+    }
+
     public static bool IsSeparatorCell(string cell)
     {
         string stripped = cell.Trim(':', ' ');

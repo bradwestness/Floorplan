@@ -23,6 +23,7 @@ internal static class BranchCoverageRunner
         List<VerifyIssue> issues)
     {
         List<VerifiedMethodTarget> targets = CompletenessExecutionHelper.DiscoverTargets(
+            compilation,
             parsedSpecs,
             coreMap,
             shellMap,

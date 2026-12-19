@@ -12,7 +12,8 @@ internal sealed record ExampleFailure(
     string Message,
     IReadOnlyDictionary<string, string>? Inputs = null,
     string? Expected = null,
-    string? Actual = null);
+    string? Actual = null,
+    ulong? Seed = null);
 
 /// <summary>
 /// Compiles pure <c>[FloorplanSpec]</c> types into an in-memory collectible assembly and executes
@@ -27,7 +28,8 @@ internal static class ExampleTableRunner
         out int rowsExecuted,
         IReadOnlyList<SpecConstant>? constants = null,
         bool suppressExecution = false,
-        EmittedCoreAssembly? emittedAssembly = null)
+        EmittedCoreAssembly? emittedAssembly = null,
+        ulong? seedOverride = null)
     {
         rowsExecuted = 0;
         if (specFunction.Examples is null || specFunction.Examples.Rows.Count == 0)
@@ -68,7 +70,7 @@ internal static class ExampleTableRunner
                 return [new ExampleFailure(resolveError ?? $"Public static method '{typeFullName}.{specFunction.Name}' not found for example execution.")];
             }
 
-            return EvaluateTable(method, specFunction.Examples, constantMap, out rowsExecuted);
+            return EvaluateTable(method, specFunction.Examples, constantMap, seedOverride, out rowsExecuted);
         }
         finally
         {
@@ -116,8 +118,18 @@ internal static class ExampleTableRunner
 
         if (arityMatches.Count > 1)
         {
+            List<MethodInfo> typeMatches = arityMatches
+                .Where(m => CalleeOverloadMatcher.ParametersMatchTypes(specFunction, m.GetParameters()))
+                .ToList();
+            if (typeMatches.Count == 1)
+            {
+                resolved = typeMatches[0];
+                return true;
+            }
+
+            List<MethodInfo> candidatePool = typeMatches.Count > 1 ? typeMatches : arityMatches;
             List<MethodInfo> nameMatches = [];
-            foreach (MethodInfo candidate in arityMatches)
+            foreach (MethodInfo candidate in candidatePool)
             {
                 ParameterInfo[] candidateParams = candidate.GetParameters();
                 bool namesMatch = true;
@@ -156,6 +168,7 @@ internal static class ExampleTableRunner
         MethodInfo method,
         SpecExampleTable table,
         Dictionary<string, string> constants,
+        ulong? seedOverride,
         out int rowsExecuted)
     {
         rowsExecuted = 0;
@@ -168,6 +181,7 @@ internal static class ExampleTableRunner
             return failures;
         }
 
+        int seedCol = FindColumnIndex(table.Headers, "seed");
         int[] paramCols = new int[parameters.Length];
         for (int i = 0; i < parameters.Length; i++)
         {
@@ -186,7 +200,7 @@ internal static class ExampleTableRunner
         {
             rowsExecuted++;
             IReadOnlyList<string> row = table.Rows[rowIndex];
-            ExampleFailure? failure = EvaluateRow(method, parameters, paramCols, returnsCol, row, rowIndex + 1, constants);
+            ExampleFailure? failure = EvaluateRow(method, parameters, paramCols, returnsCol, seedCol, row, rowIndex + 1, constants, seedOverride);
             if (failure is not null)
             {
                 failures.Add(failure);
@@ -201,12 +215,14 @@ internal static class ExampleTableRunner
         ParameterInfo[] parameters,
         int[] paramCols,
         int returnsCol,
+        int seedCol,
         IReadOnlyList<string> row,
         int oneBasedRow,
-        Dictionary<string, string> constants)
+        Dictionary<string, string> constants,
+        ulong? seedOverride)
     {
         var rowInputs = new Dictionary<string, string>(StringComparer.Ordinal);
-        int maxCol = returnsCol;
+        int maxCol = Math.Max(returnsCol, seedCol);
         for (int i = 0; i < parameters.Length; i++)
         {
             if (paramCols[i] > maxCol)
@@ -221,6 +237,7 @@ internal static class ExampleTableRunner
             }
         }
 
+        ulong rowSeed = ResolveRowSeed(seedOverride, seedCol, row);
         string? expectedRaw = returnsCol < row.Count ? row[returnsCol] : null;
         IReadOnlyDictionary<string, string>? recordedInputs = rowInputs.Count > 0 ? rowInputs : null;
         if (maxCol >= row.Count)
@@ -228,7 +245,8 @@ internal static class ExampleTableRunner
             return new ExampleFailure(
                 $"Example row {oneBasedRow} has {row.Count} column(s) but table requires at least {maxCol + 1}.",
                 recordedInputs,
-                Expected: expectedRaw);
+                Expected: expectedRaw,
+                Seed: rowSeed);
         }
 
         try
@@ -252,7 +270,8 @@ internal static class ExampleTableRunner
                     $"Example row {oneBasedRow} failed: expected '{expectedText}', got '{actualText}'.",
                     recordedInputs,
                     expectedText,
-                    actualText);
+                    actualText,
+                    rowSeed);
             }
 
             return null;
@@ -263,7 +282,8 @@ internal static class ExampleTableRunner
             return new ExampleFailure(
                 $"Example row {oneBasedRow} threw {ex.InnerException?.GetType().Name ?? ex.GetType().Name}: {innerMsg}",
                 recordedInputs,
-                Expected: expectedRaw);
+                Expected: expectedRaw,
+                Seed: rowSeed);
         }
         catch (Exception ex) when (ex is FormatException
             or OverflowException
@@ -275,8 +295,28 @@ internal static class ExampleTableRunner
             return new ExampleFailure(
                 $"Example row {oneBasedRow} failed: {ex.Message}",
                 recordedInputs,
-                Expected: expectedRaw);
+                Expected: expectedRaw,
+                Seed: rowSeed);
         }
+    }
+
+    private static ulong ResolveRowSeed(ulong? seedOverride, int seedCol, IReadOnlyList<string> row)
+    {
+        if (seedOverride is ulong ov)
+        {
+            return ov;
+        }
+
+        if (seedCol >= 0 && seedCol < row.Count)
+        {
+            string raw = row[seedCol].Trim().Trim('`').Replace("_", string.Empty, StringComparison.Ordinal);
+            if (ulong.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out ulong parsed))
+            {
+                return parsed;
+            }
+        }
+
+        return 1UL;
     }
 
     private static string FormatValue(object? value)
