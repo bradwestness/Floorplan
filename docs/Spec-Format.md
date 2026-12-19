@@ -1,6 +1,6 @@
 # Spec Format (`*.cs.v.md`) & VerifiedMark Conformance
 
-Floorplan `v0.6.0` ([`Floorplan.Tool`](https://www.nuget.org/packages/Floorplan.Tool) on NuGet · [`Floorplan`](https://www.nuget.org/packages/Floorplan/) · [Releases](https://github.com/bradwestness/Floorplan/releases)) verifies standard CommonMark files ending in `.cs.v.md` that implement the open **[VerifiedMark](https://verifiedmark.westness.cc/)** specification format (pinned to `v0.2.4`):
+Floorplan `v0.7.0` ([`Floorplan.Tool`](https://www.nuget.org/packages/Floorplan.Tool) on NuGet · [`Floorplan`](https://www.nuget.org/packages/Floorplan/) · [Releases](https://github.com/bradwestness/Floorplan/releases)) verifies standard CommonMark files ending in `.cs.v.md` that implement the open **[VerifiedMark](https://verifiedmark.westness.cc/)** specification format (pinned to `v0.2.4`):
 
 - **[VerifiedMark Core `v0.2`](https://github.com/bradwestness/verifiedmark/blob/main/SPEC.md)** — `## Constants`, `## Invariants`, `## Implements`, `## Bindings`, `## Imports`, `## State Machine` / `#### State Machine`, `## Topology`, `## Sequence` / `#### Sequence`, `#### Fuzz`, `#### Case:` / `@file`, `#### Scenario:`, `#### Simulate`, `## Interface`, `## Tests`, `## Expect Failure`
 - **[VerifiedMark .NET / C# Profile (`verifiedmark-dotnet/0.2`)](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md)** — canonical `*.cs.v.md` grammar, .NET type-to-SMT mappings (`int`, `long`, `decimal`, `string`, `char`, `enum`, `readonly record struct`, `Nullable<T>`), path-sensitive `Overflow: checked` semantics, and C# state-machine verification signatures
@@ -128,7 +128,7 @@ All generated and agent-authored Floorplan implementations use the `*.g.cs` (or 
 
 ## Core 0.2 Pipeline Gates and Verification Features
 
-Floorplan `v0.6.0` implements the full VerifiedMark Core `v0.2` (`v0.2.4`) verification pipeline inside `dotnet fp verify` ([`Floorplan.Tool`](https://www.nuget.org/packages/Floorplan.Tool)):
+Floorplan `v0.7.0` implements the full VerifiedMark Core `v0.2` (`v0.2.4`) verification pipeline inside `dotnet fp verify` ([`Floorplan.Tool`](https://www.nuget.org/packages/Floorplan.Tool)):
 
 - **Canonical Core §12 Gate Ordering & Short-Circuiting:** Runs verification stages strictly in canonical order — `dependencies` → `capabilities` → `export` → `proof` (including Mermaid FSMs) → `scenario` (example tables, `#### Case:` / `@file`, `## Sequence`, `## Tests`, `#### Scenario:`) → `simulate` — and short-circuits downstream proofs and execution whenever an upstream gate fails.
 - **`export` Visibility Gate:** Enforces spec-driven public method visibility on `## Behavior` types after `capabilities`, with type-aware overload matching, C# `partial` method definition/implementation resolution, and same-project consumer propagation blocking reliance on specs that fail `export` or `dependencies`.
@@ -142,7 +142,7 @@ Floorplan `v0.6.0` implements the full VerifiedMark Core `v0.2` (`v0.2.4`) verif
 
 ## VerifiedMark Conformance Status
 
-Floorplan `v0.6.0` ([`Floorplan.Tool`](https://www.nuget.org/packages/Floorplan.Tool) on NuGet) targets `verifiedmark-core/0.2`, [`verifiedmark-dotnet/0.2`](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md),
+Floorplan `v0.7.0` ([`Floorplan.Tool`](https://www.nuget.org/packages/Floorplan.Tool) on NuGet) targets `verifiedmark-core/0.2`, [`verifiedmark-dotnet/0.2`](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md),
 `verifiedmark-report/0.2`, `verifiedmark-ast/0.2`, and
 `verifiedmark-oracle-mcp/0.2`, pinned in CI to VerifiedMark `v0.2.4`
 (`a025b2b8`).

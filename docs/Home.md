@@ -1,8 +1,8 @@
 # Floorplan Wiki
 
-Welcome to **Floorplan `v0.6.0`** (`dotnet fp`)—a .NET / C# implementation of **[VerifiedMark](https://verifiedmark.westness.cc/)** (`verifiedmark-core/0.2` pinned to `v0.2.4` + canonical [`verifiedmark-dotnet/0.2`](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md)) combining `*.cs.v.md` specifications, Roslyn capability confinement, and Z3 formal verification.
+Welcome to **Floorplan `v0.7.0`** (`dotnet fp`)—a .NET / C# implementation of **[VerifiedMark](https://verifiedmark.westness.cc/)** (`verifiedmark-core/0.2` pinned to `v0.2.4` + canonical [`verifiedmark-dotnet/0.2`](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md)) combining `*.cs.v.md` specifications, Roslyn capability confinement, and Z3 formal verification.
 
-- **Packages & Releases:** [`Floorplan.Tool`](https://www.nuget.org/packages/Floorplan.Tool) (`dotnet tool install -g Floorplan.Tool`) · [`Floorplan`](https://www.nuget.org/packages/Floorplan/) (NuGet) · [GitHub Releases (`v0.6.0`)](https://github.com/bradwestness/Floorplan/releases) · [Conformance Status](Spec-Format#verifiedmark-conformance-status)
+- **Packages & Releases:** [`Floorplan.Tool`](https://www.nuget.org/packages/Floorplan.Tool) (`dotnet tool install -g Floorplan.Tool`) · [`Floorplan`](https://www.nuget.org/packages/Floorplan/) (NuGet) · [GitHub Releases (`v0.7.0`)](https://github.com/bradwestness/Floorplan/releases) · [Conformance Status](Spec-Format#verifiedmark-conformance-status)
 
 ## Philosophy: Review the Floorplan, Not the Wiring
 
@@ -12,12 +12,12 @@ Welcome to **Floorplan `v0.6.0`** (`dotnet fp`)—a .NET / C# implementation of 
 
 ## Quick Onboarding
 
-- `dotnet tool install -g Floorplan.Tool` — installs the [`Floorplan.Tool`](https://www.nuget.org/packages/Floorplan.Tool) `v0.6.0` global CLI (`dotnet fp`).
+- `dotnet tool install -g Floorplan.Tool` — installs the [`Floorplan.Tool`](https://www.nuget.org/packages/Floorplan.Tool) `v0.7.0` global CLI (`dotnet fp`).
 - `dotnet new install Floorplan.Templates` — installs `floorplan-lib` (pure verified core library), `floorplan-web` (canonical two-project `Core` + `Web` + `Tests` Minimal API solution), and `floorplan-spec` (`*.cs.v.md` + `*.g.cs` item pair; supports `--kind pure|service`).
 - `dotnet fp init [--sample] [--mcp]` — bootstraps `.gitattributes`, `.vscode/settings.json` file nesting, `.agents/skills/floorplan/SKILL.md`, a fenced `AGENTS.md` pointer block, and optional `.mcp.json` registration for `dotnet fp mcp` (refresh later with `dotnet fp init --sync`).
 - `dotnet fp setup [--check|--force]` — inspects or pre-provisions the pinned, SHA-256-verified Z3 binary (`FLOORPLAN_Z3` → `PATH` → `~/.floorplan/tools/z3/`).
 - `dotnet fp guide [all|spec|core|workflow]` — prints the version-locked spec and workflow reference directly from the CLI.
-- `dotnet fp verify [path] [--overflow] [--completeness] [--branch-coverage] [--mutation] [--json]` — resolves multi-project `<ProjectReference>` DAGs topologically without MSBuild startup overhead, runs canonical Core §12 pipeline gates with short-circuiting (`dependencies` including `## Topology` and `sha256:` / `blake3:` federation receipts → `capabilities` via `FP0001`–`FP0006` → `export` public method visibility → `proof` via Z3 contracts & Mermaid FSMs → `scenario` via example tables with replay `seed` witnesses, `#### Case:` / `@file`, `## Sequence`, `## Tests`, `## Expect Failure`, `#### Fuzz`, and Faultline `#### Scenario:` → `simulate`), and opt-in branch-coverage & mutation completeness checks (emitting canonical `verifiedmark-report/0.2` JSON with `--json`).
+- `dotnet fp verify [path] [--overflow] [--attestations <file>] [--completeness] [--branch-coverage] [--mutation] [--json]` — resolves multi-project `<ProjectReference>` DAGs topologically without MSBuild startup overhead, runs canonical Core §12 pipeline gates with short-circuiting (`dependencies` including `## Topology`, `sha256:` / `blake3:` federation receipts, and cross-profile foreign axiom propagation → `capabilities` via `FP0001`–`FP0006` including read-only pure byte sequences → `export` public method visibility → `proof` via Z3 contracts, mutable `record`/`class` `## Invariants`, and Mermaid FSMs → `scenario` via example tables with replay `seed` witnesses, `#### Case:` / `@file`, `## Sequence`, `## Tests`, `## Expect Failure`, `#### Fuzz`, and Faultline `#### Scenario:` → `simulate`), and opt-in branch-coverage & mutation completeness checks (emitting canonical `verifiedmark-report/0.2` JSON with `--json`).
 - `dotnet fp check [path]` — parses and validates `*.cs.v.md` specification syntax.
 - `dotnet fp doc [path] [--output <dir>] [--title <title>] [--logo <path>] [--open] [--watch]` — generates a self-contained static HTML API & `*.cs.v.md` specification documentation site with light/dark mode, styled scrollbars, instant `/` search, and live Mermaid diagrams.
 - `dotnet fp mcp [--no-download]` — starts the JSON-RPC 2.0 stdio MCP verification oracle (`verifiedmark_verify`, `verifiedmark_prove_fn`, `verifiedmark_parse`, `verifiedmark_guide`, and `floorplan://guide/*` resources).

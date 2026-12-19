@@ -37,7 +37,7 @@
     "@context": "https://schema.org",
     "@type": "SoftwareSourceCode",
     "name": "Floorplan",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "url": "https://floorplan.westness.cc/",
     "image": "https://floorplan.westness.cc/og-image.png",
     "codeRepository": "https://github.com/bradwestness/Floorplan",
@@ -186,7 +186,7 @@
               <div class="logo-mount">
                 <img class="hero-logo" src="assets/logo.png" alt="Floorplan Logo" width="120" height="120" />
               </div>
-              <p class="hero-kicker">Floorplan v0.6.0 &middot; VerifiedMark (verifiedmark-dotnet/0.2) &middot; Roslyn &middot; Z3 Proofs</p>
+              <p class="hero-kicker">Floorplan v0.7.0 &middot; VerifiedMark (verifiedmark-dotnet/0.2) &middot; Roslyn &middot; Z3 Proofs</p>
               <h1>Spec-driven formal verification for .NET</h1>
               <p class="epigraph">&ldquo;Review the floorplan, not the wiring.&rdquo;</p>
               <p class="subtitle">
@@ -221,7 +221,7 @@
                 <span aria-hidden="true">&middot;</span>
                 <a href="https://www.nuget.org/packages/Floorplan/">Floorplan (NuGet)</a>
                 <span aria-hidden="true">&middot;</span>
-                <a href="https://github.com/bradwestness/Floorplan/releases">GitHub Releases (v0.6.0)</a>
+                <a href="https://github.com/bradwestness/Floorplan/releases">GitHub Releases (v0.7.0)</a>
                 <span aria-hidden="true">&middot;</span>
                 <a href="https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md">verifiedmark-dotnet/0.2</a>
               </div>
@@ -231,7 +231,7 @@
             <div class="title-block" aria-label="Project specifications">
               <div class="tb-cell">
                 <span class="tb-label">Release &amp; Runtime</span>
-                <span class="tb-value"><a href="https://github.com/bradwestness/Floorplan/releases">v0.6.0</a> &middot; .NET 10 &amp; 11</span>
+                <span class="tb-value"><a href="https://github.com/bradwestness/Floorplan/releases">v0.7.0</a> &middot; .NET 10 &amp; 11</span>
               </div>
               <div class="tb-cell">
                 <span class="tb-label">Profile &amp; Core</span>
@@ -278,8 +278,9 @@
               <p>
                 Lowers pure C# methods via Roslyn <code>IOperation</code> to SMT-LIB2 and proves contracts in
                 <strong>Z3</strong>: covering <code>int</code>, <code>long</code>, exact <code>decimal</code>
-                (<code>Real</code> theory), <code>string</code>, <code>enum</code>, <code>readonly record struct</code>,
-                tuple <code>switch</code> expressions, and cross-core helper calls.
+                (<code>Real</code> theory), <code>string</code>, <code>enum</code>, mutable <code>record</code>/<code>class</code>
+                <code>## Invariants</code>, read-only pure byte sequences, tuple <code>switch</code> expressions, and
+                cross-core helper calls.
               </p>
             </article>
 
@@ -326,8 +327,9 @@
               </div>
               <p>
                 SHA-256 content-addressed proofs persist in <code>.floorplan-cache/</code>, cross-profile federation
-                validates <code>sha256:</code> &amp; <code>blake3:</code> sidecar receipts, and <code>dotnet fp</code>
-                auto-provisions pinned Z3 binaries across Linux, macOS, and Windows.
+                validates <code>sha256:</code> &amp; <code>blake3:</code> sidecars and <code>--attestations</code>
+                bundles with assume-guarantee foreign Z3 axioms, and <code>dotnet fp</code> auto-provisions pinned Z3
+                binaries across Linux, macOS, and Windows.
               </p>
             </article>
 
@@ -460,7 +462,7 @@ dotnet fp verify ./src --json</code></pre>
             <p>
               <strong>Built on <a href="https://verifiedmark.westness.cc/">VerifiedMark</a> <code>v0.2.4</code>
               (<a href="https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md"><code>verifiedmark-dotnet/0.2</code></a>):</strong>
-              Floorplan <code>v0.6.0</code> implements the canonical .NET profile (see
+              Floorplan <code>v0.7.0</code> implements the canonical .NET profile (see
               <a href="https://github.com/bradwestness/Floorplan/wiki/Spec-Format#verifiedmark-conformance-status">conformance status</a>)
               and pairs naturally with <a href="https://ferrous.westness.cc/"><strong>Ferrous</strong></a> (<code>dotnet fe</code>,
               Rust-inspired safety analyzers &amp; unions) and <a href="https://faultline.westness.cc/"><strong>Faultline</strong></a>
@@ -476,7 +478,7 @@ dotnet fp verify ./src --json</code></pre>
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
               </a>
               <a class="inline-link" href="https://github.com/bradwestness/Floorplan/releases">
-                <span>GitHub Releases (v0.6.0)</span>
+                <span>GitHub Releases (v0.7.0)</span>
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
               </a>
               <a class="inline-link" href="https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md">
@@ -505,7 +507,7 @@ dotnet fp verify ./src --json</code></pre>
   <footer class="footer">
     <div class="container">
       <div class="footer-inner">
-        <span>Floorplan v0.6.0 &middot; MIT Licensed &middot; .NET 10 &amp; 11 &middot; by <a href="https://westness.cc">Brad Westness</a></span>
+        <span>Floorplan v0.7.0 &middot; MIT Licensed &middot; .NET 10 &amp; 11 &middot; by <a href="https://westness.cc">Brad Westness</a></span>
         <span>
           <a href="api/">API Docs</a> &middot;
           <a href="examples/musicstore/">MusicStore Docs</a> &middot;
