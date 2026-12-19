@@ -19,8 +19,61 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Detect code changes
+        id: filter
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" != "pull_request" ] || [ -z "$BASE_SHA" ]; then
+            echo "run_full=true" >> "$GITHUB_OUTPUT"
+            echo "Running full CI (event=$EVENT_NAME)."
+            exit 0
+          fi
+
+          if ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            echo "run_full=true" >> "$GITHUB_OUTPUT"
+            echo "Base commit $BASE_SHA unavailable; running full CI."
+            exit 0
+          fi
+
+          mapfile -t changed_files < <(git -c core.quotepath=false diff --name-only "${BASE_SHA}...HEAD")
+          if [ "${#changed_files[@]}" -eq 0 ]; then
+            echo "run_full=true" >> "$GITHUB_OUTPUT"
+            echo "No changed files detected; running full CI as fallback."
+            exit 0
+          fi
+
+          run_full=false
+          for file in "${changed_files[@]}"; do
+            case "$file" in
+              *.v.md)
+                run_full=true
+                break
+                ;;
+              docs/*|site/*|README.md|CHANGELOG.md|ROADMAP.md|AGENTS.md|CONTRIBUTING.md|SECURITY.md|LICENSE)
+                ;;
+              *)
+                run_full=true
+                break
+                ;;
+            esac
+          done
+
+          echo "run_full=$run_full" >> "$GITHUB_OUTPUT"
+          if [ "$run_full" = "true" ]; then
+            echo "Code, spec, or workflow changes detected; running full CI."
+          else
+            echo "Docs/site/prose-only PR detected; skipping heavy build/test/coverage/pack steps."
+          fi
 
       - name: Check out the pinned VerifiedMark corpus
+        if: steps.filter.outputs.run_full == 'true'
         uses: actions/checkout@v7
         with:
           repository: bradwestness/verifiedmark
@@ -28,6 +81,7 @@ jobs:
           path: .verifiedmark-reference
 
       - name: Check upstream fixtures
+        if: steps.filter.outputs.run_full == 'true'
         run: |
           for directory in valid invalid profiles/dotnet; do
             diff -qr ".verifiedmark-reference/conformance/$directory" "tests/Floorplan.Tests/Conformance/$directory"
@@ -35,6 +89,7 @@ jobs:
           python3 .verifiedmark-reference/scripts/validate-conformance.py
 
       - name: Setup .NET
+        if: steps.filter.outputs.run_full == 'true'
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: |
@@ -44,12 +99,15 @@ jobs:
           cache-dependency-path: Directory.Packages.props
 
       - name: Install Z3
+        if: steps.filter.outputs.run_full == 'true'
         run: sudo apt-get update && sudo apt-get install -y z3
 
       - name: Check Source File Sizes
+        if: steps.filter.outputs.run_full == 'true'
         run: ./scripts/check-file-sizes.sh
 
       - name: Restore
+        if: steps.filter.outputs.run_full == 'true'
         run: |
           dotnet restore
           for solution in samples/*/*.slnx; do
@@ -57,6 +115,7 @@ jobs:
           done
 
       - name: Verify Formatting
+        if: steps.filter.outputs.run_full == 'true'
         run: |
           dotnet format --verify-no-changes --no-restore
           for solution in samples/*/*.slnx; do
@@ -64,6 +123,7 @@ jobs:
           done
 
       - name: Build
+        if: steps.filter.outputs.run_full == 'true'
         run: |
           dotnet build --configuration Release --no-restore
           for solution in samples/*/*.slnx; do
@@ -71,6 +131,7 @@ jobs:
           done
 
       - name: Self-Verify Floorplan Specs (Roslyn + Z3 + Examples)
+        if: steps.filter.outputs.run_full == 'true'
         shell: bash
         run: |
           dotnet run --project src/Floorplan.Tool/Floorplan.Tool.csproj --configuration Release --no-build -- verify src/Floorplan
@@ -81,6 +142,7 @@ jobs:
           python3 .verifiedmark-reference/scripts/check-shared-execution.py --wide dotnet dotnet "$PWD/src/Floorplan.Tool/bin/Release/net10.0/Floorplan.Tool.dll" verify --json
 
       - name: Test (net10.0 & net11.0) & Enforce Coverage Floor
+        if: steps.filter.outputs.run_full == 'true'
         shell: bash
         run: |
           dotnet test --configuration Release --no-build --verbosity normal
@@ -118,6 +180,7 @@ jobs:
           EOF
 
       - name: Pack
+        if: steps.filter.outputs.run_full == 'true'
         run: |
           dotnet pack src/Floorplan/Floorplan.csproj --configuration Release --no-build --output ./artifacts
           dotnet pack src/Floorplan.Analyzers/Floorplan.Analyzers.csproj --configuration Release --no-build --output ./artifacts
