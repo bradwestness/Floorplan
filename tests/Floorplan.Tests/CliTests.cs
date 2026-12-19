@@ -1,4 +1,5 @@
 using Floorplan.Tool;
+using Floorplan.Tool.Verification;
 
 namespace Floorplan.Tests;
 
@@ -16,7 +17,7 @@ public sealed class CliTests
         using var verOut = new StringWriter();
         using var verErr = new StringWriter();
         Assert.Equal(0, await Program.RunAsync(["--version"], verOut, verErr));
-        Assert.Contains("floorplan", verOut.ToString(), StringComparison.Ordinal);
+        Assert.Contains($"floorplan {VerifiedMarkReportFormatter.ToolVersion}", verOut.ToString(), StringComparison.Ordinal);
 
         using var badOut = new StringWriter();
         using var badErr = new StringWriter();

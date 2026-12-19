@@ -189,7 +189,7 @@ public static class Program
 
     private static int PrintVersion(TextWriter stdout)
     {
-        stdout.WriteLine("floorplan 0.4.0");
+        stdout.WriteLine($"floorplan {VerifiedMarkReportFormatter.ToolVersion}");
         return 0;
     }
 

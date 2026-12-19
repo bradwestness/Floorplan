@@ -1,4 +1,4 @@
-### Floorplan (`v0.6.0`)
+### Floorplan (`v0.7.0`)
 
 - [Home](Home)
 - [Spec Format & VerifiedMark](Spec-Format)
@@ -11,7 +11,7 @@
 
 - [Floorplan.Tool (NuGet)](https://www.nuget.org/packages/Floorplan.Tool)
 - [Floorplan (NuGet)](https://www.nuget.org/packages/Floorplan/)
-- [GitHub Releases (`v0.6.0`)](https://github.com/bradwestness/Floorplan/releases)
+- [GitHub Releases (`v0.7.0`)](https://github.com/bradwestness/Floorplan/releases)
 - [API Reference](https://floorplan.westness.cc/api/)
 
 ### VerifiedMark (`v0.2.4`)
