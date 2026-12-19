@@ -24,6 +24,7 @@ internal sealed record VerifiedMethodTarget(
 internal static class CompletenessExecutionHelper
 {
     public static List<VerifiedMethodTarget> DiscoverTargets(
+        CSharpCompilation compilation,
         Dictionary<string, FloorplanSpec> parsedSpecs,
         Dictionary<string, CoreBinding> coreMap,
         Dictionary<string, List<INamedTypeSymbol>> shellMap,
@@ -38,7 +39,7 @@ internal static class CompletenessExecutionHelper
             {
                 if (!TypeHasViolatedTree(core.Type, violatedTrees))
                 {
-                    AddTypeTargets(targets, specFileName, spec, core.Type, isCore: true, core, functionFilter);
+                    AddTypeTargets(compilation, targets, specFileName, spec, core.Type, isCore: true, core, functionFilter);
                 }
 
                 continue;
@@ -50,7 +51,7 @@ internal static class CompletenessExecutionHelper
                 {
                     if (!TypeHasViolatedTree(shell, violatedTrees))
                     {
-                        AddTypeTargets(targets, specFileName, spec, shell, isCore: false, coreBinding: null, functionFilter);
+                        AddTypeTargets(compilation, targets, specFileName, spec, shell, isCore: false, coreBinding: null, functionFilter);
                     }
                 }
             }
@@ -141,6 +142,7 @@ internal static class CompletenessExecutionHelper
     }
 
     private static void AddTypeTargets(
+        CSharpCompilation compilation,
         List<VerifiedMethodTarget> targets,
         string specFileName,
         FloorplanSpec spec,
@@ -150,11 +152,6 @@ internal static class CompletenessExecutionHelper
         IReadOnlySet<string>? functionFilter)
     {
         string typeFullName = CompletenessMethodResolver.GetClrMetadataName(typeSymbol);
-        List<TypeDeclarationSyntax> decls = typeSymbol.DeclaringSyntaxReferences
-            .Select(static r => r.GetSyntax())
-            .OfType<TypeDeclarationSyntax>()
-            .ToList();
-
         foreach (SpecFunction fn in spec.Functions)
         {
             if (functionFilter is { Count: > 0 } && !functionFilter.Contains(fn.Name))
@@ -162,31 +159,25 @@ internal static class CompletenessExecutionHelper
                 continue;
             }
 
-            foreach (TypeDeclarationSyntax decl in decls)
+            MethodDeclarationSyntax? methodSyntax = CompletenessMethodResolver.FindMatchingMethod(
+                compilation,
+                typeSymbol,
+                fn,
+                out _,
+                out _);
+            if (methodSyntax is not null)
             {
-                MethodDeclarationSyntax? methodSyntax = CompletenessMethodResolver.FindMatchingMethod(decl, fn);
-                if (methodSyntax is not null)
-                {
-                    targets.Add(new VerifiedMethodTarget(specFileName, spec, fn, typeFullName, methodSyntax, isCore, coreBinding));
-                    break;
-                }
+                targets.Add(new VerifiedMethodTarget(specFileName, spec, fn, typeFullName, methodSyntax, isCore, coreBinding));
             }
         }
     }
 }
 
 /// <summary>
-/// Resolves CLR metadata names and spec-matched public method declarations across partial types.
+/// Resolves CLR metadata names and type-aware spec-matched public method declarations across partial types and partial methods.
 /// </summary>
 internal static class CompletenessMethodResolver
 {
-    public static MethodDeclarationSyntax? FindMatchingMethod(TypeDeclarationSyntax typeSyntax, SpecFunction fn)
-    {
-        return typeSyntax.Members
-            .OfType<MethodDeclarationSyntax>()
-            .FirstOrDefault(m => MatchesSpecFunction(m, fn));
-    }
-
     public static MethodDeclarationSyntax? FindMatchingMethod(
         CSharpCompilation compilation,
         INamedTypeSymbol typeSymbol,
@@ -194,24 +185,10 @@ internal static class CompletenessMethodResolver
         out SemanticModel? model,
         out IMethodSymbol? methodSymbol)
     {
-        foreach (SyntaxReference syntaxRef in typeSymbol.DeclaringSyntaxReferences)
+        IMethodSymbol? matched = FindMatchingSymbol(typeSymbol, fn);
+        if (matched is not null)
         {
-            if (syntaxRef.GetSyntax() is not TypeDeclarationSyntax typeDecl)
-            {
-                continue;
-            }
-
-            MethodDeclarationSyntax? methodSyntax = FindMatchingMethod(typeDecl, fn);
-            if (methodSyntax is not null)
-            {
-                SemanticModel candidateModel = compilation.GetSemanticModel(methodSyntax.SyntaxTree);
-                if (candidateModel.GetDeclaredSymbol(methodSyntax) is IMethodSymbol declared)
-                {
-                    model = candidateModel;
-                    methodSymbol = declared;
-                    return methodSyntax;
-                }
-            }
+            return ResolveImplementationSyntax(compilation, matched, out model, out methodSymbol);
         }
 
         model = null;
@@ -219,27 +196,84 @@ internal static class CompletenessMethodResolver
         return null;
     }
 
-    public static bool MatchesSpecFunction(MethodDeclarationSyntax method, SpecFunction fn)
+    public static IMethodSymbol? FindMatchingSymbol(INamedTypeSymbol typeSymbol, SpecFunction fn)
     {
-        if (!method.Modifiers.Any(static tok => tok.IsKind(SyntaxKind.PublicKeyword)))
+        List<IMethodSymbol> typeMatches = [];
+        foreach (IMethodSymbol method in typeSymbol.GetMembers(fn.Name).OfType<IMethodSymbol>())
         {
-            return false;
+            if (method.MethodKind == MethodKind.Ordinary
+                && method.DeclaredAccessibility == Accessibility.Public
+                && !method.IsImplicitlyDeclared
+                && method.Parameters.Length == fn.Parameters.Count
+                && CalleeOverloadMatcher.ParametersMatchTypes(fn, method))
+            {
+                typeMatches.Add(method);
+            }
         }
 
-        if (!string.Equals(method.Identifier.ValueText, fn.Name, StringComparison.Ordinal))
+        if (typeMatches.Count == 1)
         {
-            return false;
+            return typeMatches[0];
         }
 
-        SeparatedSyntaxList<ParameterSyntax> parameters = method.ParameterList.Parameters;
-        if (parameters.Count != fn.Parameters.Count)
+        if (typeMatches.Count > 1)
         {
-            return false;
+            List<IMethodSymbol> nameMatches = typeMatches.Where(m => ParametersMatchNames(m, fn)).ToList();
+            if (nameMatches.Count == 1)
+            {
+                return nameMatches[0];
+            }
         }
 
-        for (int i = 0; i < parameters.Count; i++)
+        return null;
+    }
+
+    public static MethodDeclarationSyntax? ResolveImplementationSyntax(
+        CSharpCompilation compilation,
+        IMethodSymbol symbol,
+        out SemanticModel? model,
+        out IMethodSymbol? resolvedSymbol)
+    {
+        IMethodSymbol impl = symbol.PartialImplementationPart ?? symbol;
+        MethodDeclarationSyntax? syntax = FindBestMethodSyntax(impl) ?? FindBestMethodSyntax(symbol);
+        if (syntax is not null)
         {
-            if (!string.Equals(parameters[i].Identifier.ValueText, fn.Parameters[i].Name, StringComparison.Ordinal))
+            model = compilation.GetSemanticModel(syntax.SyntaxTree);
+            resolvedSymbol = impl;
+            return syntax;
+        }
+
+        model = null;
+        resolvedSymbol = null;
+        return null;
+    }
+
+    private static MethodDeclarationSyntax? FindBestMethodSyntax(IMethodSymbol symbol)
+    {
+        MethodDeclarationSyntax? fallback = null;
+        foreach (SyntaxReference syntaxRef in symbol.DeclaringSyntaxReferences)
+        {
+            if (syntaxRef.GetSyntax() is not MethodDeclarationSyntax methodDecl)
+            {
+                continue;
+            }
+
+            if (methodDecl.Body is not null || methodDecl.ExpressionBody is not null)
+            {
+                return methodDecl;
+            }
+
+            fallback ??= methodDecl;
+        }
+
+        return fallback;
+    }
+
+    private static bool ParametersMatchNames(IMethodSymbol method, SpecFunction fn)
+    {
+        for (int i = 0; i < fn.Parameters.Count; i++)
+        {
+            if (!string.Equals(method.Parameters[i].Name, fn.Parameters[i].Name, StringComparison.Ordinal))
             {
                 return false;
             }

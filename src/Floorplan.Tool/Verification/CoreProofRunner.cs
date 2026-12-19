@@ -77,7 +77,7 @@ internal static class CoreProofRunner
                 .ConfigureAwait(false);
         }
 
-        ReportUnmatchedFunctions(fullTarget, totals.SpecsChecked, totals.DeclaredFunctions, functionFilter, totals.MatchedFunctions, totals.Issues);
+        ScopeDiagnosticsHelper.ReportUnmatchedFunctions(fullTarget, totals.SpecsChecked, totals.DeclaredFunctions, functionFilter, totals.MatchedFunctions, totals.Issues);
         completenessSession.EnforceAggregateThresholds(totals.Issues);
 
         return new VerifyReport(
@@ -134,6 +134,7 @@ internal static class CoreProofRunner
 
         int issuesBeforeScope = totals.Issues.Count;
         Dictionary<string, FloorplanSpec> parsedSpecs = SpecDiscovery.ParseAllSpecs(scope.SpecFiles, totals.Issues);
+        List<ExpectFailureRecord> expectFailureRecords = ExpectFailureEvaluator.Capture(parsedSpecs);
         totals.SpecsChecked += parsedSpecs.Count;
         string workspaceRoot = FederationVerifier.ResolveWorkspaceRoot(node.CompilationRoot, fullTarget);
         foreach ((_, FloorplanSpec spec) in parsedSpecs)
@@ -144,40 +145,37 @@ internal static class CoreProofRunner
             }
         }
 
-        FederationVerifier.RemoveUnresolvedImports(parsedSpecs, workspaceRoot, totals.Issues);
-        if (totals.Issues.Count != issuesBeforeScope)
-        {
-            plan.MarkViolated(node);
-        }
+        var rejectedSpecPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        FederationVerifier.RemoveUnresolvedImports(parsedSpecs, workspaceRoot, totals.Issues, rejectedSpecPaths);
 
         List<string> guardSpecFiles = SpecDiscovery.CollectGuardSpecFiles(scope.CompilationRoot, parsedSpecs);
         var generatorIssues = new List<VerifyIssue>();
         CSharpCompilation compilation = plan.CompileNode(node, sourceFiles, guardSpecFiles, generatorIssues);
         if (parsedSpecs.Count == 0)
         {
+            FinalizeScope(plan, node, expectFailureRecords, violatedTrees: null, hasViolatedDependency, issuesBeforeScope, totals.Issues);
             return;
         }
 
-        AddRelevantGeneratorIssues(parsedSpecs, scope.IsScopedSubset, generatorIssues, totals.Issues);
+        ScopeDiagnosticsHelper.AddRelevantGeneratorIssues(parsedSpecs, scope.IsScopedSubset, generatorIssues, totals.Issues);
 
         CoreDiscovery.PartitionByPurity(
             compilation,
             parsedSpecs,
             out Dictionary<string, CoreBinding> coreMap,
             out Dictionary<string, List<INamedTypeSymbol>> shellMap);
+        ExpectFailureEvaluator.AttachBoundTypeFiles(expectFailureRecords, coreMap, shellMap);
         HashSet<string>? allowedBoundaryTrees = scope.IsScopedSubset
-            ? CollectTargetTreePaths(compilation, parsedSpecs, coreMap, shellMap, scope.ScopedTargetDirectory)
+            ? ScopeDiagnosticsHelper.CollectTargetTreePaths(compilation, parsedSpecs, coreMap, shellMap, scope.ScopedTargetDirectory)
             : null;
         HashSet<string>? targetSpecFileNames = scope.IsScopedSubset
-            ? CollectSpecFileNames(parsedSpecs)
+            ? ScopeDiagnosticsHelper.CollectSpecFileNames(parsedSpecs)
             : null;
         HashSet<string> violatedTrees = await BoundaryCheckRunner
             .RunAsync(compilation, totals.Issues, allowedBoundaryTrees, guardSpecFiles, targetSpecFileNames)
             .ConfigureAwait(false);
-        if (hasViolatedDependency || violatedTrees.Count > 0)
-        {
-            plan.MarkViolated(node);
-        }
+        CoreDiscovery.MarkRejectedSpecTrees(compilation, rejectedSpecPaths, violatedTrees);
+        CoreDiscovery.RemoveSpecsWithUnlistedExports(parsedSpecs, coreMap, shellMap, violatedTrees, rejectedSpecPaths, totals.Issues);
 
         using var emittedCore = new EmittedCoreAssembly(compilation);
         foreach ((string specPath, FloorplanSpec spec) in parsedSpecs)
@@ -190,6 +188,7 @@ internal static class CoreProofRunner
                 coreMap,
                 shellMap,
                 violatedTrees,
+                rejectedSpecPaths,
                 hasViolatedDependency,
                 overflowOverride,
                 seedOverride,
@@ -209,6 +208,8 @@ internal static class CoreProofRunner
             totals.Issues,
             ref totals.Proved,
             ref totals.Cached);
+
+        FinalizeScope(plan, node, expectFailureRecords, violatedTrees, hasViolatedDependency, issuesBeforeScope, totals.Issues);
 
         if (!skipExamplesAndFsm && completeness.IsAnyEnabled && !hasViolatedDependency && totals.Issues.Count == issuesBeforeScope)
         {
@@ -233,6 +234,7 @@ internal static class CoreProofRunner
         Dictionary<string, CoreBinding> coreMap,
         Dictionary<string, List<INamedTypeSymbol>> shellMap,
         HashSet<string> violatedTrees,
+        HashSet<string> rejectedSpecPaths,
         bool hasViolatedDependency,
         OverflowMode? overflowOverride,
         ulong? seedOverride,
@@ -246,6 +248,35 @@ internal static class CoreProofRunner
 
         if (FederationVerifier.HasPairedInterfaceArtifact(specPath, specFileName, spec, coreMap, shellMap, totals.Issues))
         {
+            return;
+        }
+
+        if (spec.DocumentKind == SpecDocumentKind.Tests)
+        {
+            TestSuiteRunner.VerifyTestSpec(
+                compilation,
+                specPath,
+                specFileName,
+                spec,
+                parsedSpecs,
+                coreMap,
+                shellMap,
+                violatedTrees,
+                rejectedSpecPaths,
+                hasViolatedDependency,
+                overflowOverride,
+                seedOverride,
+                solver,
+                functionFilter,
+                totals.MatchedFunctions,
+                skipExamplesAndFsm,
+                emittedCore,
+                totals.Issues,
+                ref totals.Proved,
+                ref totals.Cached,
+                ref totals.ExampleRows,
+                ref totals.ScenariosPassed,
+                ref totals.SimulationsRun);
             return;
         }
 
@@ -303,143 +334,25 @@ internal static class CoreProofRunner
             suppressInProcessExecution: hasViolatedDependency || violatedTrees.Count > 0,
             emittedAssembly: emittedCore,
             workspaceSpecs: parsedSpecs,
-            seedOverride: seedOverride);
+            seedOverride: seedOverride,
+            violatedTrees: violatedTrees,
+            rejectedSpecPaths: rejectedSpecPaths);
     }
 
-    private static HashSet<string> CollectSpecFileNames(Dictionary<string, FloorplanSpec> parsedSpecs)
-    {
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (string specPath in parsedSpecs.Keys)
-        {
-            string fileName = Path.GetFileName(specPath);
-            if (!string.IsNullOrEmpty(fileName))
-            {
-                names.Add(fileName);
-            }
-        }
-
-        return names;
-    }
-
-    private static HashSet<string> CollectTargetTreePaths(
-        CSharpCompilation compilation,
-        Dictionary<string, FloorplanSpec> parsedSpecs,
-        Dictionary<string, CoreBinding> coreMap,
-        Dictionary<string, List<INamedTypeSymbol>> shellMap,
-        string? scopedTargetDirectory)
-    {
-        var paths = new HashSet<string>(StringComparer.Ordinal);
-        foreach (string specPath in parsedSpecs.Keys)
-        {
-            if (coreMap.TryGetValue(specPath, out CoreBinding? core))
-            {
-                foreach (SyntaxReference syntaxRef in core.Type.DeclaringSyntaxReferences)
-                {
-                    paths.Add(syntaxRef.SyntaxTree.FilePath);
-                }
-            }
-
-            if (shellMap.TryGetValue(specPath, out List<INamedTypeSymbol>? shellTypes))
-            {
-                foreach (INamedTypeSymbol shellType in shellTypes)
-                {
-                    foreach (SyntaxReference syntaxRef in shellType.DeclaringSyntaxReferences)
-                    {
-                        paths.Add(syntaxRef.SyntaxTree.FilePath);
-                    }
-                }
-            }
-        }
-
-        if (!string.IsNullOrEmpty(scopedTargetDirectory))
-        {
-            foreach (SyntaxTree tree in compilation.SyntaxTrees)
-            {
-                if (!string.IsNullOrWhiteSpace(tree.FilePath)
-                    && SpecDiscovery.IsPathWithinDirectory(tree.FilePath, scopedTargetDirectory))
-                {
-                    paths.Add(tree.FilePath);
-                }
-            }
-        }
-
-        return paths;
-    }
-
-    private static void AddRelevantGeneratorIssues(
-        Dictionary<string, FloorplanSpec> parsedSpecs,
-        bool isSingleFile,
-        List<VerifyIssue> generatorIssues,
-        List<VerifyIssue> targetIssues)
-    {
-        if (generatorIssues.Count == 0)
-        {
-            return;
-        }
-
-        var targetNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (string specPath in parsedSpecs.Keys)
-        {
-            string fileName = Path.GetFileName(specPath);
-            if (!string.IsNullOrEmpty(fileName))
-            {
-                targetNames.Add(fileName);
-            }
-        }
-
-        foreach (VerifyIssue issue in generatorIssues)
-        {
-            bool matchesTarget = targetNames.Contains(issue.Spec)
-                || (string.Equals(issue.Spec, "<generator>", StringComparison.Ordinal)
-                    && (!isSingleFile || targetNames.Any(n => issue.Message.Contains(n, StringComparison.OrdinalIgnoreCase))));
-            if (matchesTarget)
-            {
-                targetIssues.Add(issue);
-            }
-        }
-    }
-
-    private static void ReportUnmatchedFunctions(
-        string fullTarget,
-        int specsChecked,
-        HashSet<string> declaredFunctions,
-        IReadOnlySet<string>? functionFilter,
-        HashSet<string>? matchedFunctions,
+    private static void FinalizeScope(
+        ProjectVerificationPlan plan,
+        ProjectGraphNode node,
+        List<ExpectFailureRecord> expectFailureRecords,
+        HashSet<string>? violatedTrees,
+        bool hasViolatedDependency,
+        int issuesBeforeScope,
         List<VerifyIssue> issues)
     {
-        if (functionFilter is not { Count: > 0 } || matchedFunctions is null || specsChecked == 0)
-        {
-            return;
-        }
-
-        string targetLabel = Path.GetFileName(Path.TrimEndingDirectorySeparator(fullTarget));
-        foreach (string requested in functionFilter.OrderBy(static n => n, StringComparer.Ordinal))
-        {
-            if (matchedFunctions.Contains(requested))
-            {
-                continue;
-            }
-
-            if (declaredFunctions.Contains(requested))
-            {
-                if (issues.Count == 0)
-                {
-                    issues.Add(new VerifyIssue(
-                        "binding",
-                        targetLabel,
-                        requested,
-                        $"Function '{requested}' is declared in an interface, test, or unbound spec and has no pure [FloorplanSpec] implementation to prove."));
-                }
-            }
-            else
-            {
-                issues.Add(new VerifyIssue(
-                    "signature",
-                    targetLabel,
-                    requested,
-                    $"Function '{requested}' was not found in the target specification(s)."));
-            }
-        }
+        ExpectFailureEvaluator.Evaluate(expectFailureRecords, issues);
+        bool scopeFailed = hasViolatedDependency
+            || issues.Count > issuesBeforeScope
+            || (violatedTrees is { Count: > 0 } && expectFailureRecords.Count == 0);
+        plan.MarkViolated(node, scopeFailed);
     }
 
     private sealed class VerificationTotals(IReadOnlySet<string>? functionFilter)

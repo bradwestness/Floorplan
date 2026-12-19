@@ -53,8 +53,23 @@ internal sealed record SafetyObligation(string Description, string AssertionSmt)
 /// </summary>
 internal sealed class LoweringContext
 {
-    public LoweringContext(Compilation compilation, OverflowMode overflowMode, IReadOnlyDictionary<string, FloorplanSpec>? workspaceSpecs = null)
-        : this(compilation, overflowMode, [], new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default), workspaceSpecs, new Dictionary<string, FloorplanSpec?>(StringComparer.OrdinalIgnoreCase))
+    public LoweringContext(
+        Compilation compilation,
+        OverflowMode overflowMode,
+        IReadOnlyDictionary<string, FloorplanSpec>? workspaceSpecs = null,
+        IReadOnlySet<string>? violatedTrees = null,
+        IReadOnlySet<string>? rejectedSpecPaths = null,
+        INamedTypeSymbol? callerType = null)
+        : this(
+            compilation,
+            overflowMode,
+            [],
+            new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default),
+            workspaceSpecs,
+            new Dictionary<string, FloorplanSpec?>(StringComparer.OrdinalIgnoreCase),
+            violatedTrees,
+            rejectedSpecPaths,
+            callerType)
     {
     }
 
@@ -64,7 +79,10 @@ internal sealed class LoweringContext
         List<SafetyObligation> safetyObligations,
         HashSet<IMethodSymbol> activeCallStack,
         IReadOnlyDictionary<string, FloorplanSpec>? workspaceSpecs,
-        Dictionary<string, FloorplanSpec?> specCache)
+        Dictionary<string, FloorplanSpec?> specCache,
+        IReadOnlySet<string>? violatedTrees,
+        IReadOnlySet<string>? rejectedSpecPaths,
+        INamedTypeSymbol? callerType)
     {
         Compilation = compilation;
         OverflowMode = overflowMode;
@@ -72,6 +90,9 @@ internal sealed class LoweringContext
         ActiveCallStack = activeCallStack;
         WorkspaceSpecs = workspaceSpecs;
         _specCache = specCache;
+        ViolatedTrees = violatedTrees;
+        RejectedSpecPaths = rejectedSpecPaths;
+        CallerType = callerType;
     }
 
     private readonly Dictionary<string, FloorplanSpec?> _specCache;
@@ -86,6 +107,12 @@ internal sealed class LoweringContext
 
     public IReadOnlyDictionary<string, FloorplanSpec>? WorkspaceSpecs { get; }
 
+    public IReadOnlySet<string>? ViolatedTrees { get; }
+
+    public IReadOnlySet<string>? RejectedSpecPaths { get; }
+
+    public INamedTypeSymbol? CallerType { get; }
+
     public LoweringContext WithCompilation(Compilation compilation)
     {
         if (ReferenceEquals(compilation, Compilation))
@@ -93,7 +120,16 @@ internal sealed class LoweringContext
             return this;
         }
 
-        return new LoweringContext(compilation, OverflowMode, SafetyObligations, ActiveCallStack, WorkspaceSpecs, _specCache);
+        return new LoweringContext(
+            compilation,
+            OverflowMode,
+            SafetyObligations,
+            ActiveCallStack,
+            WorkspaceSpecs,
+            _specCache,
+            ViolatedTrees,
+            RejectedSpecPaths,
+            CallerType);
     }
 
     public FloorplanSpec? TryResolveSpecForType(INamedTypeSymbol? type, string? sourceFilePath)
@@ -110,9 +146,59 @@ internal sealed class LoweringContext
             return cached;
         }
 
-        FloorplanSpec? resolved = TryFindSpecInWorkspace(attrPath) ?? TryLoadSpecFromDisk(sourceFilePath, attrPath);
+        FloorplanSpec? resolved = IsRejectedSpec(sourceFilePath, attrPath)
+            ? null
+            : TryFindSpecInWorkspace(attrPath) ?? TryLoadSpecFromDisk(sourceFilePath, attrPath);
         _specCache[cacheKey] = resolved;
         return resolved;
+    }
+
+    public bool IsRejectedSpec(string? sourceFilePath, string attrPath)
+    {
+        if (RejectedSpecPaths is not { Count: > 0 })
+        {
+            return false;
+        }
+
+        string normalized = attrPath.Replace('\\', '/');
+        bool hasDir = normalized.Contains('/', StringComparison.Ordinal);
+        string? candidateFull = ResolveDiskCandidate(sourceFilePath, attrPath);
+
+        foreach (string rejected in RejectedSpecPaths)
+        {
+            if (candidateFull is not null && string.Equals(candidateFull, rejected, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            string normRejected = rejected.Replace('\\', '/');
+            if (normRejected.EndsWith("/" + normalized, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(normRejected, normalized, StringComparison.OrdinalIgnoreCase)
+                || (!hasDir && string.Equals(Path.GetFileName(normRejected), normalized, StringComparison.OrdinalIgnoreCase)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static string? ResolveDiskCandidate(string? sourceFilePath, string attrPath)
+    {
+        string? dir = string.IsNullOrWhiteSpace(sourceFilePath) ? null : Path.GetDirectoryName(sourceFilePath);
+        if (string.IsNullOrEmpty(dir))
+        {
+            return null;
+        }
+
+        try
+        {
+            return Path.GetFullPath(Path.Combine(dir, attrPath));
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
     }
 
     public static bool HasSpecAttribute(INamedTypeSymbol? type) => GetSpecAttributePath(type) is not null;

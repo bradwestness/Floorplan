@@ -56,7 +56,9 @@ internal static class ContractProver
         ref int cachedCount,
         IReadOnlyDictionary<string, ContractExpr>? constants = null,
         IReadOnlyList<ResolvedInvariant>? invariants = null,
-        IReadOnlyDictionary<string, FloorplanSpec>? workspaceSpecs = null)
+        IReadOnlyDictionary<string, FloorplanSpec>? workspaceSpecs = null,
+        IReadOnlySet<string>? violatedTrees = null,
+        IReadOnlySet<string>? rejectedSpecPaths = null)
     {
         IReadOnlyDictionary<string, ContractExpr> effectiveConstants = constants ?? new Dictionary<string, ContractExpr>(StringComparer.Ordinal);
         IReadOnlyList<ResolvedInvariant> effectiveInvariants = invariants ?? [];
@@ -77,7 +79,13 @@ internal static class ContractProver
             return 0;
         }
 
-        var context = new LoweringContext(compilation, overflowMode, workspaceSpecs);
+        var context = new LoweringContext(
+            compilation,
+            overflowMode,
+            workspaceSpecs,
+            violatedTrees,
+            rejectedSpecPaths,
+            method.ContainingType);
         context.ActiveCallStack.Add(method.OriginalDefinition);
         LoweredValue loweredBody;
         try
@@ -164,7 +172,7 @@ internal static class ContractProver
             return 0;
         }
 
-        issues.Add(new VerifyIssue("proof", specFileName, fnName, $"Z3 returned unknown for {label}: {verdict.RawOutput}"));
+        issues.Add(new VerifyIssue("proof", specFileName, fnName, $"Z3 returned unknown for {label}: {verdict.RawOutput}", IsInconclusive: true));
         return 0;
     }
 

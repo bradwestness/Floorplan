@@ -668,6 +668,12 @@ public sealed class ScenarioAndSimulateTests
                 - Then `returns == b"hi"`
                 - When `ReturnNull()`
                 - Then `returns == null`
+
+                ### `DoVoidValueTaskAsync() -> unit`
+
+                ### `EchoBytes(payload: bytes) -> bytes`
+
+                ### `ReturnNull() -> string?`
                 """);
 
             File.WriteAllText(Path.Combine(dir, "NestedShell.g.cs"), """
@@ -680,7 +686,7 @@ public sealed class ScenarioAndSimulateTests
                 [FloorplanSpec("NestedShell.cs.v.md")]
                 public sealed class HelperComponent(IFloorplanRandom rng, IFloorplanHttpClient http)
                 {
-                    public async ValueTask<string> PingAsync()
+                    internal async ValueTask<string> PingAsync()
                     {
                         _ = rng.NextDouble();
                         _ = rng.Chance(0.5);
@@ -868,6 +874,12 @@ public sealed class ScenarioAndSimulateTests
                 #### Scenario: throws exception witness
                 - When `Boom()`
                 - Then `returns == "ok"`
+
+                ### `CallHttp() -> string`
+
+                ### `ReturnNull() -> string?`
+
+                ### `Boom() -> string`
                 """);
 
             File.WriteAllText(Path.Combine(dir, "WitnessShell.g.cs"), """
@@ -937,6 +949,20 @@ public sealed class ScenarioAndSimulateTests
 
                 #### Simulate (4 seeds, seed_start: 50)
                 - `ENABLED and CheckAll() and GetNull() == null and GetText() == "ok" and GetBytes() != null and GetList() != null and GetPoco() != null and GetRecord() != null and GetCount() <= MAX_VAL`
+
+                ### `GetNull() -> object?`
+
+                ### `GetText() -> string`
+
+                ### `GetBytes() -> bytes`
+
+                ### `GetList() -> int[]`
+
+                ### `GetPoco() -> PlainPoco`
+
+                ### `GetRecord() -> CustomRecord`
+
+                ### `GetCount() -> int`
                 """);
 
             File.WriteAllText(Path.Combine(dir, "RichSimShell.g.cs"), """

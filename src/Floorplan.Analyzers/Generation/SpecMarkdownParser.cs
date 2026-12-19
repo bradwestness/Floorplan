@@ -291,7 +291,7 @@ internal static class SpecMarkdownParser
         ImmutableArray<SpecParameterModel>.Builder parameters = ImmutableArray.CreateBuilder<SpecParameterModel>();
         if (!string.IsNullOrWhiteSpace(rawParams))
         {
-            foreach (string rawSegment in rawParams.Split(','))
+            foreach (string rawSegment in SpecTableRowSplitter.SplitTopLevelParams(rawParams))
             {
                 string segment = rawSegment.Trim();
                 int colon = segment.IndexOf(':');

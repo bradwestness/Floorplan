@@ -188,6 +188,132 @@ internal static class CoreDiscovery
         }
     }
 
+    public static void RemoveSpecsWithUnlistedExports(
+        Dictionary<string, FloorplanSpec> specs,
+        IReadOnlyDictionary<string, CoreBinding> coreTypes,
+        IReadOnlyDictionary<string, List<INamedTypeSymbol>> shellTypes,
+        HashSet<string> violatedTrees,
+        HashSet<string> rejectedSpecPaths,
+        List<VerifyIssue> issues)
+    {
+        foreach ((string path, FloorplanSpec spec) in specs.ToArray())
+        {
+            if (!spec.HasBehaviorSection)
+            {
+                continue;
+            }
+
+            List<INamedTypeSymbol> types = coreTypes.TryGetValue(path, out CoreBinding? core)
+                ? [core.Type]
+                : shellTypes.TryGetValue(path, out List<INamedTypeSymbol>? shells) ? shells : [];
+            int issuesBefore = issues.Count;
+            foreach (INamedTypeSymbol type in types)
+            {
+                if (!type.DeclaringSyntaxReferences.Any(reference => violatedTrees.Contains(reference.SyntaxTree.FilePath)))
+                {
+                    ReportUnlistedMethods(path, spec, type, issues);
+                }
+            }
+
+            if (issues.Count != issuesBefore)
+            {
+                specs.Remove(path);
+                rejectedSpecPaths.Add(Path.GetFullPath(path));
+                AddTypeTrees(types, violatedTrees);
+            }
+        }
+    }
+
+    public static void MarkRejectedSpecTrees(
+        CSharpCompilation compilation,
+        IReadOnlySet<string> rejectedSpecPaths,
+        HashSet<string> violatedTrees)
+    {
+        if (rejectedSpecPaths.Count == 0)
+        {
+            return;
+        }
+
+        List<(string SpecPath, string NormalizedPath, string FileName, bool IsPure)> entries = [];
+        foreach (string rejectedPath in rejectedSpecPaths)
+        {
+            string normalized = NormalizePath(rejectedPath);
+            entries.Add((rejectedPath, normalized, GetNormalizedFileName(normalized), true));
+        }
+
+        foreach (SyntaxTree tree in compilation.SyntaxTrees)
+        {
+            SemanticModel model = compilation.GetSemanticModel(tree);
+            foreach (TypeDeclarationSyntax typeDecl in tree.GetRoot().DescendantNodes().OfType<TypeDeclarationSyntax>())
+            {
+                if (typeDecl is InterfaceDeclarationSyntax
+                    || model.GetDeclaredSymbol(typeDecl) is not INamedTypeSymbol symbol)
+                {
+                    continue;
+                }
+
+                string? attrSpecPath = GetSpecPathAttribute(symbol, SpecAttributeName);
+                if (attrSpecPath is not null && MatchSpecPath(attrSpecPath, entries, out _) is not null)
+                {
+                    AddTypeTrees([symbol], violatedTrees);
+                }
+            }
+        }
+    }
+
+    private static void AddTypeTrees(IEnumerable<INamedTypeSymbol> types, HashSet<string> violatedTrees)
+    {
+        foreach (INamedTypeSymbol type in types)
+        {
+            foreach (SyntaxReference syntaxRef in type.DeclaringSyntaxReferences)
+            {
+                if (!string.IsNullOrEmpty(syntaxRef.SyntaxTree.FilePath))
+                {
+                    violatedTrees.Add(syntaxRef.SyntaxTree.FilePath);
+                }
+            }
+        }
+    }
+
+    private static void ReportUnlistedMethods(
+        string path,
+        FloorplanSpec spec,
+        INamedTypeSymbol type,
+        List<VerifyIssue> issues)
+    {
+        var declared = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
+        foreach (SpecFunction function in spec.Functions)
+        {
+            IMethodSymbol? symbol = CompletenessMethodResolver.FindMatchingSymbol(type, function);
+            if (symbol is not null)
+            {
+                declared.Add(symbol.PartialDefinitionPart ?? symbol);
+            }
+        }
+
+        var checkedSymbols = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
+        foreach (IMethodSymbol method in type.GetMembers().OfType<IMethodSymbol>())
+        {
+            IMethodSymbol canonical = method.PartialDefinitionPart ?? method;
+            if (!checkedSymbols.Add(canonical))
+            {
+                continue;
+            }
+
+            if (method.MethodKind == MethodKind.Ordinary
+                && method.DeclaredAccessibility == Accessibility.Public
+                && !method.IsImplicitlyDeclared
+                && !declared.Contains(canonical))
+            {
+                issues.Add(new VerifyIssue(
+                    "export",
+                    Path.GetFileName(path),
+                    method.Name,
+                    $"Public method '{method.ToDisplayString()}' is missing from '## Behavior'."));
+            }
+        }
+    }
+
     private static string? MatchSpecPath(
         string rawAttrSpecPath,
         List<(string SpecPath, string NormalizedPath, string FileName, bool IsPure)> specEntries,

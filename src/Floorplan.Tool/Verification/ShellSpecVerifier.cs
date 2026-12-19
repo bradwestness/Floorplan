@@ -22,7 +22,8 @@ internal static class ShellSpecVerifier
             FsmGraphChecker.CheckStructure(specFileName, fsm, issues);
         }
 
-        if (spec.DocumentKind is SpecDocumentKind.Interface or SpecDocumentKind.Tests)
+        if (spec.DocumentKind == SpecDocumentKind.Interface
+            || (spec.DocumentKind == SpecDocumentKind.Tests && spec.Functions.Count == 0))
         {
             Dictionary<string, ContractExpr>? parsedConsts = InvariantContractHelper.TryParseConstants(specFileName, spec, issues);
             if (parsedConsts is not null)

@@ -350,6 +350,10 @@ public sealed class VerificationSoundnessRegressionTests
 
                 ## Behavior
 
+                ### `Step(s: OvState) -> OvState`
+
+                ### `Step(s: OvState, e: OvEvent) -> OvState`
+
                 ```mermaid
                 stateDiagram-v2
                     [*] --> Start

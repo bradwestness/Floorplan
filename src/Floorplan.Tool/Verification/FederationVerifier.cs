@@ -67,7 +67,8 @@ internal static class FederationVerifier
     public static void RemoveUnresolvedImports(
         Dictionary<string, FloorplanSpec> specs,
         string workspaceRoot,
-        List<VerifyIssue> issues)
+        List<VerifyIssue> issues,
+        HashSet<string>? rejectedSpecPaths = null)
     {
         foreach (string specPath in specs.Keys.ToArray())
         {
@@ -76,6 +77,7 @@ internal static class FederationVerifier
             if (issues.Count > issuesBefore)
             {
                 specs.Remove(specPath);
+                rejectedSpecPaths?.Add(Path.GetFullPath(specPath));
             }
         }
     }

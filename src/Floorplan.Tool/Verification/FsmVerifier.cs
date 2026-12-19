@@ -84,7 +84,7 @@ internal static class FsmVerifier
             }
         }
 
-        IOperation? bodyOp = core.Model.GetOperation(binding.Syntax);
+        IOperation? bodyOp = compilation.GetSemanticModel(binding.Syntax.SyntaxTree).GetOperation(binding.Syntax);
         if (bodyOp is null)
         {
             issues.Add(new VerifyIssue("fsm", specFileName, binding.Method.Name, $"Unable to inspect Roslyn IOperation tree for '{binding.Method.Name}'."));
@@ -308,7 +308,7 @@ internal static class FsmVerifier
             return;
         }
 
-        issues.Add(new VerifyIssue("fsm", specFileName, methodName, $"Z3 returned unknown for {description}: {verdict.RawOutput}"));
+        issues.Add(new VerifyIssue("fsm", specFileName, methodName, $"Z3 returned unknown for {description}: {verdict.RawOutput}", IsInconclusive: true));
     }
 
     private static Dictionary<string, FsmEnumMap> BuildCounterexampleDecoders(

@@ -33,7 +33,9 @@ internal static class SpecCoreVerifier
         bool suppressInProcessExecution = false,
         EmittedCoreAssembly? emittedAssembly = null,
         IReadOnlyDictionary<string, FloorplanSpec>? workspaceSpecs = null,
-        ulong? seedOverride = null)
+        ulong? seedOverride = null,
+        IReadOnlySet<string>? violatedTrees = null,
+        IReadOnlySet<string>? rejectedSpecPaths = null)
     {
         if (functionFilter is { Count: > 0 } && !HasAnyMatchingFunction(spec.Functions, functionFilter))
         {
@@ -111,7 +113,9 @@ internal static class SpecCoreVerifier
                 ref cached,
                 constants,
                 invariants,
-                workspaceSpecs);
+                workspaceSpecs,
+                violatedTrees,
+                rejectedSpecPaths);
 
             if (!skipExamplesAndFsm)
             {
@@ -173,7 +177,8 @@ internal static class SpecCoreVerifier
                 out int rowsExecuted,
                 spec.Constants,
                 suppressInProcessExecution,
-                emittedAssembly);
+                emittedAssembly,
+                seedOverride);
             exampleRows += rowsExecuted;
             foreach (ExampleFailure failure in exampleFailures)
             {
@@ -183,6 +188,7 @@ internal static class SpecCoreVerifier
                     fn.Name,
                     failure.Message,
                     Counterexample: failure.Inputs,
+                    WitnessSeed: failure.Seed,
                     Expected: failure.Expected,
                     Actual: failure.Actual));
             }

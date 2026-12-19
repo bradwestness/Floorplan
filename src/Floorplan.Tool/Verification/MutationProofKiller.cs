@@ -165,22 +165,12 @@ internal static class MutationProofKiller
         CoreBinding core,
         SpecFunction fn)
     {
-        foreach (SyntaxReference syntaxRef in core.Type.DeclaringSyntaxReferences)
-        {
-            if (syntaxRef.GetSyntax() is TypeDeclarationSyntax decl)
-            {
-                MethodDeclarationSyntax? methodSyntax = CompletenessMethodResolver.FindMatchingMethod(decl, fn);
-                if (methodSyntax is not null)
-                {
-                    SemanticModel model = compilation.GetSemanticModel(decl.SyntaxTree);
-                    if (model.GetDeclaredSymbol(methodSyntax) is IMethodSymbol symbol)
-                    {
-                        return (methodSyntax, model, symbol);
-                    }
-                }
-            }
-        }
-
-        return (null, null, null);
+        MethodDeclarationSyntax? methodSyntax = CompletenessMethodResolver.FindMatchingMethod(
+            compilation,
+            core.Type,
+            fn,
+            out SemanticModel? model,
+            out IMethodSymbol? symbol);
+        return (methodSyntax, model, symbol);
     }
 }

@@ -34,9 +34,12 @@ internal sealed class ProjectVerificationPlan(
 
     public IReadOnlyDictionary<string, ProjectGraphNode> NodesByKey { get; } = nodesByKey;
 
-    public void MarkViolated(ProjectGraphNode node)
+    public void MarkViolated(ProjectGraphNode node, bool hasViolation = true)
     {
-        _violatedKeys.Add(node.NodeKey);
+        if (hasViolation)
+        {
+            _violatedKeys.Add(node.NodeKey);
+        }
     }
 
     public bool HasViolatedDependency(ProjectGraphNode node)
