@@ -23,6 +23,8 @@ internal static class SpecLevel2Validator
             || heading.StartsWith("Fuzz(", StringComparison.Ordinal)
             || heading.StartsWith("Case:", StringComparison.Ordinal)
             || heading.StartsWith("Scenario:", StringComparison.Ordinal)
+            || string.Equals(heading, "Sequence", StringComparison.Ordinal)
+            || heading.StartsWith("Sequence:", StringComparison.Ordinal)
             || IsSimulateSubSection(heading);
     }
 
@@ -333,6 +335,7 @@ internal static class SpecLevel2Validator
 
         if (!TryStripPrefix(body, "Overflow:", out string raw))
         {
+            errors.Add($"Line {lineNumber}: Unrecognized limit directive '{trimmed}' in '## Limits'. Expected '- Overflow: unbounded | checked | bv'.");
             return;
         }
 

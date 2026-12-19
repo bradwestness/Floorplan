@@ -18,18 +18,6 @@ internal static class SpecLevel2Parser
         "string",
     };
 
-    public static void TryRecordSequenceDiagram(SpecParseState state)
-    {
-        List<string> nonEmpty = state.FenceLines
-            .Select(static l => l.Line)
-            .Where(static l => l.Length > 0)
-            .ToList();
-        if (nonEmpty.Count > 0 && string.Equals(nonEmpty[0], "sequenceDiagram", StringComparison.Ordinal))
-        {
-            state.Sequences.Add(new SpecSequence(state.CurrentSequenceLabel, nonEmpty.Skip(1).ToList(), state.FenceStartLine));
-        }
-    }
-
     public static void ParseConstantLine(SpecParseState state, string trimmed, int lineNumber)
     {
         if (!trimmed.StartsWith("- ", StringComparison.Ordinal))
@@ -146,6 +134,16 @@ internal static class SpecLevel2Parser
         {
             fn.SubSection = FunctionSubSection.Simulate;
             fn.CurrentSimulation = SpecSimulateParser.ParseHeader(heading, lineNumber);
+            return;
+        }
+
+        if (string.Equals(heading, "Sequence", StringComparison.Ordinal)
+            || heading.StartsWith("Sequence:", StringComparison.Ordinal))
+        {
+            fn.SubSection = FunctionSubSection.Sequence;
+            int colon = heading.IndexOf(':', StringComparison.Ordinal);
+            state.CurrentSequenceLabel = colon >= 0 ? heading[(colon + 1)..].Trim() : fn.Name;
+            state.CurrentSequenceSeed = null;
         }
     }
 
@@ -185,6 +183,9 @@ internal static class SpecLevel2Parser
                     SpecSimulateParser.ParsePropertyLine(fn.CurrentSimulation, trimmed, lineNumber);
                 }
 
+                break;
+            case FunctionSubSection.Sequence:
+                SpecDirectiveParser.ParseSequenceDirective(state, trimmed, lineNumber);
                 break;
         }
     }

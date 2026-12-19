@@ -156,6 +156,33 @@ public sealed class VerificationTests
                 }
                 """);
 
+            // Second spec without contracts exercises example failure independently (Core §12 short-circuits examples when proof fails).
+            File.WriteAllText(Path.Combine(tempDir, "BadExample.cs.v.md"), """
+                # Billing/BadExample
+
+                ## Permissions
+                - Only: `pure`
+
+                ## Behavior
+
+                ### `Double(x: int) -> int`
+
+                | x | returns |
+                | --- | --- |
+                | 5 | 11 |
+                """);
+            File.WriteAllText(Path.Combine(tempDir, "BadExample.g.cs"), """
+                using Floorplan;
+
+                namespace Billing;
+
+                [FloorplanSpec("BadExample.cs.v.md")]
+                public static class BadExample
+                {
+                    public static int Double(int x) => x * 2;
+                }
+                """);
+
             using var stdout = new StringWriter();
             using var stderr = new StringWriter();
 
@@ -166,6 +193,7 @@ public sealed class VerificationTests
             Assert.Contains("[proof]", errors, StringComparison.Ordinal);
             Assert.Contains("counterexample:", errors, StringComparison.Ordinal);
             Assert.Contains("[examples]", errors, StringComparison.Ordinal);
+            Assert.DoesNotContain("[examples] Discount.cs.v.md", errors, StringComparison.Ordinal);
         }
         finally
         {
@@ -441,6 +469,32 @@ public sealed class VerificationTests
                         _ = DateTime.UtcNow;
                         return a;
                     }
+                }
+                """);
+
+            File.WriteAllText(Path.Combine(tempDir, "BadTableOnly.cs.v.md"), """
+                # BadTableOnly
+
+                ## Permissions
+                - Only: `pure`
+
+                ## Behavior
+
+                ### `Echo(a: int) -> int`
+
+                | a | wrong_col |
+                | --- | --- |
+                | 1 | 1 |
+                """);
+            File.WriteAllText(Path.Combine(tempDir, "BadTableOnly.g.cs"), """
+                using Floorplan;
+
+                namespace Sample;
+
+                [FloorplanSpec("BadTableOnly.cs.v.md")]
+                public static class BadTableOnly
+                {
+                    public static int Echo(int a) => a;
                 }
                 """);
 

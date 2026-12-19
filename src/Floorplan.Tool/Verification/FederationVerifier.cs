@@ -190,6 +190,13 @@ internal static class FederationVerifier
                             import.Path,
                             $"Cross-profile import '{import.Path}' is unverified (no passing verifiedmark-report/0.2 attestation found).",
                             Line: import.LineNumber));
+                        continue;
+                    }
+
+                    FloorplanSpec foreignPerms = SpecParser.ParsePermissionsOnly(File.ReadAllText(resolved), Path.GetFileName(resolved));
+                    if (!nextCeiling.AllowsSpec(foreignPerms, "Imported foreign spec", "consumer", out string? foreignCapError))
+                    {
+                        issues.Add(new VerifyIssue("dependencies", rootSpecFileName, import.Path, foreignCapError ?? "Imported foreign capability exceeds consumer ceiling.", Line: import.LineNumber));
                     }
 
                     continue;
@@ -260,7 +267,7 @@ internal static class FederationVerifier
 
     private const int MaxSymlinkHops = 64;
 
-    private static string? ResolveRealPath(string path)
+    internal static string? ResolveRealPath(string path)
     {
         try
         {

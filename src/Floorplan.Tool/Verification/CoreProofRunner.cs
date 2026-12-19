@@ -165,6 +165,13 @@ internal static class CoreProofRunner
             out Dictionary<string, CoreBinding> coreMap,
             out Dictionary<string, List<INamedTypeSymbol>> shellMap);
         ExpectFailureEvaluator.AttachBoundTypeFiles(expectFailureRecords, coreMap, shellMap);
+        TopologyVerifier.RemoveInvalidTopologies(parsedSpecs, plan, node, compilation, coreMap, shellMap, rejectedSpecPaths, totals.Issues);
+        if (parsedSpecs.Count == 0)
+        {
+            FinalizeScope(plan, node, expectFailureRecords, violatedTrees: null, hasViolatedDependency, issuesBeforeScope, totals.Issues);
+            return;
+        }
+
         HashSet<string>? allowedBoundaryTrees = scope.IsScopedSubset
             ? ScopeDiagnosticsHelper.CollectTargetTreePaths(compilation, parsedSpecs, coreMap, shellMap, scope.ScopedTargetDirectory)
             : null;
@@ -298,7 +305,11 @@ internal static class CoreProofRunner
                     ref totals.ScenariosPassed,
                     ref totals.SimulationsRun,
                     hasViolatedDependency,
-                    seedOverride);
+                    seedOverride,
+                    specPath,
+                    parsedSpecs,
+                    coreMap,
+                    shellMap);
             }
             else
             {
@@ -336,7 +347,10 @@ internal static class CoreProofRunner
             workspaceSpecs: parsedSpecs,
             seedOverride: seedOverride,
             violatedTrees: violatedTrees,
-            rejectedSpecPaths: rejectedSpecPaths);
+            rejectedSpecPaths: rejectedSpecPaths,
+            specPath: specPath,
+            coreMap: coreMap,
+            shellMap: shellMap);
     }
 
     private static void FinalizeScope(

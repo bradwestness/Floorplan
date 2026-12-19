@@ -151,9 +151,14 @@ public sealed record FloorplanSpec(
     public IReadOnlyList<SpecInvariant> Invariants { get; init; } = Invariants ?? [];
 
     /// <summary>
-    /// Gets the Mermaid interaction sequences declared under <c>## Sequence</c> (empty when none are present).
+    /// Gets the Mermaid interaction sequences declared under <c>## Sequence</c> or <c>#### Sequence</c> (empty when none are present).
     /// </summary>
     public IReadOnlyList<SpecSequence> Sequences { get; init; } = Sequences ?? [];
+
+    /// <summary>
+    /// Gets the Mermaid dependency topologies declared under <c>## Topology</c> (empty when none are present).
+    /// </summary>
+    public IReadOnlyList<SpecTopology> Topologies { get; init; } = [];
 
     /// <summary>
     /// Gets the explicitly denied capabilities declared via <c>- Deny:</c> (empty when none are present).

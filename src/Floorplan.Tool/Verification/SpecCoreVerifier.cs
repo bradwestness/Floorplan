@@ -35,13 +35,17 @@ internal static class SpecCoreVerifier
         IReadOnlyDictionary<string, FloorplanSpec>? workspaceSpecs = null,
         ulong? seedOverride = null,
         IReadOnlySet<string>? violatedTrees = null,
-        IReadOnlySet<string>? rejectedSpecPaths = null)
+        IReadOnlySet<string>? rejectedSpecPaths = null,
+        string? specPath = null,
+        IReadOnlyDictionary<string, CoreBinding>? coreMap = null,
+        IReadOnlyDictionary<string, List<INamedTypeSymbol>>? shellMap = null)
     {
         if (functionFilter is { Count: > 0 } && !HasAnyMatchingFunction(spec.Functions, functionFilter))
         {
             return;
         }
 
+        int issuesBeforeSpec = issues.Count;
         Dictionary<string, ContractExpr>? constants = InvariantContractHelper.TryParseConstants(specFileName, spec, issues);
         if (constants is null)
         {
@@ -67,6 +71,73 @@ internal static class SpecCoreVerifier
             suppressInProcessExecution = true;
         }
 
+        List<SpecFunction> matchedFns = VerifyProofPhase(
+            compilation,
+            specFileName,
+            spec,
+            core,
+            overflowMode,
+            solver,
+            constants,
+            invariants,
+            functionFilter,
+            matchedFunctions,
+            skipExamplesAndFsm,
+            workspaceSpecs,
+            violatedTrees,
+            rejectedSpecPaths,
+            issues,
+            ref proved,
+            ref cached,
+            ref stateMachinesVerified);
+
+        // Core §12 gate ordering: short-circuit concrete execution (scenario/simulate) when proof or FSM fails.
+        if (skipExamplesAndFsm || issues.Count > issuesBeforeSpec)
+        {
+            return;
+        }
+
+        VerifyConcretePhase(
+            compilation,
+            specFileName,
+            specPath,
+            spec,
+            core,
+            matchedFns,
+            suppressInProcessExecution,
+            emittedAssembly,
+            workspaceSpecs,
+            coreMap,
+            shellMap,
+            seedOverride,
+            issues,
+            ref exampleRows,
+            ref fuzzRuns,
+            ref scenariosPassed,
+            ref simulationsRun);
+    }
+
+    private static List<SpecFunction> VerifyProofPhase(
+        CSharpCompilation compilation,
+        string specFileName,
+        FloorplanSpec spec,
+        CoreBinding core,
+        OverflowMode overflowMode,
+        Z3Solver solver,
+        Dictionary<string, ContractExpr> constants,
+        List<ResolvedInvariant> invariants,
+        IReadOnlySet<string>? functionFilter,
+        HashSet<string>? matchedFunctions,
+        bool skipExamplesAndFsm,
+        IReadOnlyDictionary<string, FloorplanSpec>? workspaceSpecs,
+        IReadOnlySet<string>? violatedTrees,
+        IReadOnlySet<string>? rejectedSpecPaths,
+        List<VerifyIssue> issues,
+        ref int proved,
+        ref int cached,
+        ref int stateMachinesVerified)
+    {
+        List<SpecFunction> matchedFns = [];
         foreach (SpecFunction fn in spec.Functions)
         {
             if (functionFilter is { Count: > 0 } && !functionFilter.Contains(fn.Name))
@@ -75,6 +146,7 @@ internal static class SpecCoreVerifier
             }
 
             matchedFunctions?.Add(fn.Name);
+            matchedFns.Add(fn);
             MethodDeclarationSyntax? methodSyntax = CompletenessMethodResolver.FindMatchingMethod(
                 compilation,
                 core.Type,
@@ -116,24 +188,6 @@ internal static class SpecCoreVerifier
                 workspaceSpecs,
                 violatedTrees,
                 rejectedSpecPaths);
-
-            if (!skipExamplesAndFsm)
-            {
-                RunExamplesAndFuzz(
-                    compilation,
-                    specFileName,
-                    spec,
-                    core,
-                    fn,
-                    issues,
-                    ref exampleRows,
-                    ref fuzzRuns,
-                    ref scenariosPassed,
-                    ref simulationsRun,
-                    suppressInProcessExecution,
-                    emittedAssembly,
-                    seedOverride);
-            }
         }
 
         if (!skipExamplesAndFsm && spec.StateMachines.Count > 0)
@@ -149,11 +203,86 @@ internal static class SpecCoreVerifier
                 ref proved,
                 ref cached);
         }
+
+        return matchedFns;
     }
 
-    private static void RunExamplesAndFuzz(
+    private static void VerifyConcretePhase(
         CSharpCompilation compilation,
         string specFileName,
+        string? specPath,
+        FloorplanSpec spec,
+        CoreBinding core,
+        List<SpecFunction> matchedFns,
+        bool suppressInProcessExecution,
+        EmittedCoreAssembly? emittedAssembly,
+        IReadOnlyDictionary<string, FloorplanSpec>? workspaceSpecs,
+        IReadOnlyDictionary<string, CoreBinding>? coreMap,
+        IReadOnlyDictionary<string, List<INamedTypeSymbol>>? shellMap,
+        ulong? seedOverride,
+        List<VerifyIssue> issues,
+        ref int exampleRows,
+        ref int fuzzRuns,
+        ref int scenariosPassed,
+        ref int simulationsRun)
+    {
+        string? specDirectory = string.IsNullOrWhiteSpace(specPath) ? null : Path.GetDirectoryName(Path.GetFullPath(specPath));
+        int issuesBeforeScenarios = issues.Count;
+        foreach (SpecFunction fn in matchedFns)
+        {
+            RunExamplesFuzzAndScenarios(
+                compilation,
+                specFileName,
+                specDirectory,
+                spec,
+                core,
+                fn,
+                issues,
+                ref exampleRows,
+                ref fuzzRuns,
+                ref scenariosPassed,
+                suppressInProcessExecution,
+                emittedAssembly,
+                seedOverride);
+        }
+
+        if (!suppressInProcessExecution
+            && spec.Sequences.Count > 0
+            && specPath is not null
+            && emittedAssembly is not null
+            && workspaceSpecs is not null
+            && coreMap is not null
+            && shellMap is not null)
+        {
+            SequenceRunner.RunAndRecordSequences(specPath, specFileName, spec, workspaceSpecs, coreMap, shellMap, emittedAssembly, seedOverride, issues, ref scenariosPassed);
+        }
+
+        if (issues.Count > issuesBeforeScenarios || suppressInProcessExecution)
+        {
+            return;
+        }
+
+        string typeFullName = CompletenessMethodResolver.GetClrMetadataName(core.Type);
+        foreach (SpecFunction fn in matchedFns)
+        {
+            ShellSpecVerifier.RunSimulationsForType(
+                compilation,
+                specFileName,
+                typeFullName,
+                spec,
+                fn,
+                issues,
+                ref simulationsRun,
+                suppressInProcessExecution: false,
+                emittedAssembly,
+                seedOverride);
+        }
+    }
+
+    private static void RunExamplesFuzzAndScenarios(
+        CSharpCompilation compilation,
+        string specFileName,
+        string? specDirectory,
         FloorplanSpec spec,
         CoreBinding core,
         SpecFunction fn,
@@ -161,14 +290,13 @@ internal static class SpecCoreVerifier
         ref int exampleRows,
         ref int fuzzRuns,
         ref int scenariosPassed,
-        ref int simulationsRun,
         bool suppressInProcessExecution,
         EmittedCoreAssembly? emittedAssembly,
         ulong? seedOverride = null)
     {
         string typeFullName = CompletenessMethodResolver.GetClrMetadataName(core.Type);
 
-        if (fn.Examples is not null && fn.Examples.Rows.Count > 0)
+        if ((fn.Examples is not null && fn.Examples.Rows.Count > 0) || fn.Cases.Count > 0)
         {
             IReadOnlyList<ExampleFailure> exampleFailures = ExampleTableRunner.RunExamples(
                 compilation,
@@ -178,7 +306,8 @@ internal static class SpecCoreVerifier
                 spec.Constants,
                 suppressInProcessExecution,
                 emittedAssembly,
-                seedOverride);
+                seedOverride,
+                specDirectory);
             exampleRows += rowsExecuted;
             foreach (ExampleFailure failure in exampleFailures)
             {
@@ -190,7 +319,8 @@ internal static class SpecCoreVerifier
                     Counterexample: failure.Inputs,
                     WitnessSeed: failure.Seed,
                     Expected: failure.Expected,
-                    Actual: failure.Actual));
+                    Actual: failure.Actual,
+                    Line: failure.Line));
             }
         }
 
@@ -218,7 +348,7 @@ internal static class SpecCoreVerifier
             fuzzRuns += executed;
         }
 
-        ShellSpecVerifier.RunScenariosAndSimulationsForType(
+        ShellSpecVerifier.RunScenariosForType(
             compilation,
             specFileName,
             typeFullName,
@@ -226,10 +356,8 @@ internal static class SpecCoreVerifier
             fn,
             issues,
             ref scenariosPassed,
-            ref simulationsRun,
             suppressInProcessExecution,
-            emittedAssembly,
-            seedOverride);
+            emittedAssembly);
     }
 
     private static int VerifyStateMachinesPerDiagram(

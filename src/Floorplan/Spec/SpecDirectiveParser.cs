@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Floorplan.Spec;
 
 /// <summary>
@@ -66,6 +68,13 @@ internal static class SpecDirectiveParser
 
         if (!TryStripDirectivePrefix(trimmed, "Overflow:", out string raw))
         {
+            if (trimmed.StartsWith("- ", StringComparison.Ordinal))
+            {
+                throw new SpecParseException(
+                    $"Unrecognized limit directive '{trimmed}' in '## Limits'. Expected '- Overflow: unbounded | checked | bv'.",
+                    lineNumber);
+            }
+
             return;
         }
 
@@ -378,5 +387,100 @@ internal static class SpecDirectiveParser
         {
             state.ExpectFailure.Contains = rawContains.Trim('`', ' ');
         }
+    }
+
+    public static void TryRecordSequenceDiagram(SpecParseState state)
+    {
+        List<string> nonEmpty = state.FenceLines
+            .Select(static l => l.Line)
+            .Where(static l => l.Length > 0)
+            .ToList();
+        if (nonEmpty.Count > 0 && string.Equals(nonEmpty[0], "sequenceDiagram", StringComparison.Ordinal))
+        {
+            state.Sequences.Add(new SpecSequence(state.CurrentSequenceLabel, nonEmpty.Skip(1).ToList(), state.FenceStartLine, state.CurrentSequenceSeed));
+            state.CurrentSequenceSeed = null;
+        }
+    }
+
+    public static void ParseSequenceDirective(SpecParseState state, string trimmed, int lineNumber)
+    {
+        if (SpecParser.TryStripBulletPrefix(trimmed, "Seed:", out string rawSeed))
+        {
+            string cleaned = rawSeed.Trim('`', ' ').Replace("_", string.Empty, StringComparison.Ordinal);
+            if (!ulong.TryParse(cleaned, NumberStyles.Integer, CultureInfo.InvariantCulture, out ulong seed))
+            {
+                throw new SpecParseException($"Invalid '- Seed:' value '{rawSeed}' in sequence section.", lineNumber);
+            }
+
+            if (state.CurrentSequenceSeed is not null)
+            {
+                throw new SpecParseException("Duplicate '- Seed:' directive in sequence section.", lineNumber);
+            }
+
+            state.CurrentSequenceSeed = seed;
+        }
+    }
+
+    public static FloorplanSpec ParsePermissionsHeaderOnly(string markdown, string fallbackName)
+    {
+        if (markdown.Length > 0 && markdown[0] == '\uFEFF')
+        {
+            markdown = markdown[1..];
+        }
+
+        string[] lines = markdown.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Split('\n');
+        var state = new SpecParseState { Name = fallbackName };
+        bool inPermissions = false;
+        bool inFence = false;
+        int fenceLen = 0;
+
+        for (int i = 0; i < lines.Length; i++)
+        {
+            string trimmed = lines[i].Trim();
+            int ticks = 0;
+            while (ticks < trimmed.Length && trimmed[ticks] == '`')
+            {
+                ticks++;
+            }
+
+            if (inFence)
+            {
+                if (ticks >= fenceLen && ticks == trimmed.Length)
+                {
+                    inFence = false;
+                }
+
+                continue;
+            }
+
+            if (ticks >= 3 && !trimmed[ticks..].Contains('`', StringComparison.Ordinal))
+            {
+                inFence = true;
+                fenceLen = ticks;
+                continue;
+            }
+
+            if (trimmed.StartsWith("# ", StringComparison.Ordinal))
+            {
+                state.Name = trimmed[2..].Trim();
+                inPermissions = false;
+            }
+            else if (trimmed.StartsWith("## ", StringComparison.Ordinal))
+            {
+                inPermissions = string.Equals(trimmed[3..].Trim(), "Permissions", StringComparison.Ordinal);
+            }
+            else if (inPermissions)
+            {
+                ParsePermissionLine(state, trimmed, i + 1);
+            }
+        }
+
+        return new FloorplanSpec(
+            state.Name,
+            string.Empty,
+            state.Permissions,
+            [],
+            PermissionMode: state.PermissionMode,
+            DeniedPermissions: state.DeniedPermissions);
     }
 }

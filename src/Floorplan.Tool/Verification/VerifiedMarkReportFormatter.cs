@@ -131,13 +131,25 @@ internal static class VerifiedMarkReportFormatter
             return false;
         }
 
-        if (recorded is null || !recorded.StartsWith("sha256:", StringComparison.Ordinal) || recorded.Length != 71)
+        if (recorded is null || recorded.Length != 71)
         {
             return false;
         }
 
-        string expected = "sha256:" + Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(foreignSpecPath)));
-        return string.Equals(recorded, expected, StringComparison.Ordinal);
+        byte[] bytes = File.ReadAllBytes(foreignSpecPath);
+        if (recorded.StartsWith("sha256:", StringComparison.Ordinal))
+        {
+            string expected = "sha256:" + Convert.ToHexStringLower(SHA256.HashData(bytes));
+            return string.Equals(recorded, expected, StringComparison.Ordinal);
+        }
+
+        if (recorded.StartsWith("blake3:", StringComparison.Ordinal))
+        {
+            string expected = "blake3:" + Blake3Hash.HashHexLower(bytes);
+            return string.Equals(recorded, expected, StringComparison.Ordinal);
+        }
+
+        return false;
     }
 
     private static bool TryGetDigestString(JsonElement digests, string key, out string? value)
@@ -338,6 +350,6 @@ internal static class VerifiedMarkReportFormatter
         }
 
         Version? version = typeof(VerifiedMarkReportFormatter).Assembly.GetName().Version;
-        return version is not null ? $"{version.Major}.{version.Minor}.{version.Build}" : "0.4.0";
+        return version is not null ? $"{version.Major}.{version.Minor}.{version.Build}" : "0.0.0";
     }
 }
