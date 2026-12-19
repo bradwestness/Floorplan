@@ -1,4 +1,4 @@
-# One run cannot exercise both endpoints
+# Fuzz/OneRunVarying
 
 ## Behavior
 

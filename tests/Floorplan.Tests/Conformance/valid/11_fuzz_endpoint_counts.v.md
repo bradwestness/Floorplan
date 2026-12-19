@@ -1,4 +1,4 @@
-# Fuzz endpoint counts
+# Fuzz/EndpointCounts
 
 ## Behavior
 

@@ -1,4 +1,4 @@
-# One run cannot cover a varying buffer generator
+# Fuzz/OneRunVaryingBuffer
 
 ## Constants
 

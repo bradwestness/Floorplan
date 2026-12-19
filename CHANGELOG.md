@@ -7,15 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-19
+
 ### Added
-- **VerifiedMark Core `0.3` / Report `0.3` / `verifiedmark-dotnet/0.3` Draft Conformance:**
-  - Emitted `verifiedmark-report/0.3`, `verifiedmark-dotnet/0.3`, `verifiedmark-ast/0.3`, and per-subject federation `evidence[]` (`spec`, `spec_digest`, `core`, `profile`, `effective_policy`, `checked_inputs`, `eligible`) alongside `digests`, and updated `ForeignAttestationStore` / `FederationVerifier` (`--attestations` and `<spec>.verified.json`) to validate `evidence[]` fail-closed at `dependencies` (#42, #50).
-  - Enforced 1-run `#### Fuzz` distinct-endpoint rejection at `parse` after substituting `## Constants` (including `buf(len_lo..=len_hi, val_lo..=val_hi)` support across `SpecParser`, `Floorplan.Analyzers`, `VerifiedMarkAstFormatter`, and `FuzzRunner`) (#43).
-  - Implemented scoped HTTP request-count assertions in `#### Scenario:` (`Then http <METHOD> "<url>" was called <N> times` and `... was called <N> times in last call`, counting dispatched attempts including timeouts and preserving last-call scope across `advance_clock`), rejecting negative/non-integer counts at `parse` (#67).
-  - Implemented modeled invocation failure settling in `#### Scenario:` (`Then fails with "<fault>"` / `'...'`) mapping standard and domain C# exceptions to stable fault names so subsequent `Then` host checks and `When` steps can continue while rejecting infrastructure, simulator/budget, linkage, and precondition failures from satisfying `fails with` (#68).
-  - Implemented immutable per-seed `let <ident> = <expr>` bindings in `#### Simulate` evaluated once per seed in lexical order and cleared across seeds/replays, rejecting `let result = ...`, duplicate `let`, and `- Given`/`- Fault` after `let` at `parse` (#70).
-  - Implemented explicit multi-receiver Mermaid `sequenceDiagram` participant bindings (`participant`/`actor <Alias> as <workspace/module>`), rejecting duplicate aliases at `parse` and missing/ambiguous/unbound multi-receiver bindings at `dependencies` before dispatch (#45).
-  - Synced upstream VerifiedMark `0.3` draft conformance fixtures (`valid/11..12`, `invalid/24..29`, `profiles/dotnet/05_signal_visibility.cs.v.md`) and enabled `--probe-03` in CI.
+- **VerifiedMark Core `0.3` / Report `0.3` / `verifiedmark-dotnet/0.3` Conformance (pinned to frozen `v0.3.0` / `ba12cc5e`):**
+  - Emitted `verifiedmark-report/0.3`, `verifiedmark-dotnet/0.3`, `verifiedmark-ast/0.3`, and per-subject federation `evidence[]` (`spec`, `spec_digest`, `core`, `profile`, `effective_policy`, `checked_inputs`, `eligible`) alongside `digests`, and updated `ForeignAttestationStore` / `FederationVerifier` (`--attestations` and `<spec>.verified.json`) to validate `evidence[]` fail-closed at `dependencies` (#53).
+  - Enforced 1-run `#### Fuzz` distinct-endpoint rejection at `parse` after substituting `## Constants` (including `buf(len_lo..=len_hi, val_lo..=val_hi)` support across `SpecParser`, `Floorplan.Analyzers`, `VerifiedMarkAstFormatter`, and `FuzzRunner`) (#53).
+  - Implemented scoped HTTP request-count assertions in `#### Scenario:` (`Then http <METHOD> "<url>" was called <N> times` and `... was called <N> times in last call`, counting dispatched attempts including timeouts and preserving last-call scope across `advance_clock`), rejecting negative/non-integer counts at `parse` (#53).
+  - Implemented modeled invocation failure settling in `#### Scenario:` (`Then fails with "<fault>"` / `'...'`) mapping standard and domain C# exceptions to stable fault names so subsequent `Then` host checks and `When` steps can continue while rejecting infrastructure, simulator/budget, linkage, and precondition failures from satisfying `fails with` (#53).
+  - Implemented immutable per-seed `let <ident> = <expr>` bindings in `#### Simulate` evaluated once per seed in lexical order and cleared across seeds/replays, rejecting `let result = ...`, duplicate `let`, and `- Given`/`- Fault` after `let` at `parse` (#53).
+  - Implemented explicit multi-receiver Mermaid `sequenceDiagram` participant bindings (`participant`/`actor <Alias> as <workspace/module>`), rejecting duplicate aliases at `parse` and missing/ambiguous/unbound multi-receiver bindings at `dependencies` before dispatch (#53).
+  - Pinned CI conformance and shared-execution checks to frozen VerifiedMark `v0.3.0` (`ba12cc5e`), synced `conformance/{valid,invalid,profiles/dotnet}` fixtures (`valid/11..12`, `invalid/24..29`, `profiles/dotnet/05_signal_visibility.cs.v.md`), and enabled `--probe-03` in CI.
 
 ## [0.7.0] - 2026-12-18
 
