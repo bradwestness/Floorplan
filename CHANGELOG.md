@@ -7,14 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-18
+
 ### Added
-- Enforced spec-driven public method visibility (`stage: "export"`, after `capabilities`) on `## Behavior` types with type-aware overload matching, C# `partial` method definition/implementation resolution, and same-project consumer propagation blocking reliance on specs that fail `export` or `dependencies`.
-- Emitted deterministic replay `seed` in `witness` on failing example table rows (honoring optional `seed` columns and `--seed` overrides).
-- Implemented VerifiedMark Core §11 `## Tests` zero-argument test suite execution (`-> bool` / `-> unit`) and `## Expect Failure` negative test enforcement (validating canonical Section 12 stages and rejecting wrong stages, unexpected passes, and inconclusive solver outcomes).
-- Implemented VerifiedMark Core §8.2 `#### Case:` & spec-local `@file(...)` fixture execution (UTF-8 strings and raw `byte[]`) with structured `scenario` witnesses.
-- Implemented VerifiedMark Core §9.3 `## Topology` Mermaid `flowchart` parsing and `dependencies`-stage verification (closed-world parity, capability ceilings, and acyclicity).
-- Implemented VerifiedMark Core §9.2 `## Sequence` and `#### Sequence` Mermaid `sequenceDiagram` execution (participant resolution, ambiguous duplicate export rejection, call/return/stdout assertions, and `- Seed:`).
-- Enforced Core §12 pipeline short-circuiting (running `FsmVerifier` in the `proof` phase before concrete execution and short-circuiting `scenario`/`simulate` when `proof` or FSM fails), rejected unrecognized `## Limits` directives, added pure-C# `blake3:` sidecar digest verification and foreign `## Permissions` ceiling checks in `FederationVerifier`, and updated stale fallback version and `AGENTS.md` analyzer docs.
+- Enforced spec-driven public method visibility (`stage: "export"`, after `capabilities`) on `## Behavior` types with type-aware overload matching, C# `partial` method definition/implementation resolution, and same-project consumer propagation blocking reliance on specs that fail `export` or `dependencies` (#45).
+- Emitted deterministic replay `seed` in `witness` on failing example table rows (honoring optional `seed` columns and `--seed` overrides) (#45).
+- Implemented VerifiedMark Core §11 `## Tests` zero-argument test suite execution (`-> bool` / `-> unit`) and `## Expect Failure` negative test enforcement (validating canonical Section 12 stages and rejecting wrong stages, unexpected passes, and inconclusive solver outcomes) (#45).
+- Implemented VerifiedMark Core §8.2 `#### Case:` & spec-local `@file(...)` fixture execution (UTF-8 strings and raw `byte[]`) with structured `scenario` witnesses (#46).
+- Implemented VerifiedMark Core §9.3 `## Topology` Mermaid `flowchart` parsing and `dependencies`-stage verification (closed-world parity, capability ceilings, and acyclicity) (#46).
+- Implemented VerifiedMark Core §9.2 `## Sequence` and `#### Sequence` Mermaid `sequenceDiagram` execution (participant resolution, ambiguous duplicate export rejection, call/return/stdout assertions, and `- Seed:`) (#46).
+- Enforced Core §12 pipeline short-circuiting (running `FsmVerifier` in the `proof` phase before concrete execution and short-circuiting `scenario`/`simulate` when `proof` or FSM fails), rejected unrecognized `## Limits` directives, added pure-C# `blake3:` sidecar digest verification and foreign `## Permissions` ceiling checks in `FederationVerifier`, and updated stale fallback version and `AGENTS.md` analyzer docs (#46).
+
+### Changed
+- Pinned CI conformance and shared-execution checks to VerifiedMark `v0.2.4` (`a025b2b8`), running both default and `--wide` (`i64` > `2^53`) shared execution suites.
 
 ## [0.5.2] - 2026-12-18
 
