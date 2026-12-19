@@ -20,6 +20,19 @@ public static class SpecParser
     }
 
     /// <summary>
+    /// Extracts permissions, <c>Overflow</c> mode, constants, and <c>## Behavior</c> contracts
+    /// from a foreign-profile VerifiedMark specification without rejecting profile-specific sections.
+    /// </summary>
+    /// <param name="markdown">Raw Markdown specification content.</param>
+    /// <param name="fallbackName">Fallback logical name when no <c># &lt;name&gt;</c> heading is present.</param>
+    /// <returns>The parsed <see cref="FloorplanSpec"/> containing portable foreign metadata and contracts.</returns>
+    public static FloorplanSpec ParseForeignSpec(string markdown, string fallbackName)
+    {
+        ArgumentNullException.ThrowIfNull(markdown);
+        return ForeignSpecParser.Parse(markdown, fallbackName);
+    }
+
+    /// <summary>
     /// Parses the provided <c>*.cs.v.md</c> Markdown text.
     /// </summary>
     /// <param name="markdown">Raw Markdown specification content.</param>
@@ -112,7 +125,7 @@ public static class SpecParser
 
     private static bool HandleCodeFenceLine(SpecParseState state, string rawLine, string trimmed, int lineNumber)
     {
-        int backticks = CountLeadingBackticks(trimmed);
+        int backticks = SpecTextHelper.CountLeadingBackticks(trimmed);
         if (state.InCodeFence)
         {
             if (backticks >= state.OpeningFenceLength && backticks == trimmed.Length)
@@ -199,17 +212,6 @@ public static class SpecParser
         }
 
         state.EndCodeFence();
-    }
-
-    private static int CountLeadingBackticks(string line)
-    {
-        int count = 0;
-        while (count < line.Length && line[count] == '`')
-        {
-            count++;
-        }
-
-        return count;
     }
 
     private static void DispatchSectionLine(SpecParseState state, string trimmed, int lineNumber)
@@ -300,7 +302,7 @@ public static class SpecParser
         SpecDirectiveParser.TryParseContractBullet(state.CurrentFunction, trimmed, lineNumber);
     }
 
-    private static SpecFunctionBuilder ParseFunctionHeading(string heading, int lineNumber)
+    internal static SpecFunctionBuilder ParseFunctionHeading(string heading, int lineNumber)
     {
         string unwrapped = heading.Trim('`', ' ');
         int openParen = unwrapped.IndexOf('(', StringComparison.Ordinal);
@@ -398,8 +400,6 @@ public static class SpecParser
         return parts;
     }
 
-
-
     internal static bool TryStripBulletPrefix(string line, string keyword, out string remainder)
     {
         remainder = string.Empty;
@@ -417,8 +417,6 @@ public static class SpecParser
         remainder = afterDash[keyword.Length..].Trim();
         return remainder.Length > 0;
     }
-
-
 
     internal static bool TryUnwrapBackticks(string value, out string inner)
     {
@@ -461,7 +459,7 @@ public static class SpecParser
     {
         string[] cells = SpecTextHelper.SplitTableRow(trimmed);
 
-        if (cells.All(IsSeparatorCell))
+        if (cells.All(SpecTextHelper.IsSeparatorCell))
         {
             return;
         }
@@ -485,11 +483,5 @@ public static class SpecParser
         }
 
         builder.TableRows.Add(cells);
-    }
-
-    private static bool IsSeparatorCell(string cell)
-    {
-        string stripped = cell.Trim(':', ' ');
-        return stripped.Length > 0 && stripped.All(static ch => ch == '-');
     }
 }

@@ -132,10 +132,11 @@ Floorplan `v0.6.0` implements the full VerifiedMark Core `v0.2` (`v0.2.4`) verif
 
 - **Canonical Core §12 Gate Ordering & Short-Circuiting:** Runs verification stages strictly in canonical order — `dependencies` → `capabilities` → `export` → `proof` (including Mermaid FSMs) → `scenario` (example tables, `#### Case:` / `@file`, `## Sequence`, `## Tests`, `#### Scenario:`) → `simulate` — and short-circuits downstream proofs and execution whenever an upstream gate fails.
 - **`export` Visibility Gate:** Enforces spec-driven public method visibility on `## Behavior` types after `capabilities`, with type-aware overload matching, C# `partial` method definition/implementation resolution, and same-project consumer propagation blocking reliance on specs that fail `export` or `dependencies`.
-- **Example Replay Seeds & `#### Case:` / `@file(...)` Fixtures:** Emits deterministic replay `seed` values in `witness` on failing example rows (honoring optional `seed` columns and `--seed` overrides) and executes Core §8.2 `#### Case:` blocks with spec-local `@file(...)` fixtures (UTF-8 `string` and raw `byte[]` under `alloc`).
+- **Example Replay Seeds & `#### Case:` / `@file(...)` Fixtures:** Emits deterministic replay `seed` values in `witness` on failing example rows (honoring optional `seed` columns and `--seed` overrides) and executes Core §8.2 `#### Case:` blocks with spec-local `@file(...)` fixtures (UTF-8 `string` and read-only `byte[]`, `ReadOnlySpan<byte>`, and `ReadOnlyMemory<byte>` parameters under `- Only: pure`, while still forbidding array allocations, element mutations, and writable `Span<T>`/`Memory<T>` views under `pure`).
+- **Mutable Record & Class `## Invariants`:** Formally verifies `## Invariants` across `readonly record struct`, mutable `record struct`, `record class`, and `class` types with declared scalar fields/properties—assuming invariants on entry, lowering `with` expressions and field/property mutations (`=`, compound assignments, `++`/`--`), and proving invariants on exit and post-mutation while rejecting unknown fields, vacuous types, and mutable reference aliasing.
 - **Mermaid `## Topology` & `## Sequence` Verification:** Parses and verifies Core §9.3 `## Topology` Mermaid `flowchart` diagrams at the `dependencies` stage (closed-world parity, monotonic capability ceilings, and acyclicity) and executes Core §9.2 `## Sequence` / `#### Sequence` Mermaid `sequenceDiagram` scripts (participant resolution, duplicate export rejection, call/return/stdout assertions, and `- Seed:`).
 - **`## Tests` & `## Expect Failure` Suites:** Runs Core §11 zero-argument `## Tests` suites (`-> bool` / `-> unit`) and enforces `## Expect Failure` negative specifications against canonical Core §12 stages (rejecting wrong stages, unexpected passes, and inconclusive solver outcomes).
-- **BLAKE3 + SHA-256 Federation Receipts:** Validates `<spec>.verified.json` sidecar digests using both `sha256:` and pure-C# `blake3:` hashes alongside foreign `## Permissions` ceiling checks during cross-profile `## Imports` federation (`SPEC.md` §10.4).
+- **Cross-Profile Foreign Axiom Propagation & `--attestations <file>`:** Validates foreign `<spec>.verified.json` sidecars and orchestrator `--attestations <file>` receipt bundles (`[{"spec": ..., "report": ...}]`) with `sha256:` / pure-C# `blake3:` content digests, foreign `## Permissions` ceilings, and `## Limits` overflow compatibility, and propagates verified foreign `## Behavior` portable-type contracts (`Given` / `Returns` / `When`) as assume-guarantee Z3 axioms for C# consumers (proving foreign `Given` preconditions before assuming foreign postconditions, and failing closed at `dependencies` on missing, stale, or mismatched receipts).
 
 ---
 
@@ -158,21 +159,12 @@ Floorplan enforces canonical Core §12 gate ordering and short-circuiting
 `scenario` including examples, `#### Case:` / `@file`, `## Sequence`,
 `## Tests`, and `#### Scenario:` → `simulate`), emits deterministic replay
 seeds on failing example rows, verifies `## Topology` and `## Expect Failure`,
-and checks `sha256:`/`blake3:` sidecar digests and foreign `## Permissions`
-ceilings during federation.
-
-Remaining partial items:
-
-- **`byte[]` allocations:** Concrete `#### Case:` / `@file(...)` fixtures using
-  `byte[]` require `alloc` under `## Permissions`; `- Only: pure` specs remain
-  confined to pure value types and `string`.
-- **Mutable-type invariants:** Formal Z3 `## Invariants` enforcement covers
-  `readonly record struct` value types; non-`readonly record struct` mutable
-  invariants are not formally lowered.
-- **Cross-profile foreign axiom imports:** Cross-profile `## Imports`
-  federation validates verified `<spec>.verified.json` sidecar digests and
-  foreign `## Permissions` ceilings, but does not directly import foreign-language
-  contracts as SMT axioms.
+supports read-only byte-sequence parameters (`byte[]`, `ReadOnlySpan<byte>`,
+`ReadOnlyMemory<byte>`) under `- Only: pure` (forbidding allocations and
+mutations), verifies mutable `record struct`/`record class`/`class`
+`## Invariants`, and validates `sha256:`/`blake3:` sidecars and
+`--attestations <file>` bundles with cross-profile assume-guarantee axiom
+propagation during federation.
 
 See the [VerifiedMark conformance audit](https://github.com/bradwestness/verifiedmark/wiki/Reference-Implementations)
 for cross-profile evidence and status tracking.

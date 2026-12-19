@@ -50,6 +50,7 @@ internal static class CalleeOverloadMatcher
         ["Char"] = "char",
         ["string"] = "string",
         ["String"] = "string",
+        ["str"] = "string",
         ["byte[]"] = "byte[]",
         ["Byte[]"] = "byte[]",
         ["bytes"] = "byte[]",
@@ -81,7 +82,14 @@ internal static class CalleeOverloadMatcher
     public static bool TypeMatchesSpecName(string specTypeName, Type clrType)
     {
         string normSpec = NormalizeTypeName(specTypeName);
-        if (string.Equals(normSpec, NormalizeClrTypeName(clrType), StringComparison.OrdinalIgnoreCase))
+        string normClr = NormalizeClrTypeName(clrType);
+        if (string.Equals(normSpec, normClr, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (string.Equals(normSpec, "byte[]", StringComparison.OrdinalIgnoreCase)
+            && (clrType == typeof(ReadOnlySpan<byte>) || clrType == typeof(ReadOnlyMemory<byte>)))
         {
             return true;
         }
@@ -210,6 +218,13 @@ internal static class CalleeOverloadMatcher
 
         string unqualified = NormalizeSymbolName(csType);
         if (string.Equals(normSpec, unqualified, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (string.Equals(normSpec, "byte[]", StringComparison.OrdinalIgnoreCase)
+            && (string.Equals(unqualified, "ReadOnlySpan<byte>", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(unqualified, "ReadOnlyMemory<byte>", StringComparison.OrdinalIgnoreCase)))
         {
             return true;
         }

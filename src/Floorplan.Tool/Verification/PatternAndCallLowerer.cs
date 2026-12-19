@@ -81,6 +81,11 @@ internal static class PatternAndCallLowerer
             return DecimalRoundLowerer.Lower(invocation, lowerExpr);
         }
 
+        if (ForeignAxiomLowerer.TryLowerForeignCall(invocation, target, lowerExpr, context, pathCondition) is LoweredValue foreignCall)
+        {
+            return foreignCall;
+        }
+
         if (target.IsStatic && CoreDiscovery.IsPureFloorplanSpecType(target.ContainingType))
         {
             return CrossSpecCallInliner.InlineFloorplanCoreCall(invocation, target, lowerExpr, context, pathCondition);

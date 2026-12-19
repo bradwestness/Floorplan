@@ -21,7 +21,7 @@ internal static class StructSmtHelper
 {
     public static bool IsScalarizedType(ITypeSymbol type)
     {
-        return IsProvableReadOnlyStruct(type) || NullableSmtHelper.IsProvableNullable(type);
+        return IsProvableCompositeType(type) || NullableSmtHelper.IsProvableNullable(type);
     }
 
     public static bool IsProvableReadOnlyStruct(ITypeSymbol type)
@@ -37,6 +37,27 @@ internal static class StructSmtHelper
         }
 
         return named.SpecialType == SpecialType.None && named.TypeKind == TypeKind.Struct;
+    }
+
+    public static bool IsProvableCompositeType(ITypeSymbol type)
+    {
+        if (IsProvableReadOnlyStruct(type))
+        {
+            return true;
+        }
+
+        if (type is not INamedTypeSymbol named
+            || named.SpecialType != SpecialType.None
+            || named.IsStatic
+            || named.IsAbstract
+            || named.TypeKind is not (TypeKind.Struct or TypeKind.Class)
+            || named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T
+            || IsSystemNamespace(named.ContainingNamespace))
+        {
+            return false;
+        }
+
+        return TryCollectCompositeScalarMembers(named, out List<StructMemberInfo> members) && members.Count > 0;
     }
 
     public static int GetBitVecWidth(ITypeSymbol? type, OverflowMode overflowMode)
@@ -81,11 +102,21 @@ internal static class StructSmtHelper
             return NullableSmtHelper.GetNullableMembers(nullableNamed);
         }
 
-        if (!IsProvableReadOnlyStruct(type) || type is not INamedTypeSymbol named)
+        if (type is not INamedTypeSymbol named || !IsProvableCompositeType(named))
         {
             return [];
         }
 
+        if (IsProvableReadOnlyStruct(named))
+        {
+            return CollectReadOnlyStructMembers(named);
+        }
+
+        return TryCollectCompositeScalarMembers(named, out List<StructMemberInfo> members) ? members : [];
+    }
+
+    private static List<StructMemberInfo> CollectReadOnlyStructMembers(INamedTypeSymbol named)
+    {
         var members = new List<StructMemberInfo>();
         foreach (ISymbol member in named.GetMembers())
         {
@@ -112,6 +143,82 @@ internal static class StructSmtHelper
         return members;
     }
 
+    private static bool TryCollectCompositeScalarMembers(INamedTypeSymbol named, out List<StructMemberInfo> members)
+    {
+        members = [];
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var chain = new Stack<INamedTypeSymbol>();
+        for (INamedTypeSymbol? cur = named; cur is not null && cur.SpecialType == SpecialType.None; cur = cur.BaseType)
+        {
+            chain.Push(cur);
+        }
+
+        while (chain.Count > 0)
+        {
+            INamedTypeSymbol cur = chain.Pop();
+            foreach (ISymbol member in cur.GetMembers())
+            {
+                if (member.IsImplicitlyDeclared)
+                {
+                    continue;
+                }
+
+                if (member is IPropertySymbol { IsStatic: false, IsIndexer: false, GetMethod: not null } prop)
+                {
+                    if (!IsSupportedCompositeScalarMember(prop.Type))
+                    {
+                        return false;
+                    }
+
+                    if (seen.Add(prop.Name))
+                    {
+                        members.Add(new StructMemberInfo(prop.Name, prop.Type));
+                    }
+                }
+                else if (member is IFieldSymbol { IsStatic: false } field)
+                {
+                    if (!IsSupportedCompositeScalarMember(field.Type))
+                    {
+                        return false;
+                    }
+
+                    if (seen.Add(field.Name))
+                    {
+                        members.Add(new StructMemberInfo(field.Name, field.Type));
+                    }
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private static bool IsSupportedCompositeScalarMember(ITypeSymbol type)
+    {
+        return type.TypeKind == TypeKind.Enum
+            || type.SpecialType is SpecialType.System_Boolean
+                or SpecialType.System_Decimal
+                or SpecialType.System_String
+                or SpecialType.System_Char
+            || IsIntegerSpecialType(type.SpecialType);
+    }
+
+    private static bool IsSystemNamespace(INamespaceSymbol? ns)
+    {
+        if (ns is null || ns.IsGlobalNamespace)
+        {
+            return false;
+        }
+
+        INamespaceSymbol current = ns;
+        while (current.ContainingNamespace is { IsGlobalNamespace: false } parent)
+        {
+            current = parent;
+        }
+
+        return string.Equals(current.Name, "System", StringComparison.Ordinal);
+    }
+
     public static LoweredValue CreateParameterValue(string paramName, ITypeSymbol type)
     {
         if (!IsScalarizedType(type))
@@ -135,7 +242,7 @@ internal static class StructSmtHelper
             return NullableSmtHelper.CreateNullValue(type, overflowMode);
         }
 
-        if (IsProvableReadOnlyStruct(type))
+        if (IsProvableCompositeType(type))
         {
             ImmutableDictionary<string, string>.Builder fields = ImmutableDictionary.CreateBuilder<string, string>(StringComparer.Ordinal);
             foreach (StructMemberInfo member in GetScalarMembers(type))
@@ -159,6 +266,7 @@ internal static class StructSmtHelper
         {
             IDefaultValueOperation defOp when defOp.Type is not null => CreateDefaultValue(defOp.Type, overflowMode),
             IObjectCreationOperation creation => LowerObjectCreation(creation, op => lowerExprWithPath(op, pathCondition), overflowMode),
+            IWithOperation withOp => LowerWithExpression(withOp, op => lowerExprWithPath(op, pathCondition)),
             ITupleOperation tuple => LowerTuple(tuple, op => lowerExprWithPath(op, pathCondition)),
             ICoalesceOperation coalesce => NullableOpLowerer.LowerCoalesce(coalesce, lowerExprWithPath, pathCondition, overflowMode),
             ILiteralOperation lit when lit.ConstantValue.Value is null && lit.Type is { } litType && NullableSmtHelper.IsAnyNullableType(litType) =>
@@ -177,7 +285,7 @@ internal static class StructSmtHelper
             return nullableCreated;
         }
 
-        if (creation.Type is null || !IsProvableReadOnlyStruct(creation.Type))
+        if (creation.Type is null || !IsProvableCompositeType(creation.Type))
         {
             throw new NotSupportedException($"Object creation of '{creation.Type?.ToDisplayString()}' is not supported in SMT.");
         }
@@ -209,10 +317,40 @@ internal static class StructSmtHelper
         {
             foreach (IOperation init in creation.Initializer.Initializers)
             {
-                if (init is ISimpleAssignmentOperation { Target: IPropertyReferenceOperation propRef } assign)
+                if (init is ISimpleAssignmentOperation { Target: IPropertyReferenceOperation propRef } propAssign)
                 {
-                    fields[propRef.Property.Name] = lowerExpr(assign.Value).RequireScalar();
+                    fields[propRef.Property.Name] = lowerExpr(propAssign.Value).RequireScalar();
                 }
+                else if (init is ISimpleAssignmentOperation { Target: IFieldReferenceOperation fieldRef } fieldAssign)
+                {
+                    fields[fieldRef.Field.Name] = lowerExpr(fieldAssign.Value).RequireScalar();
+                }
+            }
+        }
+
+        return LoweredValue.FromStruct(fields.ToImmutable());
+    }
+
+    public static LoweredValue LowerWithExpression(
+        IWithOperation withOp,
+        Func<IOperation, LoweredValue> lowerExpr)
+    {
+        if (withOp.Type is null || !IsProvableCompositeType(withOp.Type))
+        {
+            throw new NotSupportedException($"'with' expression on '{withOp.Type?.ToDisplayString()}' is not supported in SMT.");
+        }
+
+        LoweredValue baseVal = lowerExpr(withOp.Operand);
+        ImmutableDictionary<string, string>.Builder fields = baseVal.Fields.ToBuilder();
+        foreach (IOperation init in withOp.Initializer.Initializers)
+        {
+            if (init is ISimpleAssignmentOperation { Target: IPropertyReferenceOperation propRef } propAssign)
+            {
+                fields[propRef.Property.Name] = lowerExpr(propAssign.Value).RequireScalar();
+            }
+            else if (init is ISimpleAssignmentOperation { Target: IFieldReferenceOperation fieldRef } fieldAssign)
+            {
+                fields[fieldRef.Field.Name] = lowerExpr(fieldAssign.Value).RequireScalar();
             }
         }
 

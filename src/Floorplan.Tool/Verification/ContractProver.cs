@@ -58,7 +58,8 @@ internal static class ContractProver
         IReadOnlyList<ResolvedInvariant>? invariants = null,
         IReadOnlyDictionary<string, FloorplanSpec>? workspaceSpecs = null,
         IReadOnlySet<string>? violatedTrees = null,
-        IReadOnlySet<string>? rejectedSpecPaths = null)
+        IReadOnlySet<string>? rejectedSpecPaths = null,
+        IReadOnlyList<VerifiedForeignImport>? foreignImports = null)
     {
         IReadOnlyDictionary<string, ContractExpr> effectiveConstants = constants ?? new Dictionary<string, ContractExpr>(StringComparer.Ordinal);
         IReadOnlyList<ResolvedInvariant> effectiveInvariants = invariants ?? [];
@@ -66,9 +67,9 @@ internal static class ContractProver
         IOperation? bodyOp = model.GetOperation(syntax);
         if (specFn.Contracts.Count == 0
             && overflowMode == OverflowMode.Unbounded
-            && !InvariantContractHelper.HasReturnInvariant(method.ReturnType, effectiveInvariants)
+            && !InvariantContractHelper.HasApplicableInvariant(method, effectiveInvariants)
             && !UsesNullableValueType(method, bodyOp)
-            && !CallsFloorplanSpec(bodyOp))
+            && !CallsFloorplanSpec(bodyOp, foreignImports is { Count: > 0 }))
         {
             return 0;
         }
@@ -79,13 +80,14 @@ internal static class ContractProver
             return 0;
         }
 
-        var context = new LoweringContext(
+        LoweringContext context = new LoweringContext(
             compilation,
             overflowMode,
             workspaceSpecs,
             violatedTrees,
             rejectedSpecPaths,
-            method.ContainingType);
+            method.ContainingType)
+            .WithProofScope(effectiveInvariants, effectiveConstants, foreignImports);
         context.ActiveCallStack.Add(method.OriginalDefinition);
         LoweredValue loweredBody;
         try
@@ -124,13 +126,28 @@ internal static class ContractProver
                     continue;
                 }
 
-                string query = SmtQueryBuilder.BuildQuery(specFn, method, loweredBody, overflowMode, preconditions, safety.AssertionSmt);
+                string query = SmtQueryBuilder.BuildQuery(
+                    specFn,
+                    method,
+                    loweredBody,
+                    overflowMode,
+                    preconditions,
+                    safety.AssertionSmt,
+                    context,
+                    safety.AvailableAxiomCount);
                 proved += EvaluateVerdict(solver.Check(query), specFileName, specFn.Name, safety.Description, issues, ref cachedCount);
             }
 
             foreach (string postcondition in postconditions)
             {
-                string query = SmtQueryBuilder.BuildQuery(specFn, method, loweredBody, overflowMode, preconditions, postcondition);
+                string query = SmtQueryBuilder.BuildQuery(
+                    specFn,
+                    method,
+                    loweredBody,
+                    overflowMode,
+                    preconditions,
+                    postcondition,
+                    context);
                 proved += EvaluateVerdict(solver.Check(query), specFileName, specFn.Name, $"postcondition: {postcondition}", issues, ref cachedCount);
             }
         }
@@ -200,7 +217,7 @@ internal static class ContractProver
         return false;
     }
 
-    private static bool CallsFloorplanSpec(IOperation? bodyOp)
+    private static bool CallsFloorplanSpec(IOperation? bodyOp, bool hasForeignImports)
     {
         if (bodyOp is null)
         {
@@ -211,7 +228,7 @@ internal static class ContractProver
         {
             if (op is IInvocationOperation inv
                 && inv.TargetMethod.IsStatic
-                && CoreDiscovery.IsPureFloorplanSpecType(inv.TargetMethod.ContainingType))
+                && (hasForeignImports || CoreDiscovery.IsPureFloorplanSpecType(inv.TargetMethod.ContainingType)))
             {
                 return true;
             }

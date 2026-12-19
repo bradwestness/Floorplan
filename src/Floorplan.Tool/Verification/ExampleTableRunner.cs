@@ -278,7 +278,7 @@ internal static class ExampleTableRunner
 
             bool returnNullable = ExampleValueParser.IsNullableParam(method.ReturnParameter);
             object? expected = ExampleValueParser.ParseValue(row[returnsCol], method.ReturnType, constants, returnNullable, specDirectory);
-            object? actual = method.Invoke(null, args);
+            object? actual = CaseFixtureRunner.InvokeStaticMethod(method, args);
 
             if (!CaseFixtureRunner.ValuesEqual(expected, actual))
             {

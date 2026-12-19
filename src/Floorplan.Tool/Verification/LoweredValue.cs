@@ -42,11 +42,26 @@ internal sealed record LoweredValue(
 }
 
 /// <summary>
-/// A checked arithmetic overflow or division-by-zero proof obligation collected during lowering.
+/// A checked arithmetic overflow, division-by-zero, or assume-guarantee proof obligation collected during lowering.
 /// </summary>
 /// <param name="Description">Human-readable description of the checked operation.</param>
 /// <param name="AssertionSmt">SMT-LIB2 boolean formula that must hold for all valid inputs.</param>
-internal sealed record SafetyObligation(string Description, string AssertionSmt);
+/// <param name="AvailableAxiomCount">Number of prior foreign call axioms in scope when this obligation must hold.</param>
+internal sealed record SafetyObligation(
+    string Description,
+    string AssertionSmt,
+    int AvailableAxiomCount = int.MaxValue);
+
+/// <summary>
+/// An assume-guarantee SMT axiom emitted for a verified cross-profile foreign function invocation.
+/// </summary>
+internal sealed record ForeignCallAxiom(
+    string SymbolName,
+    string Sort,
+    string FunctionKey,
+    bool IsPure,
+    IReadOnlyList<string> ArgumentTerms,
+    IReadOnlyList<string> Assertions);
 
 /// <summary>
 /// Shared lowering context for a single Z3 proof run (supporting cross-core inlining and checked overflow collection).
@@ -64,35 +79,68 @@ internal sealed class LoweringContext
             compilation,
             overflowMode,
             [],
+            [],
             new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default),
             workspaceSpecs,
             new Dictionary<string, FloorplanSpec?>(StringComparer.OrdinalIgnoreCase),
             violatedTrees,
             rejectedSpecPaths,
-            callerType)
+            callerType,
+            null,
+            null,
+            null)
     {
+    }
+
+    public LoweringContext WithProofScope(
+        IReadOnlyList<ResolvedInvariant>? invariants,
+        IReadOnlyDictionary<string, Floorplan.Verification.ContractExpr>? constants,
+        IReadOnlyList<VerifiedForeignImport>? foreignImports)
+    {
+        return new LoweringContext(
+            Compilation,
+            OverflowMode,
+            SafetyObligations,
+            ForeignAxioms,
+            ActiveCallStack,
+            WorkspaceSpecs,
+            _specCache,
+            ViolatedTrees,
+            RejectedSpecPaths,
+            CallerType,
+            invariants,
+            constants,
+            foreignImports);
     }
 
     private LoweringContext(
         Compilation compilation,
         OverflowMode overflowMode,
         List<SafetyObligation> safetyObligations,
+        List<ForeignCallAxiom> foreignAxioms,
         HashSet<IMethodSymbol> activeCallStack,
         IReadOnlyDictionary<string, FloorplanSpec>? workspaceSpecs,
         Dictionary<string, FloorplanSpec?> specCache,
         IReadOnlySet<string>? violatedTrees,
         IReadOnlySet<string>? rejectedSpecPaths,
-        INamedTypeSymbol? callerType)
+        INamedTypeSymbol? callerType,
+        IReadOnlyList<ResolvedInvariant>? invariants,
+        IReadOnlyDictionary<string, Floorplan.Verification.ContractExpr>? constants,
+        IReadOnlyList<VerifiedForeignImport>? foreignImports)
     {
         Compilation = compilation;
         OverflowMode = overflowMode;
         SafetyObligations = safetyObligations;
+        ForeignAxioms = foreignAxioms;
         ActiveCallStack = activeCallStack;
         WorkspaceSpecs = workspaceSpecs;
         _specCache = specCache;
         ViolatedTrees = violatedTrees;
         RejectedSpecPaths = rejectedSpecPaths;
         CallerType = callerType;
+        Invariants = invariants;
+        Constants = constants;
+        ForeignImports = foreignImports;
     }
 
     private readonly Dictionary<string, FloorplanSpec?> _specCache;
@@ -103,6 +151,8 @@ internal sealed class LoweringContext
 
     public List<SafetyObligation> SafetyObligations { get; }
 
+    public List<ForeignCallAxiom> ForeignAxioms { get; }
+
     public HashSet<IMethodSymbol> ActiveCallStack { get; }
 
     public IReadOnlyDictionary<string, FloorplanSpec>? WorkspaceSpecs { get; }
@@ -112,6 +162,12 @@ internal sealed class LoweringContext
     public IReadOnlySet<string>? RejectedSpecPaths { get; }
 
     public INamedTypeSymbol? CallerType { get; }
+
+    public IReadOnlyList<ResolvedInvariant>? Invariants { get; }
+
+    public IReadOnlyDictionary<string, Floorplan.Verification.ContractExpr>? Constants { get; }
+
+    public IReadOnlyList<VerifiedForeignImport>? ForeignImports { get; }
 
     public LoweringContext WithCompilation(Compilation compilation)
     {
@@ -124,12 +180,16 @@ internal sealed class LoweringContext
             compilation,
             OverflowMode,
             SafetyObligations,
+            ForeignAxioms,
             ActiveCallStack,
             WorkspaceSpecs,
             _specCache,
             ViolatedTrees,
             RejectedSpecPaths,
-            CallerType);
+            CallerType,
+            Invariants,
+            Constants,
+            ForeignImports);
     }
 
     public FloorplanSpec? TryResolveSpecForType(INamedTypeSymbol? type, string? sourceFilePath)

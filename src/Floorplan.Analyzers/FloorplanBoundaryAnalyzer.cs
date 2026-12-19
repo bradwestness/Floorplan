@@ -60,6 +60,18 @@ public sealed class FloorplanBoundaryAnalyzer : DiagnosticAnalyzer
             compilationContext.RegisterSymbolAction(
                 symbolContext => AnalyzeNamedType(symbolContext, index),
                 SymbolKind.NamedType);
+
+            compilationContext.RegisterOperationAction(
+                opContext => PureArrayMutationAnalyzer.AnalyzeOperation(opContext, index),
+                OperationKind.ArrayCreation,
+                OperationKind.CollectionExpression,
+                OperationKind.SimpleAssignment,
+                OperationKind.CompoundAssignment,
+                OperationKind.Increment,
+                OperationKind.Decrement,
+                OperationKind.Invocation,
+                OperationKind.ObjectCreation,
+                OperationKind.Argument);
         });
     }
 
@@ -83,6 +95,10 @@ public sealed class FloorplanBoundaryAnalyzer : DiagnosticAnalyzer
 
     private static void AnalyzePureSpecType(SymbolAnalysisContext context, INamedTypeSymbol type, Permissions.SpecPermissionIndex index)
     {
+        ImmutableHashSet<string>? invariantTypes = index.TryResolveForShell(type, out Permissions.SpecPermissionPolicy? policy, out _, out _)
+            ? policy?.InvariantTypes
+            : null;
+
         foreach (ISymbol member in type.GetMembers())
         {
             if (member.IsImplicitlyDeclared)
@@ -93,19 +109,23 @@ public sealed class FloorplanBoundaryAnalyzer : DiagnosticAnalyzer
             switch (member)
             {
                 case IFieldSymbol field:
-                    CheckPureFieldOrProperty(context, field, field.Type, index);
+                    CheckPureFieldOrProperty(context, field, field.Type, index, invariantTypes);
                     break;
                 case IPropertySymbol property:
-                    CheckPureFieldOrProperty(context, property, property.Type, index);
+                    CheckPureFieldOrProperty(context, property, property.Type, index, invariantTypes);
                     break;
                 case IMethodSymbol method:
-                    AnalyzePureMethod(context, method, index);
+                    AnalyzePureMethod(context, method, index, invariantTypes);
                     break;
             }
         }
     }
 
-    private static void AnalyzePureMethod(SymbolAnalysisContext context, IMethodSymbol method, Permissions.SpecPermissionIndex index)
+    private static void AnalyzePureMethod(
+        SymbolAnalysisContext context,
+        IMethodSymbol method,
+        Permissions.SpecPermissionIndex index,
+        ImmutableHashSet<string>? invariantTypes)
     {
         if (method.MethodKind is MethodKind.PropertyGet or MethodKind.PropertySet)
         {
@@ -116,7 +136,7 @@ public sealed class FloorplanBoundaryAnalyzer : DiagnosticAnalyzer
         {
             foreach (IParameterSymbol parameter in method.Parameters)
             {
-                if (!IsAllowedPureConstructorParameter(parameter.Type, index))
+                if (!IsAllowedPureConstructorParameter(parameter.Type, index, invariantTypes))
                 {
                     ReportDependencyViolation(context, parameter, method.ContainingType.Name, parameter.Type);
                 }
@@ -125,14 +145,14 @@ public sealed class FloorplanBoundaryAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        if (!IsProvableType(method.ReturnType, index, CreateVisitedSet()))
+        if (!IsProvableType(method.ReturnType, index, CreateVisitedSet(), invariantTypes))
         {
             ReportCoreTypeViolation(context, method, method.Name, method.ReturnType);
         }
 
         foreach (IParameterSymbol parameter in method.Parameters)
         {
-            if (!IsProvableType(parameter.Type, index, CreateVisitedSet()))
+            if (!IsByteArray(parameter.Type) && !IsProvableType(parameter.Type, index, CreateVisitedSet(), invariantTypes))
             {
                 ReportCoreTypeViolation(context, parameter, $"{method.Name}({parameter.Name})", parameter.Type);
             }
@@ -158,27 +178,35 @@ public sealed class FloorplanBoundaryAnalyzer : DiagnosticAnalyzer
         }
     }
 
-    private static void CheckPureFieldOrProperty(SymbolAnalysisContext context, ISymbol member, ITypeSymbol type, Permissions.SpecPermissionIndex index)
+    private static void CheckPureFieldOrProperty(
+        SymbolAnalysisContext context,
+        ISymbol member,
+        ITypeSymbol type,
+        Permissions.SpecPermissionIndex index,
+        ImmutableHashSet<string>? invariantTypes)
     {
-        if (!IsProvableType(type, index, CreateVisitedSet()))
+        if (!IsProvableType(type, index, CreateVisitedSet(), invariantTypes))
         {
             ReportCoreTypeViolation(context, member, member.Name, type);
         }
     }
 
-    private static bool IsAllowedPureConstructorParameter(ITypeSymbol type, Permissions.SpecPermissionIndex index)
+    private static bool IsAllowedPureConstructorParameter(
+        ITypeSymbol type,
+        Permissions.SpecPermissionIndex index,
+        ImmutableHashSet<string>? invariantTypes)
     {
         if (type is INamedTypeSymbol named && Permissions.SpecPermissionIndex.FindAttributedShellType(named) is not null)
         {
             return index.IsVerifiedPureSpec(named);
         }
 
-        return IsProvableType(type, index, CreateVisitedSet());
+        return IsProvableType(type, index, CreateVisitedSet(), invariantTypes);
     }
 
     private static bool IsAllowedCapabilityDependency(ITypeSymbol type, Permissions.SpecPermissionIndex index)
     {
-        if (IsProvableType(type, index, CreateVisitedSet()))
+        if (IsProvableType(type, index, CreateVisitedSet(), invariantTypes: null))
         {
             return true;
         }
@@ -194,7 +222,11 @@ public sealed class FloorplanBoundaryAnalyzer : DiagnosticAnalyzer
                 || HasAttribute(named, CapabilityAttributeName));
     }
 
-    private static bool IsProvableType(ITypeSymbol type, Permissions.SpecPermissionIndex index, HashSet<ITypeSymbol> visited)
+    private static bool IsProvableType(
+        ITypeSymbol type,
+        Permissions.SpecPermissionIndex index,
+        HashSet<ITypeSymbol> visited,
+        ImmutableHashSet<string>? invariantTypes)
     {
         if (ProvableSpecialTypes.Contains(type.SpecialType) || type.TypeKind == TypeKind.Enum)
         {
@@ -214,18 +246,27 @@ public sealed class FloorplanBoundaryAnalyzer : DiagnosticAnalyzer
         if (named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T
             && named.TypeArguments.Length == 1)
         {
-            return IsProvableType(named.TypeArguments[0], index, visited);
+            return IsProvableType(named.TypeArguments[0], index, visited, invariantTypes);
         }
 
-        if (IsReadOnlySpan(named) && named.TypeArguments.Length == 1)
+        if ((IsReadOnlySpan(named) || IsReadOnlyMemory(named)) && named.TypeArguments.Length == 1)
         {
-            return IsProvableType(named.TypeArguments[0], index, visited);
+            return IsProvableType(named.TypeArguments[0], index, visited, invariantTypes);
         }
 
-        return IsProvableReadOnlyStruct(named, index, visited);
+        if (IsProvableReadOnlyStruct(named, index, visited, invariantTypes))
+        {
+            return true;
+        }
+
+        return IsDeclaredInvariantComposite(named, index, visited, invariantTypes);
     }
 
-    private static bool IsProvableReadOnlyStruct(INamedTypeSymbol named, Permissions.SpecPermissionIndex index, HashSet<ITypeSymbol> visited)
+    private static bool IsProvableReadOnlyStruct(
+        INamedTypeSymbol named,
+        Permissions.SpecPermissionIndex index,
+        HashSet<ITypeSymbol> visited,
+        ImmutableHashSet<string>? invariantTypes)
     {
         if (!named.IsValueType || !named.IsReadOnly)
         {
@@ -239,7 +280,7 @@ public sealed class FloorplanBoundaryAnalyzer : DiagnosticAnalyzer
 
         foreach (ISymbol member in named.GetMembers())
         {
-            if (member is IFieldSymbol { IsStatic: false } field && !IsProvableType(field.Type, index, visited))
+            if (member is IFieldSymbol { IsStatic: false } field && !IsProvableType(field.Type, index, visited, invariantTypes))
             {
                 return false;
             }
@@ -248,11 +289,54 @@ public sealed class FloorplanBoundaryAnalyzer : DiagnosticAnalyzer
         return true;
     }
 
+    private static bool IsDeclaredInvariantComposite(
+        INamedTypeSymbol named,
+        Permissions.SpecPermissionIndex index,
+        HashSet<ITypeSymbol> visited,
+        ImmutableHashSet<string>? invariantTypes)
+    {
+        if (invariantTypes is null
+            || !invariantTypes.Contains(named.Name)
+            || named.IsStatic
+            || named.IsAbstract
+            || named.TypeKind is not (TypeKind.Struct or TypeKind.Class)
+            || !visited.Add(named))
+        {
+            return false;
+        }
+
+        bool sawAnyMember = false;
+        foreach (ISymbol member in named.GetMembers())
+        {
+            if (member is IFieldSymbol { IsStatic: false } field)
+            {
+                sawAnyMember = true;
+                if (!IsProvableType(field.Type, index, visited, invariantTypes))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return sawAnyMember;
+    }
+
+    private static bool IsByteArray(ITypeSymbol type)
+    {
+        return type is IArrayTypeSymbol { Rank: 1, ElementType.SpecialType: SpecialType.System_Byte };
+    }
+
     private static HashSet<ITypeSymbol> CreateVisitedSet() => new(SymbolEqualityComparer.Default);
 
     private static bool IsReadOnlySpan(INamedTypeSymbol named)
     {
         return named.Name == "ReadOnlySpan"
+            && named.ContainingNamespace?.ToDisplayString() == "System";
+    }
+
+    private static bool IsReadOnlyMemory(INamedTypeSymbol named)
+    {
+        return named.Name == "ReadOnlyMemory"
             && named.ContainingNamespace?.ToDisplayString() == "System";
     }
 

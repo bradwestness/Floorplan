@@ -15,10 +15,11 @@ internal static class CoreProofRunner
         string targetPath,
         Z3Solver solver,
         bool forceOverflowCheck = false,
-        CompletenessOptions completeness = default)
+        CompletenessOptions completeness = default,
+        string? attestationsPath = null)
     {
         OverflowMode? overflowOverride = forceOverflowCheck ? OverflowMode.Checked : null;
-        return VerifyTargetAsync(targetPath, solver, overflowOverride, completeness: completeness);
+        return VerifyTargetAsync(targetPath, solver, overflowOverride, completeness: completeness, attestationsPath: attestationsPath);
     }
 
     public static bool HasEligibleSpecs(string fullTarget) => SpecDiscovery.HasEligibleSpecs(fullTarget);
@@ -33,7 +34,8 @@ internal static class CoreProofRunner
         bool skipExamplesAndFsm = false,
         CompletenessOptions completeness = default,
         string? implementationPath = null,
-        ulong? seedOverride = null)
+        ulong? seedOverride = null,
+        string? attestationsPath = null)
     {
         string fullTarget = Path.GetFullPath(targetPath);
         if (!SpecDiscovery.TryResolveTargets(fullTarget, targetPath, out List<VerificationScope>? scopes, out VerifyReport? discoveryError))
@@ -52,6 +54,12 @@ internal static class CoreProofRunner
         }
 
         var totals = new VerificationTotals(functionFilter);
+        using ForeignAttestationStore? attestationStore = FederationVerifier.TryLoadAttestations(attestationsPath, totals.Issues);
+        if (attestationStore is null)
+        {
+            return new VerifyReport(false, 0, 0, 0, totals.Issues);
+        }
+
         ProjectVerificationPlan? plan = ProjectGraphLoader.BuildPlan(scopes, totals.Issues);
         if (plan is null)
         {
@@ -73,6 +81,7 @@ internal static class CoreProofRunner
                 skipExamplesAndFsm,
                 completeness,
                 completenessSession,
+                attestationStore,
                 totals)
                 .ConfigureAwait(false);
         }
@@ -109,6 +118,7 @@ internal static class CoreProofRunner
         bool skipExamplesAndFsm,
         CompletenessOptions completeness,
         CompletenessSession completenessSession,
+        ForeignAttestationStore attestationStore,
         VerificationTotals totals)
     {
         List<string> sourceFiles = SpecDiscovery.DiscoverProjectFiles(node.CompilationRoot, "*.cs");
@@ -146,7 +156,7 @@ internal static class CoreProofRunner
         }
 
         var rejectedSpecPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        FederationVerifier.RemoveUnresolvedImports(parsedSpecs, workspaceRoot, totals.Issues, rejectedSpecPaths);
+        FederationVerifier.RemoveUnresolvedImports(parsedSpecs, workspaceRoot, totals.Issues, rejectedSpecPaths, attestationStore);
 
         List<string> guardSpecFiles = SpecDiscovery.CollectGuardSpecFiles(scope.CompilationRoot, parsedSpecs);
         var generatorIssues = new List<VerifyIssue>();
@@ -203,6 +213,7 @@ internal static class CoreProofRunner
                 functionFilter,
                 skipExamplesAndFsm,
                 emittedCore,
+                attestationStore,
                 totals);
         }
 
@@ -249,6 +260,7 @@ internal static class CoreProofRunner
         IReadOnlySet<string>? functionFilter,
         bool skipExamplesAndFsm,
         EmittedCoreAssembly emittedCore,
+        ForeignAttestationStore attestationStore,
         VerificationTotals totals)
     {
         string specFileName = Path.GetFileName(specPath);
@@ -350,7 +362,8 @@ internal static class CoreProofRunner
             rejectedSpecPaths: rejectedSpecPaths,
             specPath: specPath,
             coreMap: coreMap,
-            shellMap: shellMap);
+            shellMap: shellMap,
+            foreignImports: attestationStore.GetVerifiedForeignImports(specPath));
     }
 
     private static void FinalizeScope(

@@ -150,7 +150,7 @@ internal static class ShellCapabilityCollector
     {
         bool parentIsRestricted = !string.Equals(parentPolicy.Mode, "deny", StringComparison.Ordinal);
 
-        if (index.TryResolveForShell(childShell, out SpecPermissionPolicy? childPolicy, out _, out _)
+        if (index.TryResolveForShell(childShell, out SpecPermissionPolicy? childPolicy, out string? childSpecPath, out _)
             && childPolicy is not null)
         {
             bool childIsAllowlisted = !string.Equals(childPolicy.Mode, "deny", StringComparison.Ordinal);
@@ -172,7 +172,7 @@ internal static class ShellCapabilityCollector
         }
         else if (parentIsRestricted)
         {
-            // Check direct injected dependencies on the unspecced child shell first
+            // Check direct injected dependencies on the unspecced/foreign child shell first
             int beforeCount = required.Count;
             var childMembers = new List<(ISymbol Site, ITypeSymbol Type)>();
             CollectShellMemberDependencyTypes(childShell, childMembers);
@@ -181,7 +181,7 @@ internal static class ShellCapabilityCollector
                 CollectFromType(memberType, index, parentPolicy, required, visitedTypes, visitedShells);
             }
 
-            if (required.Count == beforeCount)
+            if (required.Count == beforeCount && !SpecPermissionIndex.IsForeignSpecPath(childSpecPath?.Trim()))
             {
                 required.Add((
                     childShell.Name,

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Added `--attestations <file>` on `dotnet fp verify` accepting orchestrator receipt bundles (`[{"spec": ..., "report": ...}]`) alongside sibling `<spec>.verified.json` sidecars, and implemented cross-profile foreign `## Imports` assume-guarantee axiom propagation (verifying receipts, `sha256:`/`blake3:` digests, foreign `## Permissions` ceilings, and `## Limits` overflow compatibility, then discharging foreign `Given` preconditions before assuming foreign `Returns`/`When` contracts in Z3).
+- Extended formal Z3 `## Invariants` verification from `readonly record struct` to mutable `record struct`, `record class`, and `class` types with declared scalar fields/properties (lowering `with` expressions and field/property mutations, proving exit and post-mutation invariants, and rejecting unknown fields, vacuous types, and mutable reference aliasing).
+- Allowed read-only byte-sequence parameters (`ReadOnlySpan<byte>`, `ReadOnlyMemory<byte>`, and non-mutated `byte[]` parameters) including `@file(...)` fixtures under `- Only: pure` in `FP0003` / `FloorplanBoundaryAnalyzer` while continuing to forbid array allocations, array element mutations, and writable `Span<T>`/`Memory<T>` views under `pure`.
+
 ## [0.6.0] - 2026-12-18
 
 ### Added
