@@ -37,6 +37,7 @@
     "@context": "https://schema.org",
     "@type": "SoftwareSourceCode",
     "name": "Floorplan",
+    "version": "0.6.0",
     "url": "https://floorplan.westness.cc/",
     "image": "https://floorplan.westness.cc/og-image.png",
     "codeRepository": "https://github.com/bradwestness/Floorplan",
@@ -75,7 +76,8 @@
         <a href="api/">API Docs</a>
         <a href="https://github.com/bradwestness/Floorplan/wiki">Wiki</a>
         <a href="https://github.com/bradwestness/Floorplan/blob/main/ROADMAP.md">Roadmap</a>
-        <a href="https://www.nuget.org/packages/Floorplan/">NuGet</a>
+        <a href="https://www.nuget.org/packages/Floorplan.Tool">NuGet</a>
+        <a href="https://github.com/bradwestness/Floorplan/releases">Releases</a>
         <a href="https://github.com/bradwestness/Floorplan">GitHub</a>
         <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle studio lighting" title="Toggle daylight / night-lamp drafting studio">
           <svg class="icon-sun" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
@@ -184,12 +186,13 @@
               <div class="logo-mount">
                 <img class="hero-logo" src="assets/logo.png" alt="Floorplan Logo" width="120" height="120" />
               </div>
-              <p class="hero-kicker">VerifiedMark (.NET Profile) &middot; Roslyn Analyzers &middot; Z3 Proofs</p>
+              <p class="hero-kicker">Floorplan v0.6.0 &middot; VerifiedMark (verifiedmark-dotnet/0.2) &middot; Roslyn &middot; Z3 Proofs</p>
               <h1>Spec-driven formal verification for .NET</h1>
               <p class="epigraph">&ldquo;Review the floorplan, not the wiring.&rdquo;</p>
               <p class="subtitle">
-                Humans author concise <a href="https://verifiedmark.westness.cc/">VerifiedMark</a> (<code>*.cs.v.md</code>) specs declaring capabilities,
-                contracts, Mermaid state machines, and examples. AI coding agents implement <code>*.g.cs</code> cores, and
+                Humans author concise <a href="https://verifiedmark.westness.cc/">VerifiedMark</a> (<code>*.cs.v.md</code>,
+                <a href="https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md"><code>verifiedmark-dotnet/0.2</code></a>)
+                specs declaring capabilities, contracts, Mermaid state machines, topologies, sequences, and tests. AI coding agents implement <code>*.g.cs</code> cores, and
                 <strong>Roslyn + Z3</strong> verify every rule mechanically without leaving the .NET ecosystem.
               </p>
 
@@ -208,15 +211,31 @@
                   <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
                 </a>
                 <a class="btn btn-blueprint-secondary" href="https://github.com/bradwestness/Floorplan/wiki/Spec-Format">Spec Format</a>
+                <a class="btn btn-blueprint-secondary" href="https://github.com/bradwestness/Floorplan/wiki/Spec-Format#verifiedmark-conformance-status">Conformance Status</a>
                 <a class="btn btn-blueprint-secondary" href="https://github.com/bradwestness/Floorplan">View on GitHub</a>
+              </div>
+
+              <div class="package-links" aria-label="Packages and releases">
+                <span>Packages:</span>
+                <a href="https://www.nuget.org/packages/Floorplan.Tool">Floorplan.Tool (NuGet)</a>
+                <span aria-hidden="true">&middot;</span>
+                <a href="https://www.nuget.org/packages/Floorplan/">Floorplan (NuGet)</a>
+                <span aria-hidden="true">&middot;</span>
+                <a href="https://github.com/bradwestness/Floorplan/releases">GitHub Releases (v0.6.0)</a>
+                <span aria-hidden="true">&middot;</span>
+                <a href="https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md">verifiedmark-dotnet/0.2</a>
               </div>
             </div>
 
             <!-- Classic Architectural Title Block -->
             <div class="title-block" aria-label="Project specifications">
               <div class="tb-cell">
-                <span class="tb-label">Runtime</span>
-                <span class="tb-value">.NET 10 &amp; 11</span>
+                <span class="tb-label">Release &amp; Runtime</span>
+                <span class="tb-value"><a href="https://github.com/bradwestness/Floorplan/releases">v0.6.0</a> &middot; .NET 10 &amp; 11</span>
+              </div>
+              <div class="tb-cell">
+                <span class="tb-label">Profile &amp; Core</span>
+                <span class="tb-value"><a href="https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md">dotnet/0.2</a> (VM v0.2.4)</span>
               </div>
               <div class="tb-cell">
                 <span class="tb-label">Solver</span>
@@ -225,10 +244,6 @@
               <div class="tb-cell">
                 <span class="tb-label">Self-Verified</span>
                 <span class="tb-value">82 Z3 Proofs &middot; 110 Examples</span>
-              </div>
-              <div class="tb-cell">
-                <span class="tb-label">Core Deps</span>
-                <span class="tb-value">Zero Third-Party</span>
               </div>
             </div>
           </div>
@@ -271,24 +286,24 @@
             <article class="card">
               <div class="card-head">
                 <svg class="card-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><path d="M6 9v12"/></svg>
-                <h3>Mermaid <code>stateDiagram-v2</code> FSMs</h3>
+                <h3>Mermaid FSMs, Topology &amp; Sequence</h3>
               </div>
               <p>
-                Declare finite state machines in <code>## State Machine</code> and verify determinism, reachability,
-                dead-ends, 1-to-1 enum completeness, and exhaustive Z3 transition equivalence with enum-decoded
-                counterexamples.
+                Verify <code>## State Machine</code> determinism and Z3 transition equivalence, <code>## Topology</code>
+                <code>flowchart</code> dependency &amp; capability ceilings, and executable <code>## Sequence</code>
+                <code>sequenceDiagram</code> interaction scripts.
               </p>
             </article>
 
             <article class="card">
               <div class="card-head">
                 <svg class="card-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
-                <h3>Roslyn Boundary Analyzers</h3>
+                <h3>Roslyn Boundaries &amp; <code>export</code> Gate</h3>
               </div>
               <p>
-                <code>FP0001</code>&ndash;<code>FP0006</code> run on both hand-authored and <code>*.g.cs</code> files:
-                forbidding ambient clock/IO escapes (<code>DateTime.UtcNow</code>, <code>File</code>, <code>HttpClient</code>),
-                non-provable datatypes in pure specs, and undeclared SDK injection outside <code>[FloorplanCapability]</code>.
+                <code>FP0001</code>&ndash;<code>FP0006</code> and the Core &sect;12 <code>export</code> visibility gate
+                run across hand-authored and <code>*.g.cs</code> files: forbidding ambient clock/IO escapes,
+                undeclared public methods, and unapproved SDK injection outside <code>[FloorplanCapability]</code>.
               </p>
             </article>
 
@@ -307,24 +322,25 @@
             <article class="card">
               <div class="card-head">
                 <svg class="card-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>
-                <h3>Disk Proof Cache &amp; Zero-Config Z3</h3>
+                <h3>Proof Cache, Federation &amp; Z3</h3>
               </div>
               <p>
-                SHA-256 content-addressed proofs persist in <code>.floorplan-cache/</code> across runs, and
-                <code>dotnet fp</code> automatically provisions pinned, SHA-256-verified Z3 binaries across
-                Linux, macOS, and Windows (x64 &amp; ARM64).
+                SHA-256 content-addressed proofs persist in <code>.floorplan-cache/</code>, cross-profile federation
+                validates <code>sha256:</code> &amp; <code>blake3:</code> sidecar receipts, and <code>dotnet fp</code>
+                auto-provisions pinned Z3 binaries across Linux, macOS, and Windows.
               </p>
             </article>
 
             <article class="card">
               <div class="card-head">
                 <svg class="card-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h18v18H3z"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/></svg>
-                <h3>Generated Guards, xUnit Facts &amp; IDE Nesting</h3>
+                <h3>Guards, <code>## Tests</code>, <code>@file</code> &amp; Nesting</h3>
               </div>
               <p>
-                <code>Floorplan.Analyzers</code> source-generates checked <code>Given</code> boundary guards
-                (<code>*.Guards.g.cs</code>) and native xUnit <code>[Fact]</code> tests from Markdown tables, while
-                auto-nesting <code>*.g.cs</code> under <code>*.cs.v.md</code> in Visual Studio, Rider, and VS Code.
+                <code>Floorplan.Analyzers</code> generates <code>Given</code> guards (<code>*.Guards.g.cs</code>) and
+                xUnit <code>[Fact]</code> suites while <code>dotnet fp verify</code> runs <code>## Tests</code>,
+                <code>## Expect Failure</code>, <code>#### Case:</code> / <code>@file</code> fixtures, and
+                Faultline <code>#### Simulate</code> sweeps.
               </p>
             </article>
           </div>
@@ -344,8 +360,9 @@
           </h2>
           <p class="desk-lead">
             Humans review the <a href="https://github.com/bradwestness/Floorplan/wiki/Spec-Format">VerifiedMark <code>*.cs.v.md</code></a> spec
-            (<code>verifiedmark-dotnet/0.2</code>); agents maintain the nested, collapsed <code>*.g.cs</code> implementation.
-            <code>dotnet fp verify</code> proves every contract in Z3 and executes every table row.
+            (<a href="https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md"><code>verifiedmark-dotnet/0.2</code></a>); agents maintain the nested, collapsed <code>*.g.cs</code> implementation.
+            <code>dotnet fp verify</code> enforces Core &sect;12 gates, proves every contract in Z3, and executes every example row.
+            See <a href="https://github.com/bradwestness/Floorplan/wiki/Spec-Format#verifiedmark-conformance-status">Floorplan&rsquo;s conformance status</a>.
           </p>
         </div>
 
@@ -441,30 +458,51 @@ dotnet fp verify ./src --json</code></pre>
 
           <aside class="callout-note">
             <p>
-              <strong>Built on <a href="https://verifiedmark.westness.cc/">VerifiedMark</a> (<code>verifiedmark-dotnet/0.2</code>):</strong>
-              Floorplan shares its open spec standard with <a href="https://terrane.westness.cc/"><strong>Terrane</strong></a>
+              <strong>Built on <a href="https://verifiedmark.westness.cc/">VerifiedMark</a> <code>v0.2.4</code>
+              (<a href="https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md"><code>verifiedmark-dotnet/0.2</code></a>):</strong>
+              Floorplan <code>v0.6.0</code> implements the canonical .NET profile (see
+              <a href="https://github.com/bradwestness/Floorplan/wiki/Spec-Format#verifiedmark-conformance-status">conformance status</a>)
               and pairs naturally with <a href="https://ferrous.westness.cc/"><strong>Ferrous</strong></a> (<code>dotnet fe</code>,
               Rust-inspired safety analyzers &amp; unions) and <a href="https://faultline.westness.cc/"><strong>Faultline</strong></a>
               (<code>dotnet fl</code>, deterministic simulation testing).
             </p>
+            <p class="callout-ecosystem">
+              <strong>VerifiedMark Ecosystem (6 Canonical Verifiers):</strong>
+              <a href="https://terrane.westness.cc/"><strong>Terrane</strong></a> (Wasm) &middot;
+              <a href="https://floorplan.westness.cc/"><strong>Floorplan</strong></a> (.NET) &middot;
+              <a href="https://plimsoll.westness.cc/"><strong>Plimsoll</strong></a> (Rust) &middot;
+              <a href="https://antivenin.westness.cc/"><strong>Antivenin</strong></a> (Python) &middot;
+              <a href="https://storeypole.westness.cc/"><strong>Storeypole</strong></a> (Go) &middot;
+              <a href="https://portafilter.westness.cc/"><strong>Portafilter</strong></a> (JS/TS) &middot;
+              <a href="https://verifiedmark.westness.cc/">VerifiedMark Standard</a>
+            </p>
             <p class="callout-links">
+              <a class="inline-link" href="https://www.nuget.org/packages/Floorplan.Tool">
+                <span>Floorplan.Tool (NuGet)</span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </a>
+              <a class="inline-link" href="https://www.nuget.org/packages/Floorplan/">
+                <span>Floorplan (NuGet)</span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </a>
+              <a class="inline-link" href="https://github.com/bradwestness/Floorplan/releases">
+                <span>GitHub Releases (v0.6.0)</span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </a>
+              <a class="inline-link" href="https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md">
+                <span>Canonical .NET Profile</span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </a>
+              <a class="inline-link" href="https://github.com/bradwestness/Floorplan/wiki/Spec-Format#verifiedmark-conformance-status">
+                <span>Conformance Status</span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </a>
               <a class="inline-link" href="examples/musicstore/">
-                <span>Live MusicStore API &amp; Spec Docs</span>
+                <span>Live MusicStore Docs</span>
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
               </a>
-              &nbsp;&middot;&nbsp;
               <a class="inline-link" href="https://github.com/bradwestness/Floorplan/wiki/MusicStore-Case-Study">
-                <span>Read MusicStore Case Study</span>
-                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-              </a>
-              &nbsp;&middot;&nbsp;
-              <a class="inline-link" href="https://github.com/bradwestness/Floorplan/tree/main/samples/MusicStore">
-                <span>Explore MusicStore Sample</span>
-                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-              </a>
-              &nbsp;&middot;&nbsp;
-              <a class="inline-link" href="https://github.com/bradwestness/Floorplan/blob/main/ROADMAP.md">
-                <span>View Roadmap</span>
+                <span>MusicStore Case Study</span>
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
               </a>
             </p>
@@ -475,16 +513,35 @@ dotnet fp verify ./src --json</code></pre>
   </main>
 
   <footer class="footer">
-    <div class="container footer-inner">
-      <span>MIT Licensed &middot; Built for .NET 10 &amp; .NET 11 &middot; by <a href="https://westness.cc">Brad Westness</a></span>
-      <span>
-        <a href="api/">API Docs</a> &middot;
-        <a href="examples/musicstore/">MusicStore Docs</a> &middot;
-        <a href="https://github.com/bradwestness/Floorplan/wiki">Wiki</a> &middot;
-        <a href="https://verifiedmark.westness.cc/">VerifiedMark</a> &middot;
-        <a href="https://github.com/bradwestness/Floorplan/blob/main/CHANGELOG.md">Changelog</a> &middot;
-        <a href="https://github.com/bradwestness/Floorplan">GitHub</a>
-      </span>
+    <div class="container">
+      <div class="footer-inner">
+        <span>Floorplan v0.6.0 &middot; MIT Licensed &middot; .NET 10 &amp; 11 &middot; by <a href="https://westness.cc">Brad Westness</a></span>
+        <span>
+          <a href="api/">API Docs</a> &middot;
+          <a href="examples/musicstore/">MusicStore Docs</a> &middot;
+          <a href="https://github.com/bradwestness/Floorplan/wiki">Wiki</a> &middot;
+          <a href="https://www.nuget.org/packages/Floorplan.Tool">Floorplan.Tool</a> &middot;
+          <a href="https://www.nuget.org/packages/Floorplan/">Floorplan NuGet</a> &middot;
+          <a href="https://github.com/bradwestness/Floorplan/releases">Releases</a> &middot;
+          <a href="https://github.com/bradwestness/Floorplan/blob/main/CHANGELOG.md">Changelog</a> &middot;
+          <a href="https://github.com/bradwestness/Floorplan">GitHub</a>
+        </span>
+      </div>
+      <div class="footer-ecosystem" aria-label="VerifiedMark ecosystem">
+        <span>
+          <a href="https://verifiedmark.westness.cc/">VerifiedMark</a> (<code>v0.2.4</code>) &middot;
+          <a href="https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md"><code>verifiedmark-dotnet/0.2</code></a> &middot;
+          <a href="https://github.com/bradwestness/Floorplan/wiki/Spec-Format#verifiedmark-conformance-status">Conformance</a>
+        </span>
+        <span>
+          <a href="https://terrane.westness.cc/">Terrane</a> (Wasm) &middot;
+          <a href="https://floorplan.westness.cc/">Floorplan</a> (.NET) &middot;
+          <a href="https://plimsoll.westness.cc/">Plimsoll</a> (Rust) &middot;
+          <a href="https://antivenin.westness.cc/">Antivenin</a> (Python) &middot;
+          <a href="https://storeypole.westness.cc/">Storeypole</a> (Go) &middot;
+          <a href="https://portafilter.westness.cc/">Portafilter</a> (JS/TS)
+        </span>
+      </div>
     </div>
   </footer>
 

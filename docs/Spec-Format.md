@@ -1,9 +1,9 @@
 # Spec Format (`*.cs.v.md`) & VerifiedMark Conformance
 
-Floorplan specifications are standard CommonMark files ending in `.cs.v.md` that implement the open **[VerifiedMark](https://verifiedmark.westness.cc/)** specification format:
+Floorplan `v0.6.0` ([`Floorplan.Tool`](https://www.nuget.org/packages/Floorplan.Tool) on NuGet · [`Floorplan`](https://www.nuget.org/packages/Floorplan/) · [Releases](https://github.com/bradwestness/Floorplan/releases)) verifies standard CommonMark files ending in `.cs.v.md` that implement the open **[VerifiedMark](https://verifiedmark.westness.cc/)** specification format (pinned to `v0.2.4`):
 
-- **[VerifiedMark Core `v0.2`](https://github.com/bradwestness/verifiedmark/blob/main/SPEC.md)** — `## Constants`, `## Invariants`, `## Implements`, `## Bindings`, `## Imports`, `## State Machine` / `#### State Machine`, `#### Fuzz`, `#### Case:`, `#### Scenario:`, `#### Simulate`, `## Sequence:`, `## Interface`, `## Tests`, `## Expect Failure`
-- **[VerifiedMark .NET / C# Profile (`verifiedmark-dotnet/0.2`)](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md)** — canonical `*.cs.v.md` grammar, .NET type-to-SMT mappings (`int`, `long`, `decimal`, `string`, `char`, `enum`, `readonly record struct`), path-sensitive `Overflow: checked` semantics, and C# state-machine verification signatures
+- **[VerifiedMark Core `v0.2`](https://github.com/bradwestness/verifiedmark/blob/main/SPEC.md)** — `## Constants`, `## Invariants`, `## Implements`, `## Bindings`, `## Imports`, `## State Machine` / `#### State Machine`, `## Topology`, `## Sequence` / `#### Sequence`, `#### Fuzz`, `#### Case:` / `@file`, `#### Scenario:`, `#### Simulate`, `## Interface`, `## Tests`, `## Expect Failure`
+- **[VerifiedMark .NET / C# Profile (`verifiedmark-dotnet/0.2`)](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md)** — canonical `*.cs.v.md` grammar, .NET type-to-SMT mappings (`int`, `long`, `decimal`, `string`, `char`, `enum`, `readonly record struct`, `Nullable<T>`), path-sensitive `Overflow: checked` semantics, and C# state-machine verification signatures
 
 Rather than repeating the tool-agnostic standard here, defer to [`verifiedmark-dotnet/0.2`](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md) for normative syntax and SMT semantics. This page gives a quick Floorplan authoring example and documents **Floorplan's .NET bindings, Roslyn analyzers, IDE nesting, proof caching, and `dotnet fp` tooling**.
 
@@ -126,9 +126,22 @@ All generated and agent-authored Floorplan implementations use the `*.g.cs` (or 
 
 ---
 
+## Core 0.2 Pipeline Gates and Verification Features
+
+Floorplan `v0.6.0` implements the full VerifiedMark Core `v0.2` (`v0.2.4`) verification pipeline inside `dotnet fp verify` ([`Floorplan.Tool`](https://www.nuget.org/packages/Floorplan.Tool)):
+
+- **Canonical Core §12 Gate Ordering & Short-Circuiting:** Runs verification stages strictly in canonical order — `dependencies` → `capabilities` → `export` → `proof` (including Mermaid FSMs) → `scenario` (example tables, `#### Case:` / `@file`, `## Sequence`, `## Tests`, `#### Scenario:`) → `simulate` — and short-circuits downstream proofs and execution whenever an upstream gate fails.
+- **`export` Visibility Gate:** Enforces spec-driven public method visibility on `## Behavior` types after `capabilities`, with type-aware overload matching, C# `partial` method definition/implementation resolution, and same-project consumer propagation blocking reliance on specs that fail `export` or `dependencies`.
+- **Example Replay Seeds & `#### Case:` / `@file(...)` Fixtures:** Emits deterministic replay `seed` values in `witness` on failing example rows (honoring optional `seed` columns and `--seed` overrides) and executes Core §8.2 `#### Case:` blocks with spec-local `@file(...)` fixtures (UTF-8 `string` and raw `byte[]` under `alloc`).
+- **Mermaid `## Topology` & `## Sequence` Verification:** Parses and verifies Core §9.3 `## Topology` Mermaid `flowchart` diagrams at the `dependencies` stage (closed-world parity, monotonic capability ceilings, and acyclicity) and executes Core §9.2 `## Sequence` / `#### Sequence` Mermaid `sequenceDiagram` scripts (participant resolution, duplicate export rejection, call/return/stdout assertions, and `- Seed:`).
+- **`## Tests` & `## Expect Failure` Suites:** Runs Core §11 zero-argument `## Tests` suites (`-> bool` / `-> unit`) and enforces `## Expect Failure` negative specifications against canonical Core §12 stages (rejecting wrong stages, unexpected passes, and inconclusive solver outcomes).
+- **BLAKE3 + SHA-256 Federation Receipts:** Validates `<spec>.verified.json` sidecar digests using both `sha256:` and pure-C# `blake3:` hashes alongside foreign `## Permissions` ceiling checks during cross-profile `## Imports` federation (`SPEC.md` §10.4).
+
+---
+
 ## VerifiedMark Conformance Status
 
-Floorplan targets `verifiedmark-core/0.2`, `verifiedmark-dotnet/0.2`,
+Floorplan `v0.6.0` ([`Floorplan.Tool`](https://www.nuget.org/packages/Floorplan.Tool) on NuGet) targets `verifiedmark-core/0.2`, [`verifiedmark-dotnet/0.2`](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md),
 `verifiedmark-report/0.2`, `verifiedmark-ast/0.2`, and
 `verifiedmark-oracle-mcp/0.2`, pinned in CI to VerifiedMark `v0.2.4`
 (`a025b2b8`).

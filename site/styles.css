@@ -643,6 +643,42 @@ a:hover {
   color: #ffffff;
 }
 
+.tb-value a {
+  color: #ffffff;
+  text-decoration: underline;
+  text-decoration-color: rgba(194, 230, 255, 0.55);
+  text-underline-offset: 2px;
+}
+
+.tb-value a:hover {
+  color: #d8f0ff;
+  text-decoration-color: #ffffff;
+}
+
+.package-links {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px 14px;
+  font-size: 0.86rem;
+  color: #bfe4ff;
+}
+
+.package-links a {
+  color: #ffffff;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.45);
+  text-underline-offset: 2px;
+}
+
+.package-links a:hover {
+  color: #d8f0ff;
+  text-decoration-color: #ffffff;
+}
+
 @media (max-width: 760px) {
   .sheet-frame { padding: 30px 18px 20px; }
   .title-block { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -948,9 +984,17 @@ code {
 }
 
 .callout-links {
-  display: inline-flex;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  flex-shrink: 0;
+  gap: 8px 16px;
+  width: 100%;
+}
+
+.callout-ecosystem {
+  width: 100%;
+  padding-top: 8px;
+  border-top: 1px dashed var(--vellum-card-border);
 }
 
 .inline-link {
@@ -997,6 +1041,21 @@ code {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 12px;
+}
+
+.footer-ecosystem {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 0.84rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+[data-theme="light"] .footer-ecosystem {
+  border-top-color: rgba(68, 42, 18, 0.16);
 }
 
 @media (max-width: 640px) {
