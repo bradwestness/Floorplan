@@ -38,7 +38,8 @@ internal static class SpecCoreVerifier
         IReadOnlySet<string>? rejectedSpecPaths = null,
         string? specPath = null,
         IReadOnlyDictionary<string, CoreBinding>? coreMap = null,
-        IReadOnlyDictionary<string, List<INamedTypeSymbol>>? shellMap = null)
+        IReadOnlyDictionary<string, List<INamedTypeSymbol>>? shellMap = null,
+        IReadOnlyList<VerifiedForeignImport>? foreignImports = null)
     {
         if (functionFilter is { Count: > 0 } && !HasAnyMatchingFunction(spec.Functions, functionFilter))
         {
@@ -86,6 +87,7 @@ internal static class SpecCoreVerifier
             workspaceSpecs,
             violatedTrees,
             rejectedSpecPaths,
+            foreignImports,
             issues,
             ref proved,
             ref cached,
@@ -132,6 +134,7 @@ internal static class SpecCoreVerifier
         IReadOnlyDictionary<string, FloorplanSpec>? workspaceSpecs,
         IReadOnlySet<string>? violatedTrees,
         IReadOnlySet<string>? rejectedSpecPaths,
+        IReadOnlyList<VerifiedForeignImport>? foreignImports,
         List<VerifyIssue> issues,
         ref int proved,
         ref int cached,
@@ -187,7 +190,8 @@ internal static class SpecCoreVerifier
                 invariants,
                 workspaceSpecs,
                 violatedTrees,
-                rejectedSpecPaths);
+                rejectedSpecPaths,
+                foreignImports);
         }
 
         if (!skipExamplesAndFsm && spec.StateMachines.Count > 0)

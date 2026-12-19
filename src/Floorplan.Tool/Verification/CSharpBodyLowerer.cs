@@ -22,19 +22,19 @@ internal static class CSharpBodyLowerer
 
         if (bodyOperation is IBlockOperation block)
         {
-            return LowerStatements(block.Operations, 0, env, context, pathCondition);
+            return LowerStatements(method, block.Operations, 0, env, context, pathCondition);
         }
 
         if (bodyOperation is IMethodBodyOperation methodBody)
         {
             if (methodBody.BlockBody is not null)
             {
-                return LowerStatements(methodBody.BlockBody.Operations, 0, env, context, pathCondition);
+                return LowerStatements(method, methodBody.BlockBody.Operations, 0, env, context, pathCondition);
             }
 
             if (methodBody.ExpressionBody is not null)
             {
-                return LowerStatements(methodBody.ExpressionBody.Operations, 0, env, context, pathCondition);
+                return LowerStatements(method, methodBody.ExpressionBody.Operations, 0, env, context, pathCondition);
             }
         }
 
@@ -54,6 +54,7 @@ internal static class CSharpBodyLowerer
     }
 
     private static LoweredValue LowerStatements(
+        IMethodSymbol method,
         ImmutableArray<IOperation> statements,
         int index,
         ImmutableDictionary<string, LoweredValue> env,
@@ -62,29 +63,47 @@ internal static class CSharpBodyLowerer
     {
         if (index >= statements.Length)
         {
+            if (method.ReturnsVoid)
+            {
+                MemberMutationLowerer.EmitPostMutationParameterInvariants(method, env, context, pathCondition);
+                return LoweredValue.FromScalar("0");
+            }
+
             throw new NotSupportedException("Verified method path reached end of block without returning a value.");
         }
 
         IOperation current = statements[index];
 
+        if (MemberMutationLowerer.TryApplyMutationStatement(
+            current,
+            env,
+            (op, e, p) => LowerExpression(op, e, context, p),
+            context,
+            pathCondition,
+            out ImmutableDictionary<string, LoweredValue> mutatedEnv))
+        {
+            return LowerStatements(method, statements, index + 1, mutatedEnv, context, pathCondition);
+        }
+
         switch (current)
         {
             case IReturnOperation ret when ret.ReturnedValue is not null:
+                MemberMutationLowerer.EmitPostMutationParameterInvariants(method, env, context, pathCondition);
                 return LowerExpression(ret.ReturnedValue, env, context, pathCondition);
+
+            case IReturnOperation when method.ReturnsVoid:
+                MemberMutationLowerer.EmitPostMutationParameterInvariants(method, env, context, pathCondition);
+                return LoweredValue.FromScalar("0");
 
             case IVariableDeclarationGroupOperation declGroup:
                 ImmutableDictionary<string, LoweredValue> nextEnv = ApplyDeclarations(declGroup, env, context, pathCondition);
-                return LowerStatements(statements, index + 1, nextEnv, context, pathCondition);
-
-            case IExpressionStatementOperation { Operation: ISimpleAssignmentOperation assign }:
-                ImmutableDictionary<string, LoweredValue> assignedEnv = ApplyAssignment(assign, env, context, pathCondition);
-                return LowerStatements(statements, index + 1, assignedEnv, context, pathCondition);
+                return LowerStatements(method, statements, index + 1, nextEnv, context, pathCondition);
 
             case IConditionalOperation conditional:
-                return LowerConditionalStatement(conditional, statements, index + 1, env, context, pathCondition);
+                return LowerConditionalStatement(method, conditional, statements, index + 1, env, context, pathCondition);
 
             case IBlockOperation nestedBlock:
-                return LowerSequenceWithContinuation(nestedBlock.Operations, statements, index + 1, env, context, pathCondition);
+                return LowerSequenceWithContinuation(method, nestedBlock.Operations, statements, index + 1, env, context, pathCondition);
 
             default:
                 throw new NotSupportedException($"Statement kind '{current.Kind}' is not yet supported by the Floorplan Z3 lowerer.");
@@ -92,6 +111,7 @@ internal static class CSharpBodyLowerer
     }
 
     private static LoweredValue LowerConditionalStatement(
+        IMethodSymbol method,
         IConditionalOperation conditional,
         ImmutableArray<IOperation> outerStatements,
         int nextIndex,
@@ -110,15 +130,16 @@ internal static class CSharpBodyLowerer
         string truePath = ScalarOpLowerer.ConjoinPath(pathCondition, condition);
         string falsePath = ScalarOpLowerer.ConjoinPath(pathCondition, $"(not {condition})");
 
-        LoweredValue whenTrue = LowerBranch(conditional.WhenTrue, outerStatements, nextIndex, trueEnv, context, truePath);
+        LoweredValue whenTrue = LowerBranch(method, conditional.WhenTrue, outerStatements, nextIndex, trueEnv, context, truePath);
         LoweredValue whenFalse = conditional.WhenFalse is not null
-            ? LowerBranch(conditional.WhenFalse, outerStatements, nextIndex, falseEnv, context, falsePath)
-            : LowerStatements(outerStatements, nextIndex, falseEnv, context, falsePath);
+            ? LowerBranch(method, conditional.WhenFalse, outerStatements, nextIndex, falseEnv, context, falsePath)
+            : LowerStatements(method, outerStatements, nextIndex, falseEnv, context, falsePath);
 
         return StructSmtHelper.MergeConditional(condition, whenTrue, whenFalse);
     }
 
     private static LoweredValue LowerBranch(
+        IMethodSymbol method,
         IOperation branch,
         ImmutableArray<IOperation> continuation,
         int nextIndex,
@@ -130,10 +151,11 @@ internal static class CSharpBodyLowerer
             ? block.Operations
             : ImmutableArray.Create(branch);
 
-        return LowerSequenceWithContinuation(branchOps, continuation, nextIndex, env, context, pathCondition);
+        return LowerSequenceWithContinuation(method, branchOps, continuation, nextIndex, env, context, pathCondition);
     }
 
     private static LoweredValue LowerSequenceWithContinuation(
+        IMethodSymbol method,
         ImmutableArray<IOperation> prefix,
         ImmutableArray<IOperation> continuation,
         int continuationStart,
@@ -149,7 +171,7 @@ internal static class CSharpBodyLowerer
             combined.Add(continuation[i]);
         }
 
-        return LowerStatements(combined.MoveToImmutable(), 0, env, context, pathCondition);
+        return LowerStatements(method, combined.MoveToImmutable(), 0, env, context, pathCondition);
     }
 
     private static ImmutableDictionary<string, LoweredValue> ApplyDeclarations(
@@ -169,25 +191,12 @@ internal static class CSharpBodyLowerer
                     throw new NotSupportedException($"Local variable '{declarator.Symbol.Name}' must be initialized in a verified core.");
                 }
 
+                MemberMutationLowerer.RejectMutableReferenceAlias(initValue, declarator.Symbol.Type, declarator.Symbol.Name);
                 updated = updated.SetItem(declarator.Symbol.Name, LowerExpression(initValue, updated, context, pathCondition));
             }
         }
 
         return updated;
-    }
-
-    private static ImmutableDictionary<string, LoweredValue> ApplyAssignment(
-        ISimpleAssignmentOperation assignment,
-        ImmutableDictionary<string, LoweredValue> env,
-        LoweringContext context,
-        string pathCondition)
-    {
-        if (assignment.Target is not ILocalReferenceOperation localRef)
-        {
-            throw new NotSupportedException("Only local variable assignments are supported in a verified core.");
-        }
-
-        return env.SetItem(localRef.Local.Name, LowerExpression(assignment.Value, env, context, pathCondition));
     }
 
     private static LoweredValue LowerExpression(

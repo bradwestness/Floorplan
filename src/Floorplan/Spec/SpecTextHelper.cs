@@ -251,4 +251,21 @@ public static class SpecTextHelper
         pos += digits;
         return (char)code;
     }
+
+    internal static int CountLeadingBackticks(string line)
+    {
+        int count = 0;
+        while (count < line.Length && line[count] == '`')
+        {
+            count++;
+        }
+
+        return count;
+    }
+
+    internal static bool IsSeparatorCell(string cell)
+    {
+        string stripped = cell.Trim(':', ' ');
+        return stripped.Length > 0 && stripped.All(static ch => ch == '-');
+    }
 }

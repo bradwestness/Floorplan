@@ -87,6 +87,25 @@ internal static class InvariantContractHelper
         return invariants.Any(inv => SymbolEqualityComparer.Default.Equals(inv.TargetType, returnType));
     }
 
+    public static bool HasApplicableInvariant(IMethodSymbol method, IReadOnlyList<ResolvedInvariant> invariants)
+    {
+        if (HasReturnInvariant(method.ReturnType, invariants))
+        {
+            return true;
+        }
+
+        foreach (IParameterSymbol param in method.Parameters)
+        {
+            if ((param.Type.IsReferenceType || param.RefKind is RefKind.Ref or RefKind.Out)
+                && invariants.Any(inv => SymbolEqualityComparer.Default.Equals(inv.TargetType, param.Type)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public static bool TryAppendInvariantClauses(
         string specFileName,
         IMethodSymbol method,
@@ -281,13 +300,13 @@ internal static class InvariantContractHelper
         }
 
         INamedTypeSymbol target = matches[0];
-        if (!StructSmtHelper.IsProvableReadOnlyStruct(target))
+        if (!StructSmtHelper.IsProvableCompositeType(target) || StructSmtHelper.GetScalarMembers(target).Count == 0)
         {
             issues.Add(new VerifyIssue(
                 "invariants",
                 specFileName,
                 invariant.TypeName,
-                $"Invariant target type '{target.ToDisplayString()}' must be a provable readonly record struct."));
+                $"Invariant target type '{target.ToDisplayString()}' must be a non-vacuous provable struct, record, or class with declared scalar fields or properties."));
             return null;
         }
 

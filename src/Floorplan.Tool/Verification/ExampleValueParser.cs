@@ -19,17 +19,9 @@ internal static class ExampleValueParser
         string? specDirectory = null,
         bool isRawFence = false)
     {
-        if (isRawFence)
+        if (isRawFence && TryParseRawFence(raw, targetType, out object? fenceValue))
         {
-            if (targetType == typeof(string))
-            {
-                return raw;
-            }
-
-            if (targetType == typeof(byte[]))
-            {
-                return Encoding.UTF8.GetBytes(raw);
-            }
+            return fenceValue;
         }
 
         string trimmed = UnwrapOuterBackticks(raw.Trim());
@@ -61,9 +53,9 @@ internal static class ExampleValueParser
             return ParseString(trimmed, isNullableReference);
         }
 
-        if (targetType == typeof(byte[]))
+        if (TryParseByteSequence(trimmed, targetType, isNullableReference, out object? byteSeq))
         {
-            return ParseBytes(trimmed, isNullableReference);
+            return byteSeq;
         }
 
         if (targetType.IsEnum)
@@ -82,6 +74,49 @@ internal static class ExampleValueParser
         }
 
         throw new NotSupportedException($"Example table value parsing for type '{targetType.Name}' is not supported.");
+    }
+
+    private static bool TryParseRawFence(string raw, Type targetType, out object? value)
+    {
+        if (targetType == typeof(string))
+        {
+            value = raw;
+            return true;
+        }
+
+        if (targetType == typeof(byte[]) || targetType == typeof(ReadOnlySpan<byte>))
+        {
+            value = Encoding.UTF8.GetBytes(raw);
+            return true;
+        }
+
+        if (targetType == typeof(ReadOnlyMemory<byte>))
+        {
+            value = new ReadOnlyMemory<byte>(Encoding.UTF8.GetBytes(raw));
+            return true;
+        }
+
+        value = null;
+        return false;
+    }
+
+    private static bool TryParseByteSequence(string trimmed, Type targetType, bool isNullableReference, out object? value)
+    {
+        if (targetType == typeof(byte[]) || targetType == typeof(ReadOnlySpan<byte>))
+        {
+            value = ParseBytes(trimmed, isNullableReference);
+            return true;
+        }
+
+        if (targetType == typeof(ReadOnlyMemory<byte>))
+        {
+            byte[]? parsedBytes = ParseBytes(trimmed, isNullableReference: false);
+            value = new ReadOnlyMemory<byte>(parsedBytes ?? []);
+            return true;
+        }
+
+        value = null;
+        return false;
     }
 
     private static bool TryLoadAtFile(string trimmed, Type targetType, string? specDirectory, out object? value)
@@ -128,9 +163,15 @@ internal static class ExampleValueParser
             throw new FormatException($"Fixture path '@file(\"{relPath}\")' escapes specification directory via symbolic link.");
         }
 
-        if (targetType == typeof(byte[]))
+        if (targetType == typeof(byte[]) || targetType == typeof(ReadOnlySpan<byte>))
         {
             value = File.ReadAllBytes(realCandidate);
+            return true;
+        }
+
+        if (targetType == typeof(ReadOnlyMemory<byte>))
+        {
+            value = new ReadOnlyMemory<byte>(File.ReadAllBytes(realCandidate));
             return true;
         }
 
@@ -140,7 +181,7 @@ internal static class ExampleValueParser
             return true;
         }
 
-        throw new NotSupportedException($"'@file(...)' fixtures are only supported for 'string' and 'byte[]' targets (got '{targetType.Name}').");
+        throw new NotSupportedException($"'@file(...)' fixtures are only supported for 'string', 'byte[]', 'ReadOnlyMemory<byte>', and 'ReadOnlySpan<byte>' targets (got '{targetType.Name}').");
     }
 
     private static byte[]? ParseBytes(string trimmed, bool isNullableReference)

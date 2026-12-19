@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Reflection;
+using System.Reflection.Emit;
 using Floorplan.Spec;
 
 namespace Floorplan.Tool.Verification;
@@ -33,11 +34,92 @@ internal static class CaseFixtureRunner
         return failures;
     }
 
+    public static object? InvokeStaticMethod(MethodInfo method, object?[] args)
+    {
+        ParameterInfo[] parameters = method.GetParameters();
+        bool hasReadOnlyByteSpan = false;
+        foreach (ParameterInfo p in parameters)
+        {
+            if (p.ParameterType == typeof(ReadOnlySpan<byte>))
+            {
+                hasReadOnlyByteSpan = true;
+                break;
+            }
+        }
+
+        if (!hasReadOnlyByteSpan)
+        {
+            return method.Invoke(null, args);
+        }
+
+        MethodInfo toSpan = typeof(ReadOnlySpan<byte>).GetMethod(
+            "op_Implicit",
+            BindingFlags.Public | BindingFlags.Static,
+            [typeof(byte[])])
+            ?? throw new NotSupportedException("Unable to resolve implicit byte[] to ReadOnlySpan<byte> conversion.");
+
+        var dm = new DynamicMethod(
+            $"fp_span_invoke_{method.Name}",
+            typeof(object),
+            [typeof(object?[])],
+            typeof(CaseFixtureRunner).Module,
+            skipVisibility: true);
+        ILGenerator il = dm.GetILGenerator();
+
+        for (int i = 0; i < parameters.Length; i++)
+        {
+            il.Emit(OpCodes.Ldarg_0);
+            il.Emit(OpCodes.Ldc_I4, i);
+            il.Emit(OpCodes.Ldelem_Ref);
+            Type paramType = parameters[i].ParameterType;
+            if (paramType == typeof(ReadOnlySpan<byte>))
+            {
+                il.Emit(OpCodes.Castclass, typeof(byte[]));
+                il.Emit(OpCodes.Call, toSpan);
+            }
+            else if (paramType.IsValueType)
+            {
+                il.Emit(OpCodes.Unbox_Any, paramType);
+            }
+            else
+            {
+                il.Emit(OpCodes.Castclass, paramType);
+            }
+        }
+
+        il.Emit(OpCodes.Call, method);
+        if (method.ReturnType == typeof(void))
+        {
+            il.Emit(OpCodes.Ldnull);
+        }
+        else if (method.ReturnType.IsValueType)
+        {
+            il.Emit(OpCodes.Box, method.ReturnType);
+        }
+
+        il.Emit(OpCodes.Ret);
+
+        var invoker = dm.CreateDelegate<Func<object?[], object?>>();
+        try
+        {
+            return invoker(args);
+        }
+        catch (Exception ex)
+        {
+            throw new TargetInvocationException(ex);
+        }
+    }
+
     public static bool ValuesEqual(object? expected, object? actual)
     {
         if (expected is byte[] expBytes && actual is byte[] actBytes)
         {
             return expBytes.AsSpan().SequenceEqual(actBytes);
+        }
+
+        if (expected is ReadOnlyMemory<byte> expMem && actual is ReadOnlyMemory<byte> actMem)
+        {
+            return expMem.Span.SequenceEqual(actMem.Span);
         }
 
         return Equals(expected, actual);
@@ -53,6 +135,11 @@ internal static class CaseFixtureRunner
         if (value is byte[] bytes)
         {
             return Convert.ToHexStringLower(bytes);
+        }
+
+        if (value is ReadOnlyMemory<byte> mem)
+        {
+            return Convert.ToHexStringLower(mem.Span);
         }
 
         return Convert.ToString(value, CultureInfo.InvariantCulture) ?? "null";
@@ -125,7 +212,7 @@ internal static class CaseFixtureRunner
                     ExampleValueParser.IsNullableParam(method.ReturnParameter),
                     specDirectory,
                     isRawFence: fenceSet.Contains("returns"));
-            object? actual = method.Invoke(null, args);
+            object? actual = InvokeStaticMethod(method, args);
 
             if (method.ReturnType != typeof(void) && !ValuesEqual(expected, actual))
             {

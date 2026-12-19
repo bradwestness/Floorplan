@@ -5,100 +5,6 @@ using Microsoft.CodeAnalysis;
 namespace Floorplan.Analyzers.Permissions;
 
 /// <summary>
-/// Resolved per-slice <c>## Permissions</c> policy for a <c>*.cs.v.md</c> specification.
-/// </summary>
-internal sealed class SpecPermissionPolicy
-{
-    public SpecPermissionPolicy(
-        string specFileName,
-        string normalizedSpecPath,
-        string mode,
-        ImmutableHashSet<string> allowed,
-        ImmutableHashSet<string> denied,
-        string? authRequirement,
-        string? tenantRequirement)
-    {
-        SpecFileName = specFileName;
-        NormalizedSpecPath = normalizedSpecPath;
-        Mode = mode;
-        Allowed = allowed;
-        Denied = denied;
-        AuthRequirement = authRequirement;
-        TenantRequirement = tenantRequirement;
-    }
-
-    public string SpecFileName { get; }
-
-    public string NormalizedSpecPath { get; }
-
-    public string Mode { get; }
-
-    public ImmutableHashSet<string> Allowed { get; }
-
-    public ImmutableHashSet<string> Denied { get; }
-
-    public string? AuthRequirement { get; }
-
-    public string? TenantRequirement { get; }
-
-    public bool IsEffectful => Allowed.Count > 0 || string.Equals(Mode, "deny", StringComparison.Ordinal);
-
-    public bool IsPure => !IsEffectful;
-
-    public bool IsCapabilityPermitted(IReadOnlyList<string> candidateTokens, out bool explicitlyDenied)
-    {
-        explicitlyDenied = false;
-        var expanded = ExpandQueryTokens(candidateTokens);
-
-        for (int i = 0; i < expanded.Count; i++)
-        {
-            if (Denied.Contains(expanded[i]))
-            {
-                explicitlyDenied = true;
-                return false;
-            }
-        }
-
-        if (!string.Equals(Mode, "deny", StringComparison.Ordinal))
-        {
-            for (int i = 0; i < expanded.Count; i++)
-            {
-                if (string.Equals(expanded[i], "pure", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                if (Allowed.Contains(expanded[i]))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        return true;
-    }
-
-    private static List<string> ExpandQueryTokens(IReadOnlyList<string> candidateTokens)
-    {
-        var expanded = new List<string>(candidateTokens.Count + 2);
-        for (int i = 0; i < candidateTokens.Count; i++)
-        {
-            string raw = candidateTokens[i];
-            string canonical = SpecPermissionIndex.CanonicalizeToken(raw);
-            expanded.Add(canonical);
-            if (!string.Equals(canonical, raw, StringComparison.Ordinal))
-            {
-                expanded.Add(raw);
-            }
-        }
-
-        return expanded;
-    }
-}
-
-/// <summary>
 /// Indexes <c>## Permissions</c> policies from <c>AdditionalFiles</c> (<c>*.cs.v.md</c>)
 /// and assembly-level <c>[assembly: FloorplanSpecPermissions(...)]</c> metadata across project references.
 /// </summary>
@@ -146,7 +52,8 @@ internal sealed class SpecPermissionIndex
 
             string normalized = CoreBindingResolver.NormalizePath(file.Path);
             string fileName = GetNormalizedFileName(normalized);
-            SpecPermissionPolicy policy = FromModel(fileName, normalized, parsed.Document.Permissions);
+            ImmutableHashSet<string> invariantTypes = ExtractInvariantTypeNames(text);
+            SpecPermissionPolicy policy = FromModel(fileName, normalized, parsed.Document.Permissions, invariantTypes);
             additionalEntries.Add(policy);
         }
 
@@ -207,6 +114,11 @@ internal sealed class SpecPermissionIndex
         }
 
         string trimmedSpec = specPath.Trim();
+        if (IsForeignSpecPath(trimmedSpec))
+        {
+            return false;
+        }
+
         string normalizedQuery = CoreBindingResolver.NormalizePath(trimmedSpec);
         string fileName = GetNormalizedFileName(normalizedQuery);
 
@@ -390,9 +302,70 @@ internal sealed class SpecPermissionIndex
         }
     }
 
-    private static SpecPermissionPolicy FromModel(string fileName, string normalizedPath, SpecPermissionsModel model)
+    private static SpecPermissionPolicy FromModel(
+        string fileName,
+        string normalizedPath,
+        SpecPermissionsModel model,
+        ImmutableHashSet<string> invariantTypes)
     {
-        return BuildPolicy(fileName, normalizedPath, model.Mode, model.Allowed, model.Denied, model.AuthRequirement, model.TenantRequirement);
+        return BuildPolicy(fileName, normalizedPath, model.Mode, model.Allowed, model.Denied, model.AuthRequirement, model.TenantRequirement, invariantTypes);
+    }
+
+    internal static bool IsForeignSpecPath(string? path)
+    {
+        return path is not null
+            && path.EndsWith(".v.md", StringComparison.OrdinalIgnoreCase)
+            && !path.EndsWith(".cs.v.md", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static ImmutableHashSet<string> ExtractInvariantTypeNames(string? markdown)
+    {
+        if (markdown is null || markdown.Length == 0)
+        {
+            return ImmutableHashSet<string>.Empty;
+        }
+
+        ImmutableHashSet<string>.Builder builder = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
+        bool inInvariants = false;
+        bool inFence = false;
+        foreach (string rawLine in markdown.Split('\n'))
+        {
+            string trimmed = rawLine.Trim();
+            if (trimmed.StartsWith("```", StringComparison.Ordinal))
+            {
+                inFence = !inFence;
+                continue;
+            }
+
+            if (inFence)
+            {
+                continue;
+            }
+
+            if (trimmed.StartsWith("## ", StringComparison.Ordinal))
+            {
+                inInvariants = string.Equals(trimmed.Substring(3).Trim(), "Invariants", StringComparison.Ordinal);
+                continue;
+            }
+
+            if (!inInvariants || !trimmed.StartsWith("- ", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            string body = trimmed.Substring(2).TrimStart();
+            int colon = body.IndexOf(':');
+            if (colon > 0)
+            {
+                string typeName = body.Substring(0, colon).Trim('`', ' ');
+                if (typeName.Length > 0)
+                {
+                    builder.Add(typeName);
+                }
+            }
+        }
+
+        return builder.ToImmutable();
     }
 
     private static SpecPermissionPolicy BuildPolicy(
@@ -402,7 +375,8 @@ internal sealed class SpecPermissionIndex
         IEnumerable<string> rawAllowed,
         IEnumerable<string> rawDenied,
         string? auth,
-        string? tenant)
+        string? tenant,
+        ImmutableHashSet<string>? invariantTypes = null)
     {
         ImmutableHashSet<string>.Builder allowed = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
         foreach (string item in rawAllowed)
@@ -423,7 +397,8 @@ internal sealed class SpecPermissionIndex
             allowed.ToImmutable(),
             denied.ToImmutable(),
             auth,
-            tenant);
+            tenant,
+            invariantTypes);
     }
 
     private static void AddExpandedToken(string raw, ImmutableHashSet<string>.Builder set)

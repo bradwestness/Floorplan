@@ -20,6 +20,32 @@ internal static class SmtQueryBuilder
         List<string> preconditions,
         string targetAssertion)
     {
+        return BuildQueryWithAxioms(specFn, method, loweredBody, overflowMode, preconditions, targetAssertion, null, int.MaxValue);
+    }
+
+    public static string BuildQuery(
+        SpecFunction specFn,
+        IMethodSymbol method,
+        LoweredValue loweredBody,
+        OverflowMode overflowMode,
+        List<string> preconditions,
+        string targetAssertion,
+        LoweringContext context,
+        int maxAxiomAssertions = int.MaxValue)
+    {
+        return BuildQueryWithAxioms(specFn, method, loweredBody, overflowMode, preconditions, targetAssertion, context.ForeignAxioms, maxAxiomAssertions);
+    }
+
+    private static string BuildQueryWithAxioms(
+        SpecFunction specFn,
+        IMethodSymbol method,
+        LoweredValue loweredBody,
+        OverflowMode overflowMode,
+        List<string> preconditions,
+        string targetAssertion,
+        List<ForeignCallAxiom>? foreignAxioms,
+        int maxAxiomAssertions)
+    {
         var sb = new StringBuilder();
         sb.AppendLine("(set-logic ALL)");
         sb.AppendLine(SmtEncoder.CSharpArithmeticPrelude);
@@ -28,6 +54,14 @@ internal static class SmtQueryBuilder
         for (int i = 0; i < specFn.Parameters.Count; i++)
         {
             DeclareValueSymbol(sb, specFn.Parameters[i].Name, method.Parameters[i].Type, specFn.Parameters[i].TypeName, overflowMode, boundAssumptions);
+        }
+
+        if (foreignAxioms is { Count: > 0 })
+        {
+            foreach (ForeignCallAxiom axiom in foreignAxioms)
+            {
+                sb.Append("(declare-const ").Append(axiom.SymbolName).Append(' ').Append(axiom.Sort).AppendLine(")");
+            }
         }
 
         DeclareAndBindResult(sb, method.ReturnType, specFn.ReturnType, loweredBody, overflowMode);
@@ -40,6 +74,18 @@ internal static class SmtQueryBuilder
         foreach (string pre in preconditions)
         {
             sb.Append("(assert ").Append(pre).AppendLine(")");
+        }
+
+        if (foreignAxioms is { Count: > 0 })
+        {
+            int limit = Math.Min(foreignAxioms.Count, maxAxiomAssertions);
+            for (int i = 0; i < limit; i++)
+            {
+                foreach (string assertion in foreignAxioms[i].Assertions)
+                {
+                    sb.Append("(assert ").Append(assertion).AppendLine(")");
+                }
+            }
         }
 
         sb.Append("(assert (not ").Append(targetAssertion).AppendLine("))");
@@ -147,6 +193,11 @@ internal static class SmtQueryBuilder
         LoweredValue loweredBody,
         OverflowMode overflowMode)
     {
+        if (returnType.SpecialType == SpecialType.System_Void)
+        {
+            return;
+        }
+
         if (StructSmtHelper.IsScalarizedType(returnType))
         {
             foreach (StructMemberInfo member in StructSmtHelper.GetScalarMembers(returnType))

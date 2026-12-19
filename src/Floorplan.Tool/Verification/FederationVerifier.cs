@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Floorplan.Spec;
 using Floorplan.Verification;
 using Microsoft.CodeAnalysis;
@@ -64,20 +63,32 @@ internal static class FederationVerifier
         return false;
     }
 
+    public static ForeignAttestationStore? TryLoadAttestations(string? attestationsPath, List<VerifyIssue> issues)
+    {
+        return ForeignAttestationStore.TryLoad(attestationsPath, issues);
+    }
+
     public static void RemoveUnresolvedImports(
         Dictionary<string, FloorplanSpec> specs,
         string workspaceRoot,
         List<VerifyIssue> issues,
-        HashSet<string>? rejectedSpecPaths = null)
+        HashSet<string>? rejectedSpecPaths = null,
+        ForeignAttestationStore? attestationStore = null)
     {
+        ForeignAttestationStore store = attestationStore ?? ForeignAttestationStore.CreateEmpty();
         foreach (string specPath in specs.Keys.ToArray())
         {
             int issuesBefore = issues.Count;
-            VerifyImports(specPath, Path.GetFileName(specPath), specs[specPath], workspaceRoot, issues);
+            List<VerifiedForeignImport> foreignForSpec = [];
+            VerifyImports(specPath, Path.GetFileName(specPath), specs[specPath], workspaceRoot, store, foreignForSpec, issues);
             if (issues.Count > issuesBefore)
             {
                 specs.Remove(specPath);
                 rejectedSpecPaths?.Add(Path.GetFullPath(specPath));
+            }
+            else if (foreignForSpec.Count > 0)
+            {
+                store.SetVerifiedForeignImports(specPath, foreignForSpec);
             }
         }
     }
@@ -87,6 +98,8 @@ internal static class FederationVerifier
         string specFileName,
         FloorplanSpec spec,
         string workspaceRoot,
+        ForeignAttestationStore attestationStore,
+        List<VerifiedForeignImport> foreignImports,
         List<VerifyIssue> issues)
     {
         if (spec.Imports.Count == 0)
@@ -98,7 +111,7 @@ internal static class FederationVerifier
         string realSpecPath = ResolveRealPath(specPath) ?? Path.GetFullPath(specPath);
         var visiting = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { realSpecPath };
         var ceiling = ImportCeiling.FromSpec(spec);
-        VerifyImportsRecursive(realSpecPath, specFileName, spec, realWorkspaceRoot, ceiling, visiting, issues);
+        VerifyImportsRecursive(realSpecPath, specFileName, spec, realWorkspaceRoot, ceiling, visiting, attestationStore, foreignImports, collectDirectForeign: true, issues);
     }
 
     public static void VerifyRefinements(
@@ -156,6 +169,9 @@ internal static class FederationVerifier
         string realWorkspaceRoot,
         ImportCeiling ceiling,
         HashSet<string> visiting,
+        ForeignAttestationStore attestationStore,
+        List<VerifiedForeignImport> foreignImports,
+        bool collectDirectForeign,
         List<VerifyIssue> issues)
     {
         string baseDir = Path.GetDirectoryName(Path.GetFullPath(currentSpecPath)) ?? realWorkspaceRoot;
@@ -182,7 +198,7 @@ internal static class FederationVerifier
 
                 if (!resolved.EndsWith(".cs.v.md", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (!HasVerifiedForeignReport(resolved, realWorkspaceRoot))
+                    if (!attestationStore.HasVerifiedForeignReport(resolved, realWorkspaceRoot))
                     {
                         issues.Add(new VerifyIssue(
                             "dependencies",
@@ -193,10 +209,25 @@ internal static class FederationVerifier
                         continue;
                     }
 
-                    FloorplanSpec foreignPerms = SpecParser.ParsePermissionsOnly(File.ReadAllText(resolved), Path.GetFileName(resolved));
-                    if (!nextCeiling.AllowsSpec(foreignPerms, "Imported foreign spec", "consumer", out string? foreignCapError))
+                    FloorplanSpec foreignSpec = SpecParser.ParseForeignSpec(File.ReadAllText(resolved), Path.GetFileName(resolved));
+                    if (!nextCeiling.AllowsSpec(foreignSpec, "Imported foreign spec", "consumer", out string? foreignCapError))
                     {
                         issues.Add(new VerifyIssue("dependencies", rootSpecFileName, import.Path, foreignCapError ?? "Imported foreign capability exceeds consumer ceiling.", Line: import.LineNumber));
+                        continue;
+                    }
+
+                    if (!ForeignAttestationStore.IsOverflowCompatible(currentSpec, foreignSpec, out string? overflowError))
+                    {
+                        issues.Add(new VerifyIssue("dependencies", rootSpecFileName, import.Path, overflowError ?? "Imported foreign overflow mode is incompatible with consumer.", Line: import.LineNumber));
+                        continue;
+                    }
+
+                    if (collectDirectForeign)
+                    {
+                        string alias = string.IsNullOrWhiteSpace(import.Alias)
+                            ? Path.GetFileNameWithoutExtension(import.Path)
+                            : import.Alias;
+                        foreignImports.Add(new VerifiedForeignImport(alias, import.Path, resolved, foreignSpec));
                     }
 
                     continue;
@@ -209,7 +240,7 @@ internal static class FederationVerifier
                     continue;
                 }
 
-                VerifyImportsRecursive(resolved, rootSpecFileName, importedSpec, realWorkspaceRoot, nextCeiling.IntersectWithSpec(importedSpec), visiting, issues);
+                VerifyImportsRecursive(resolved, rootSpecFileName, importedSpec, realWorkspaceRoot, nextCeiling.IntersectWithSpec(importedSpec), visiting, attestationStore, foreignImports, collectDirectForeign: false, issues);
             }
             catch (Exception ex) when (ex is SpecParseException or IOException or UnauthorizedAccessException)
             {
@@ -341,41 +372,6 @@ internal static class FederationVerifier
         for (int i = parts.Length - 1; i >= 0; i--)
         {
             pending.Push(parts[i]);
-        }
-    }
-
-    private static bool HasVerifiedForeignReport(string foreignSpecPath, string realWorkspaceRoot)
-    {
-        string sidecar = foreignSpecPath + ".verified.json";
-        if (!File.Exists(sidecar))
-        {
-            return false;
-        }
-
-        string? realSidecar = ResolveRealPath(sidecar);
-        if (realSidecar is null || !SpecDiscovery.IsPathWithinDirectory(realSidecar, realWorkspaceRoot))
-        {
-            return false;
-        }
-
-        try
-        {
-            using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(realSidecar));
-            if (doc.RootElement.ValueKind != JsonValueKind.Object)
-            {
-                return false;
-            }
-
-            return doc.RootElement.TryGetProperty("schema_version", out JsonElement sv)
-                && sv.ValueKind == JsonValueKind.String
-                && string.Equals(sv.GetString(), "verifiedmark-report/0.2", StringComparison.Ordinal)
-                && doc.RootElement.TryGetProperty("passed", out JsonElement passed)
-                && passed.ValueKind == JsonValueKind.True
-                && VerifiedMarkReportFormatter.MatchesSpecDigest(doc.RootElement, foreignSpecPath, realWorkspaceRoot);
-        }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
-        {
-            return false;
         }
     }
 

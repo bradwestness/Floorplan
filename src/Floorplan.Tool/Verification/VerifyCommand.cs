@@ -60,7 +60,7 @@ internal static class VerifyCommand
         if (!TryParseArgs(args, out VerifyOptions options, out string? error))
         {
             stderr.WriteLine(error);
-            stderr.WriteLine("Usage: dotnet fp verify [path] [--json] [--overflow] [--no-cache] [--cache-dir <dir>] [--no-download] [--branch-coverage] [--min-branch-coverage <0..100>] [--mutation] [--min-mutation-score <0..100>] [--completeness]");
+            stderr.WriteLine("Usage: dotnet fp verify [path] [--json] [--overflow] [--no-cache] [--cache-dir <dir>] [--no-download] [--attestations <file>] [--branch-coverage] [--min-branch-coverage <0..100>] [--mutation] [--min-mutation-score <0..100>] [--completeness]");
             return CliRoutingRules.ComputeExitCode(usageError: true, failureCount: 0);
         }
 
@@ -85,7 +85,7 @@ internal static class VerifyCommand
         }
 
         VerifyReport report = await CoreProofRunner
-            .VerifyDirectoryAsync(options.TargetPath, effectiveSolver, options.ForceOverflow, options.Completeness)
+            .VerifyDirectoryAsync(options.TargetPath, effectiveSolver, options.ForceOverflow, options.Completeness, options.AttestationsPath)
             .ConfigureAwait(false);
 
         WriteReport(report, options.JsonOutput, stdout, stderr);
@@ -160,6 +160,7 @@ internal static class VerifyCommand
         bool disableCache = false;
         bool disableDownload = false;
         string? cacheDir = null;
+        string? attestationsPath = null;
         bool checkBranchCoverage = false;
         int minBranchCoverage = 100;
         bool checkMutations = false;
@@ -220,7 +221,15 @@ internal static class VerifyCommand
             }
             else if (arg == "--cache-dir")
             {
-                if (!TryConsumeCacheDir(args, ref i, out cacheDir, out error))
+                if (!TryConsumePathOption(args, ref i, "--cache-dir", "directory", out cacheDir, out error))
+                {
+                    options = default;
+                    return false;
+                }
+            }
+            else if (arg == "--attestations")
+            {
+                if (!TryConsumePathOption(args, ref i, "--attestations", "file", out attestationsPath, out error))
                 {
                     options = default;
                     return false;
@@ -259,7 +268,7 @@ internal static class VerifyCommand
         }
 
         var completeness = new CompletenessOptions(checkBranchCoverage, minBranchCoverage, checkMutations, minMutationScore);
-        options = new VerifyOptions(fullTargetPath, jsonOutput, forceOverflow, disableCache, disableDownload, cacheDir, completeness);
+        options = new VerifyOptions(fullTargetPath, jsonOutput, forceOverflow, disableCache, disableDownload, cacheDir, attestationsPath, completeness);
         return true;
     }
 
@@ -285,28 +294,30 @@ internal static class VerifyCommand
         return true;
     }
 
-    private static bool TryConsumeCacheDir(
+    private static bool TryConsumePathOption(
         string[] args,
         ref int optionIndex,
-        out string? cacheDir,
+        string flag,
+        string kindLabel,
+        out string? resolvedPath,
         out string? error)
     {
         if (IsMissingOptionValue(args, optionIndex))
         {
-            cacheDir = null;
-            error = "Option '--cache-dir' requires a directory path.";
+            resolvedPath = null;
+            error = $"Option '{flag}' requires a {kindLabel} path.";
             return false;
         }
 
-        string rawCacheDir = args[++optionIndex];
-        if (!TryGetFullPath(rawCacheDir, out string? fullCacheDir))
+        string raw = args[++optionIndex];
+        if (!TryGetFullPath(raw, out string? fullPath))
         {
-            cacheDir = null;
-            error = "Invalid directory path for '--cache-dir'.";
+            resolvedPath = null;
+            error = $"Invalid {kindLabel} path for '{flag}'.";
             return false;
         }
 
-        cacheDir = fullCacheDir;
+        resolvedPath = fullPath;
         error = null;
         return true;
     }
@@ -373,5 +384,6 @@ internal static class VerifyCommand
         bool DisableCache,
         bool DisableDownload,
         string? CacheDirectory,
+        string? AttestationsPath,
         CompletenessOptions Completeness);
 }
