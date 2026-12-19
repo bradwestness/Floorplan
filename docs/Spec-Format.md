@@ -130,13 +130,36 @@ All generated and agent-authored Floorplan implementations use the `*.g.cs` (or 
 
 Floorplan targets `verifiedmark-core/0.2`, `verifiedmark-dotnet/0.2`,
 `verifiedmark-report/0.2`, `verifiedmark-ast/0.2`, and
-`verifiedmark-oracle-mcp/0.2`.
+`verifiedmark-oracle-mcp/0.2`, pinned in CI to VerifiedMark `v0.2.4`
+(`a025b2b8`).
 
-CI matches the vendored Core and .NET Markdown fixtures to the frozen
-corpus, validates JSON emitted when verifying the samples, and runs the
-VerifiedMark v0.2.2 shared proof and examples through the CLI. It also
-requires a refutation with the exact counterexample when the implementation
-is changed. An unresolved import stops verification for its spec before
-contract proofs or concrete examples run. The shared audit tracks the remaining evidence for the .NET
-profile, including its native bindings and deterministic fault behavior.
-[VerifiedMark conformance audit](https://github.com/bradwestness/verifiedmark/wiki/Reference-Implementations)
+CI matches the vendored Core (`valid`/`invalid`) and `.NET` (`profiles/dotnet`)
+Markdown fixtures to the pinned VerifiedMark `v0.2.4` corpus, validates
+`verifiedmark-report/0.2` JSON emitted when verifying `samples`, and runs the
+shared execution checks (`check-shared-execution.py dotnet`, both default and
+`--wide` exact `i64` boundaries above `2^53`), including proof, examples, and
+counterexample refutation when the implementation is mutated.
+
+Floorplan enforces canonical Core §12 gate ordering and short-circuiting
+(`dependencies` → `capabilities` → `export` → `proof` including FSM →
+`scenario` including examples, `#### Case:` / `@file`, `## Sequence`,
+`## Tests`, and `#### Scenario:` → `simulate`), emits deterministic replay
+seeds on failing example rows, verifies `## Topology` and `## Expect Failure`,
+and checks `sha256:`/`blake3:` sidecar digests and foreign `## Permissions`
+ceilings during federation.
+
+Remaining partial items:
+
+- **`byte[]` allocations:** Concrete `#### Case:` / `@file(...)` fixtures using
+  `byte[]` require `alloc` under `## Permissions`; `- Only: pure` specs remain
+  confined to pure value types and `string`.
+- **Mutable-type invariants:** Formal Z3 `## Invariants` enforcement covers
+  `readonly record struct` value types; non-`readonly record struct` mutable
+  invariants are not formally lowered.
+- **Cross-profile foreign axiom imports:** Cross-profile `## Imports`
+  federation validates verified `<spec>.verified.json` sidecar digests and
+  foreign `## Permissions` ceilings, but does not directly import foreign-language
+  contracts as SMT axioms.
+
+See the [VerifiedMark conformance audit](https://github.com/bradwestness/verifiedmark/wiki/Reference-Implementations)
+for cross-profile evidence and status tracking.
