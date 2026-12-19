@@ -6,8 +6,8 @@ using Microsoft.CodeAnalysis.CSharp;
 namespace Floorplan.Tool.Verification;
 
 /// <summary>
-/// Enforces VerifiedMark Core v0.2 <c>## Interface</c> no-artifact parity, fail-closed
-/// <c>## Imports</c> dependency resolution (workspace confinement, cycles, cross-profile trust,
+/// Enforces VerifiedMark Core v0.3 <c>## Interface</c> no-artifact parity, fail-closed
+/// <c>## Imports</c> dependency resolution (workspace confinement, cycles, cross-profile evidence[],
 /// capability attenuation), and shared permission-subset checks.
 /// </summary>
 internal static class FederationVerifier
@@ -73,14 +73,15 @@ internal static class FederationVerifier
         string workspaceRoot,
         List<VerifyIssue> issues,
         HashSet<string>? rejectedSpecPaths = null,
-        ForeignAttestationStore? attestationStore = null)
+        ForeignAttestationStore? attestationStore = null,
+        OverflowMode? overflowOverride = null)
     {
         ForeignAttestationStore store = attestationStore ?? ForeignAttestationStore.CreateEmpty();
         foreach (string specPath in specs.Keys.ToArray())
         {
             int issuesBefore = issues.Count;
             List<VerifiedForeignImport> foreignForSpec = [];
-            VerifyImports(specPath, Path.GetFileName(specPath), specs[specPath], workspaceRoot, store, foreignForSpec, issues);
+            VerifyImports(specPath, Path.GetFileName(specPath), specs[specPath], workspaceRoot, store, overflowOverride, foreignForSpec, issues);
             if (issues.Count > issuesBefore)
             {
                 specs.Remove(specPath);
@@ -99,6 +100,7 @@ internal static class FederationVerifier
         FloorplanSpec spec,
         string workspaceRoot,
         ForeignAttestationStore attestationStore,
+        OverflowMode? overflowOverride,
         List<VerifiedForeignImport> foreignImports,
         List<VerifyIssue> issues)
     {
@@ -111,7 +113,7 @@ internal static class FederationVerifier
         string realSpecPath = ResolveRealPath(specPath) ?? Path.GetFullPath(specPath);
         var visiting = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { realSpecPath };
         var ceiling = ImportCeiling.FromSpec(spec);
-        VerifyImportsRecursive(realSpecPath, specFileName, spec, realWorkspaceRoot, ceiling, visiting, attestationStore, foreignImports, collectDirectForeign: true, issues);
+        VerifyImportsRecursive(realSpecPath, specFileName, spec, realWorkspaceRoot, ceiling, visiting, attestationStore, overflowOverride, foreignImports, collectDirectForeign: true, issues);
     }
 
     public static void VerifyRefinements(
@@ -170,6 +172,7 @@ internal static class FederationVerifier
         ImportCeiling ceiling,
         HashSet<string> visiting,
         ForeignAttestationStore attestationStore,
+        OverflowMode? overflowOverride,
         List<VerifiedForeignImport> foreignImports,
         bool collectDirectForeign,
         List<VerifyIssue> issues)
@@ -198,27 +201,18 @@ internal static class FederationVerifier
 
                 if (!resolved.EndsWith(".cs.v.md", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (!attestationStore.HasVerifiedForeignReport(resolved, realWorkspaceRoot))
+                    FloorplanSpec foreignSpec = SpecParser.ParseForeignSpec(File.ReadAllText(resolved), Path.GetFileName(resolved));
+                    if (!attestationStore.TryValidateForeignReport(resolved, realWorkspaceRoot, currentSpec, foreignSpec, overflowOverride, out FloorplanSpec? evidencePolicySpec, out string? evError)
+                        || evidencePolicySpec is null)
                     {
-                        issues.Add(new VerifyIssue(
-                            "dependencies",
-                            rootSpecFileName,
-                            import.Path,
-                            $"Cross-profile import '{import.Path}' is unverified (no passing verifiedmark-report/0.2 attestation found).",
-                            Line: import.LineNumber));
+                        issues.Add(new VerifyIssue("dependencies", rootSpecFileName, import.Path, $"Cross-profile import '{import.Path}' is unverified ({evError ?? "invalid attestation evidence"}).", Line: import.LineNumber));
                         continue;
                     }
 
-                    FloorplanSpec foreignSpec = SpecParser.ParseForeignSpec(File.ReadAllText(resolved), Path.GetFileName(resolved));
-                    if (!nextCeiling.AllowsSpec(foreignSpec, "Imported foreign spec", "consumer", out string? foreignCapError))
+                    if (!nextCeiling.AllowsSpec(foreignSpec, "Imported foreign spec", "consumer", out string? foreignCapError)
+                        || !nextCeiling.AllowsSpec(evidencePolicySpec, "Imported foreign evidence", "consumer", out foreignCapError))
                     {
                         issues.Add(new VerifyIssue("dependencies", rootSpecFileName, import.Path, foreignCapError ?? "Imported foreign capability exceeds consumer ceiling.", Line: import.LineNumber));
-                        continue;
-                    }
-
-                    if (!ForeignAttestationStore.IsOverflowCompatible(currentSpec, foreignSpec, out string? overflowError))
-                    {
-                        issues.Add(new VerifyIssue("dependencies", rootSpecFileName, import.Path, overflowError ?? "Imported foreign overflow mode is incompatible with consumer.", Line: import.LineNumber));
                         continue;
                     }
 
@@ -240,7 +234,7 @@ internal static class FederationVerifier
                     continue;
                 }
 
-                VerifyImportsRecursive(resolved, rootSpecFileName, importedSpec, realWorkspaceRoot, nextCeiling.IntersectWithSpec(importedSpec), visiting, attestationStore, foreignImports, collectDirectForeign: false, issues);
+                VerifyImportsRecursive(resolved, rootSpecFileName, importedSpec, realWorkspaceRoot, nextCeiling.IntersectWithSpec(importedSpec), visiting, attestationStore, overflowOverride, foreignImports, collectDirectForeign: false, issues);
             }
             catch (Exception ex) when (ex is SpecParseException or IOException or UnauthorizedAccessException)
             {

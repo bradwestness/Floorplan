@@ -58,10 +58,10 @@ internal static class SpecSimulateParser
         string body = trimmed[2..].Trim();
         if (body.StartsWith("Given ", StringComparison.Ordinal))
         {
-            if (simulation.Expressions.Count > 0)
+            if (simulation.Expressions.Count > 0 || simulation.Bindings.Count > 0)
             {
                 throw new SpecParseException(
-                    "'#### Simulate' '- Given' directives must appear before property bullets.",
+                    "'#### Simulate' '- Given' directives must appear before bindings and property bullets.",
                     lineNumber);
             }
 
@@ -88,10 +88,10 @@ internal static class SpecSimulateParser
 
         if (body.StartsWith("Fault ", StringComparison.Ordinal))
         {
-            if (simulation.Expressions.Count > 0)
+            if (simulation.Expressions.Count > 0 || simulation.Bindings.Count > 0)
             {
                 throw new SpecParseException(
-                    "'#### Simulate' '- Fault' directives must appear before property bullets.",
+                    "'#### Simulate' '- Fault' directives must appear before bindings and property bullets.",
                     lineNumber);
             }
 
@@ -113,7 +113,56 @@ internal static class SpecSimulateParser
                 lineNumber);
         }
 
+        if (TryParseLetBinding(expr, lineNumber, out SpecSimulateBinding? binding) && binding is not null)
+        {
+            if (!simulation.BindingNames.Add(binding.Name))
+            {
+                throw new SpecParseException(
+                    $"Duplicate Simulate 'let' binding '{binding.Name}'.",
+                    lineNumber);
+            }
+
+            simulation.Bindings.Add(binding);
+            simulation.Statements.Add(new SpecSimulateStatement(true, binding.Name, binding.Expression, lineNumber));
+            return;
+        }
+
         simulation.Expressions.Add(expr);
+        simulation.Statements.Add(new SpecSimulateStatement(false, null, expr, lineNumber));
+    }
+
+    private static bool TryParseLetBinding(string expr, int lineNumber, out SpecSimulateBinding? binding)
+    {
+        binding = null;
+        string trimmed = expr.Trim();
+        if (!string.Equals(trimmed, "let", StringComparison.Ordinal)
+            && !trimmed.StartsWith("let ", StringComparison.Ordinal)
+            && !trimmed.StartsWith("let\t", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        string rest = trimmed.Length > 3 ? trimmed[3..].TrimStart() : string.Empty;
+        int eq = rest.IndexOf('=', StringComparison.Ordinal);
+        if (eq <= 0 || eq + 1 >= rest.Length || (eq + 1 < rest.Length && rest[eq + 1] == '='))
+        {
+            throw new SpecParseException($"Malformed Simulate 'let' binding '{trimmed}'. Expected 'let <ident> = <expr>'.", lineNumber);
+        }
+
+        string name = rest[..eq].Trim();
+        string rhs = rest[(eq + 1)..].Trim();
+        if (!SpecParser.IsValidIdentifier(name) || rhs.Length == 0)
+        {
+            throw new SpecParseException($"Malformed Simulate 'let' binding '{trimmed}'. Expected 'let <ident> = <expr>'.", lineNumber);
+        }
+
+        if (string.Equals(name, "result", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new SpecParseException("Simulate 'let' binding must not use reserved name 'result'.", lineNumber);
+        }
+
+        binding = new SpecSimulateBinding(name, rhs, lineNumber);
+        return true;
     }
 
     private static int ParseSeedCount(string token, string heading, int lineNumber)

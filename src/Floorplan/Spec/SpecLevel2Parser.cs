@@ -16,6 +16,7 @@ internal static class SpecLevel2Parser
         "bytes",
         "ascii",
         "string",
+        "buf",
     };
 
     public static void ParseConstantLine(SpecParseState state, string trimmed, int lineNumber)
@@ -286,8 +287,8 @@ internal static class SpecLevel2Parser
         }
 
         string inside = heading[(open + 1)..close];
-        string[] parts = inside.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length < 2 || !parts[0].EndsWith(" runs", StringComparison.Ordinal))
+        List<string> parts = SpecV03Validator.SplitTopLevelCommas(inside);
+        if (parts.Count < 2 || !parts[0].EndsWith(" runs", StringComparison.Ordinal))
         {
             throw new SpecParseException($"Invalid '#### Fuzz' header '{heading}'. Expected '<N> runs' followed by generators.", lineNumber);
         }
@@ -298,23 +299,23 @@ internal static class SpecLevel2Parser
             throw new SpecParseException($"Invalid fuzz run count '{runsToken}' (must be 1..10000).", lineNumber);
         }
 
-        var generators = new List<SpecFuzzGenerator>(parts.Length - 1);
+        var drafts = new List<SpecFuzzGeneratorDraft>(parts.Count - 1);
         var seenNames = new HashSet<string>(StringComparer.Ordinal);
-        for (int i = 1; i < parts.Length; i++)
+        for (int i = 1; i < parts.Count; i++)
         {
-            SpecFuzzGenerator gen = ParseFuzzGenerator(parts[i], lineNumber);
-            if (!seenNames.Add(gen.Name))
+            SpecFuzzGeneratorDraft draft = ParseFuzzGeneratorDraft(parts[i], lineNumber);
+            if (!seenNames.Add(draft.Name))
             {
-                throw new SpecParseException($"Duplicate fuzz variable '{gen.Name}'.", lineNumber);
+                throw new SpecParseException($"Duplicate fuzz variable '{draft.Name}'.", lineNumber);
             }
 
-            generators.Add(gen);
+            drafts.Add(draft);
         }
 
-        return new SpecFuzzBuilder(runs, generators, lineNumber);
+        return new SpecFuzzBuilder(runs, drafts, lineNumber);
     }
 
-    private static SpecFuzzGenerator ParseFuzzGenerator(string raw, int lineNumber)
+    private static SpecFuzzGeneratorDraft ParseFuzzGeneratorDraft(string raw, int lineNumber)
     {
         int colon = raw.IndexOf(':', StringComparison.Ordinal);
         if (colon <= 0 || colon >= raw.Length - 1)
@@ -342,31 +343,41 @@ internal static class SpecLevel2Parser
             throw new SpecParseException($"Unsupported fuzz generator kind '{kind}'.", lineNumber);
         }
 
-        string range = spec[(open + 1)..close];
+        string insideArgs = spec[(open + 1)..close];
+        if (string.Equals(kind, "buf", StringComparison.Ordinal))
+        {
+            List<string> rangeParts = SpecV03Validator.SplitTopLevelCommas(insideArgs);
+            if (rangeParts.Count != 2
+                || !TrySplitRange(rangeParts[0], out string lenLo, out string lenHi)
+                || !TrySplitRange(rangeParts[1], out string valLo, out string valHi))
+            {
+                throw new SpecParseException($"Invalid fuzz 'buf' bounds '{insideArgs}'. Expected 'buf(len_lo..=len_hi, val_lo..=val_hi)'.", lineNumber);
+            }
+
+            return new SpecFuzzGeneratorDraft(name, kind, lenLo, lenHi, valLo, valHi, lineNumber);
+        }
+
+        if (!TrySplitRange(insideArgs, out string lo, out string hi))
+        {
+            throw new SpecParseException($"Invalid fuzz range '{insideArgs}'. Expected 'lo..=hi'.", lineNumber);
+        }
+
+        return new SpecFuzzGeneratorDraft(name, kind, lo, hi, null, null, lineNumber);
+    }
+
+    private static bool TrySplitRange(string range, out string lo, out string hi)
+    {
         int dots = range.IndexOf("..=", StringComparison.Ordinal);
         if (dots <= 0 || dots + 3 >= range.Length)
         {
-            throw new SpecParseException($"Invalid fuzz range '{range}'. Expected 'lo..=hi'.", lineNumber);
+            lo = string.Empty;
+            hi = string.Empty;
+            return false;
         }
 
-        if (!long.TryParse(range[..dots].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out long min)
-            || !long.TryParse(range[(dots + 3)..].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out long max)
-            || min > max)
-        {
-            throw new SpecParseException($"Invalid fuzz bounds '{range}'.", lineNumber);
-        }
-
-        if (kind == "int" && (min < int.MinValue || max > int.MaxValue))
-        {
-            throw new SpecParseException($"Fuzz 'int' generator bounds '{range}' exceed Int32 range.", lineNumber);
-        }
-
-        if (kind is "bytes" or "ascii" or "string" && (min < 0 || max > 65_536))
-        {
-            throw new SpecParseException($"Fuzz '{kind}' generator length bounds '{range}' must be within 0..=65536.", lineNumber);
-        }
-
-        return new SpecFuzzGenerator(name, kind, min, max);
+        lo = range[..dots].Trim();
+        hi = range[(dots + 3)..].Trim();
+        return lo.Length > 0 && hi.Length > 0;
     }
 
     private static void ParseFuzzPropertyLine(SpecFuzzBuilder fuzz, string trimmed, int lineNumber)
@@ -447,6 +458,7 @@ internal static class SpecLevel2Parser
         if (TryExtractScenarioClause(trimmed, "Then ", out string thenExpr))
         {
             ValidateAtFileValue(thenExpr, lineNumber);
+            SpecV03Validator.ValidateScenarioThenClause(thenExpr, lineNumber);
             scenario.Steps.Add(new SpecScenarioStep("Then", thenExpr, lineNumber));
             return;
         }

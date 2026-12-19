@@ -17,7 +17,8 @@ internal static class FuzzStringBuiltins
                     {
                         string s => s.Length,
                         byte[] b => b.Length,
-                        _ => throw new NotSupportedException("len() expects a string or byte[]."),
+                        Array a => a.Length,
+                        _ => throw new NotSupportedException("len() expects a string, byte[], or array."),
                     };
                     return true;
                 case "is_empty":
@@ -25,7 +26,8 @@ internal static class FuzzStringBuiltins
                     {
                         string s => s.Length == 0,
                         byte[] b => b.Length == 0,
-                        _ => throw new NotSupportedException("is_empty() expects a string or byte[]."),
+                        Array a => a.Length == 0,
+                        _ => throw new NotSupportedException("is_empty() expects a string, byte[], or array."),
                     };
                     return true;
                 case "is_ascii":

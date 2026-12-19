@@ -236,16 +236,23 @@ internal static class SimulateRunner
             return result;
         }
 
-        foreach (string expr in sim.Expressions)
+        foreach (SpecSimulateStatement stmt in sim.Statements)
         {
             try
             {
-                object? outcome = FuzzExprEvaluator.Evaluate(expr, assembly, targetType, env, InvokeOnHost);
+                if (stmt.IsBinding && stmt.BindingName is not null)
+                {
+                    object? boundValue = FuzzExprEvaluator.Evaluate(stmt.Expression, assembly, targetType, env, InvokeOnHost);
+                    env[stmt.BindingName] = boundValue;
+                    continue;
+                }
+
+                object? outcome = FuzzExprEvaluator.Evaluate(stmt.Expression, assembly, targetType, env, InvokeOnHost);
                 if (!FuzzValueOps.ToBool(outcome))
                 {
                     return new SeedRunResult(
                         new SimulateFailure(
-                            $"Simulation property `{expr}` failed on seed {seed} (line {sim.LineNumber}).",
+                            $"Simulation property `{stmt.Expression}` failed on seed {seed} (line {stmt.LineNumber}).",
                             Seed: seed,
                             Expected: "true",
                             Actual: FormatValue(outcome)),
@@ -254,9 +261,10 @@ internal static class SimulateRunner
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
+                string kindLabel = stmt.IsBinding ? $"binding `let {stmt.BindingName} = {stmt.Expression}`" : $"property `{stmt.Expression}`";
                 return new SeedRunResult(
                     new SimulateFailure(
-                        $"Simulation property `{expr}` threw {ex.GetType().Name} on seed {seed} (line {sim.LineNumber}): {ex.Message}",
+                        $"Simulation {kindLabel} threw {ex.GetType().Name} on seed {seed} (line {stmt.LineNumber}): {ex.Message}",
                         Seed: seed,
                         Actual: $"{ex.GetType().Name}: {ex.Message}"),
                     Fingerprint: string.Empty);

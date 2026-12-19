@@ -200,7 +200,7 @@ public sealed class VerifiedMark02ConformanceTests
             int exitCode = await Program.RunAsync(["parse", "--json", specPath], stdout, stderr);
             Assert.Equal(0, exitCode);
             using JsonDocument doc = JsonDocument.Parse(stdout.ToString());
-            Assert.Equal("verifiedmark-ast/0.2", doc.RootElement.GetProperty("schema_version").GetString());
+            Assert.Equal("verifiedmark-ast/0.3", doc.RootElement.GetProperty("schema_version").GetString());
             Assert.True(doc.RootElement.GetProperty("passed").GetBoolean());
             JsonElement specNode = doc.RootElement.GetProperty("spec");
             Assert.Equal("bv", specNode.GetProperty("limits").GetProperty("overflow").GetString());
@@ -214,7 +214,7 @@ public sealed class VerifiedMark02ConformanceTests
             using var badOut = new StringWriter();
             using var badErr = new StringWriter();
             Assert.Equal(1, await Program.RunAsync(["parse", "--json", badPath], badOut, badErr));
-            Assert.Contains("verifiedmark-ast/0.2", badOut.ToString(), StringComparison.Ordinal);
+            Assert.Contains("verifiedmark-ast/0.3", badOut.ToString(), StringComparison.Ordinal);
 
             using var missOut = new StringWriter();
             using var missErr = new StringWriter();
@@ -277,7 +277,9 @@ public sealed class VerifiedMark02ConformanceTests
             string foreignSpecPath = Path.Combine(shared, "Foreign.rs.v.md");
             File.WriteAllText(foreignSpecPath, "# Shared/Foreign\n\n## Interface\n### `Id(x: int) -> int`\n");
             string foreignDigest = "sha256:" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(foreignSpecPath)));
-            File.WriteAllText(Path.Combine(shared, "Foreign.rs.v.md.verified.json"), $"{{\"schema_version\":\"verifiedmark-report/0.2\",\"passed\":true,\"digests\":{{\"Foreign.rs.v.md\":\"{foreignDigest}\"}}}}");
+            File.WriteAllText(
+                Path.Combine(shared, "Foreign.rs.v.md.verified.json"),
+                $$"""{"schema_version":"verifiedmark-report/0.3","profile":"verifiedmark-rust/0.3","passed":true,"digests":{"Foreign.rs.v.md":"{{foreignDigest}}"},"evidence":[{"spec":"Foreign.rs.v.md","spec_digest":"{{foreignDigest}}","core":"verifiedmark-core/0.3","profile":"verifiedmark-rust/0.3","effective_policy":{"permissions":{"mode":"unspecified","capabilities":[]},"overflow":"unbounded"},"checked_inputs":{},"eligible":true}]}""");
 
             File.WriteAllText(Path.Combine(sub, "Consumer.cs.v.md"), """
                 # Sub/Consumer
@@ -1263,18 +1265,21 @@ public sealed class VerifiedMark02ConformanceTests
             File.WriteAllText(Path.Combine(root, "Consumer.cs.v.md"), "# Consumer\n\n## Imports\n- `shared/Ext.rs.v.md`\n\n## Interface\n### `Run() -> bool`\n");
             string sidecar = spec + ".verified.json";
 
-            // Relative-path key succeeds.
-            File.WriteAllText(sidecar, $"{{\"schema_version\":\"verifiedmark-report/0.2\",\"passed\":true,\"digests\":{{\"shared/Ext.rs.v.md\":\"{digest}\"}}}}");
+            // Relative-path key succeeds with valid verifiedmark-report/0.3 evidence[].
+            File.WriteAllText(
+                sidecar,
+                $$"""{"schema_version":"verifiedmark-report/0.3","profile":"verifiedmark-rust/0.3","passed":true,"digests":{"shared/Ext.rs.v.md":"{{digest}}"},"evidence":[{"spec":"shared/Ext.rs.v.md","spec_digest":"{{digest}}","core":"verifiedmark-core/0.3","profile":"verifiedmark-rust/0.3","effective_policy":{"permissions":{"mode":"unspecified","capabilities":[]},"overflow":"unbounded"},"checked_inputs":{},"eligible":true}]}""");
             Assert.True((await CoreProofRunner.VerifyDirectoryAsync(root, new Z3Solver())).Passed);
 
-            // Missing digests, mismatched digest, non-sha256, and non-string fail closed.
+            // Legacy v0.2, missing evidence, ineligible, mismatched digest, bad checked_inputs, and bad profile fail closed.
             foreach (string badJson in new[]
             {
-                """{"schema_version":"verifiedmark-report/0.2","passed":true}""",
-                """{"schema_version":"verifiedmark-report/0.2","passed":true,"digests":{}}""",
-                $"{{\"schema_version\":\"verifiedmark-report/0.2\",\"passed\":true,\"digests\":{{\"Ext.rs.v.md\":\"{wrongDigest}\"}}}}",
-                $"{{\"schema_version\":\"verifiedmark-report/0.2\",\"passed\":true,\"digests\":{{\"Ext.rs.v.md\":\"blake3:{new string('0', 64)}\"}}}}",
-                """{"schema_version":"verifiedmark-report/0.2","passed":true,"digests":{"Ext.rs.v.md":123}}""",
+                $$$"""{"schema_version":"verifiedmark-report/0.2","passed":true,"digests":{"shared/Ext.rs.v.md":"{{{digest}}}"}}""",
+                """{"schema_version":"verifiedmark-report/0.3","passed":true}""",
+                """{"schema_version":"verifiedmark-report/0.3","passed":true,"evidence":[]}""",
+                $$"""{"schema_version":"verifiedmark-report/0.3","profile":"verifiedmark-rust/0.3","passed":true,"evidence":[{"spec":"shared/Ext.rs.v.md","spec_digest":"{{wrongDigest}}","core":"verifiedmark-core/0.3","profile":"verifiedmark-rust/0.3","effective_policy":{"permissions":{"mode":"unspecified","capabilities":[]},"overflow":"unbounded"},"checked_inputs":{},"eligible":true}]}""",
+                $$"""{"schema_version":"verifiedmark-report/0.3","profile":"verifiedmark-rust/0.3","passed":true,"evidence":[{"spec":"shared/Ext.rs.v.md","spec_digest":"{{digest}}","core":"verifiedmark-core/0.3","profile":"verifiedmark-rust/0.3","effective_policy":{"permissions":{"mode":"unspecified","capabilities":[]},"overflow":"unbounded"},"checked_inputs":{},"eligible":false}]}""",
+                $$"""{"schema_version":"verifiedmark-report/0.3","profile":"verifiedmark-rust/0.3","passed":true,"evidence":[{"spec":"shared/Ext.rs.v.md","spec_digest":"{{digest}}","core":"verifiedmark-core/0.3","profile":"verifiedmark-rust/0.3","effective_policy":{"permissions":{"mode":"unspecified","capabilities":[]},"overflow":"unbounded"},"checked_inputs":{"missing.rs":"{{wrongDigest}}"},"eligible":true}]}""",
             })
             {
                 File.WriteAllText(sidecar, badJson);

@@ -7,7 +7,7 @@ namespace Floorplan.Tool.Verification;
 /// </summary>
 internal abstract record SequenceStep;
 
-internal sealed record SequenceParticipantStep(string Alias, string DisplayName) : SequenceStep;
+internal sealed record SequenceParticipantStep(string Alias, string? Target) : SequenceStep;
 
 internal sealed record SequenceCallStep(string Caller, string Callee, string FunctionName, IReadOnlyList<string> RawArguments) : SequenceStep;
 
@@ -80,17 +80,17 @@ internal static class SequenceDiagramParser
         if (asIdx > 0)
         {
             string alias = rest[..asIdx].Trim();
-            string display = rest[(asIdx + 4)..].Trim();
-            if (alias.Length > 0 && display.Length > 0)
+            string target = rest[(asIdx + 4)..].Trim();
+            if (alias.Length > 0 && target.Length > 0)
             {
-                step = new SequenceParticipantStep(alias, display);
+                step = new SequenceParticipantStep(alias, target);
                 return true;
             }
         }
 
         if (rest.Length > 0)
         {
-            step = new SequenceParticipantStep(rest, rest);
+            step = new SequenceParticipantStep(rest, null);
             return true;
         }
 
@@ -277,35 +277,19 @@ internal static class SequenceDiagramParser
 
 internal sealed class SequenceParticipantCandidate
 {
-    private readonly HashSet<string> _names;
+    private readonly List<string> _typeNames;
+    private readonly string? _workspaceRoot;
 
-    public SequenceParticipantCandidate(Type clrType, FloorplanSpec spec, string specPath)
+    public SequenceParticipantCandidate(Type clrType, FloorplanSpec spec, string specPath, string? workspaceRoot = null)
     {
         ClrType = clrType;
         Spec = spec;
-        _names = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { clrType.Name };
+        SpecPath = Path.GetFullPath(specPath);
+        _workspaceRoot = workspaceRoot;
+        _typeNames = [clrType.Name];
         if (!string.IsNullOrEmpty(clrType.FullName))
         {
-            _names.Add(clrType.FullName);
-        }
-
-        if (!string.IsNullOrWhiteSpace(spec.Name))
-        {
-            _names.Add(spec.Name);
-            int slash = spec.Name.LastIndexOf('/');
-            if (slash >= 0 && slash + 1 < spec.Name.Length)
-            {
-                _names.Add(spec.Name[(slash + 1)..]);
-            }
-        }
-
-        string fileName = Path.GetFileName(specPath);
-        int dot = fileName.IndexOf(".v.md", StringComparison.OrdinalIgnoreCase);
-        if (dot > 0)
-        {
-            string withoutVmd = fileName[..dot];
-            int extDot = withoutVmd.LastIndexOf('.');
-            _names.Add(extDot > 0 ? withoutVmd[..extDot] : withoutVmd);
+            _typeNames.Add(clrType.FullName);
         }
     }
 
@@ -313,5 +297,7 @@ internal sealed class SequenceParticipantCandidate
 
     public FloorplanSpec Spec { get; }
 
-    public bool MatchesName(string name) => _names.Contains(name);
+    public string SpecPath { get; }
+
+    public bool MatchesName(string name) => SequenceBindingVerifier.MatchesModuleTarget(name, Spec, SpecPath, _workspaceRoot, _typeNames);
 }

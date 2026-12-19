@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Floorplan.Spec;
+using Floorplan.Tool.Mcp;
 
 namespace Floorplan.Tool.Verification;
 
@@ -14,8 +15,8 @@ internal sealed record VerifiedForeignImport(
 
 /// <summary>
 /// Loads optional <c>--attestations &lt;file&gt;</c> orchestrator receipt bundles
-/// (<c>[{"spec": ..., "report": ...}]</c>) and verifies foreign <c>verifiedmark-report/0.2</c>
-/// receipts and content digests (<c>sha256:</c> / <c>blake3:</c>) alongside sibling
+/// (<c>[{"spec": ..., "report": ...}]</c>) and verifies foreign <c>verifiedmark-report/0.3</c>
+/// receipts and per-subject <c>evidence[]</c> records alongside sibling
 /// <c>&lt;spec&gt;.verified.json</c> sidecars.
 /// </summary>
 internal sealed class ForeignAttestationStore : IDisposable
@@ -120,8 +121,48 @@ internal sealed class ForeignAttestationStore : IDisposable
         }
     }
 
-    public bool HasVerifiedForeignReport(string foreignSpecPath, string realWorkspaceRoot)
+    public bool TryValidateForeignReport(
+        string foreignSpecPath,
+        string realWorkspaceRoot,
+        FloorplanSpec consumerSpec,
+        FloorplanSpec foreignSpec,
+        OverflowMode? overflowOverride,
+        out FloorplanSpec? evidencePolicySpec,
+        out string? failureReason)
     {
+        evidencePolicySpec = null;
+        OverflowMode consumerOverflow = McpProtocolRules.ResolveEffectiveOverflow(
+            consumerSpec.Overflow,
+            consumerSpec.HasExplicitOverflow,
+            overflowOverride ?? OverflowMode.Unbounded,
+            hasOverride: overflowOverride is not null);
+        if (!TryValidateForeignReportCore(foreignSpecPath, realWorkspaceRoot, foreignSpec, consumerOverflow, out ForeignEvidencePolicy? evPolicy, out failureReason)
+            || evPolicy is null)
+        {
+            return false;
+        }
+
+        evidencePolicySpec = new FloorplanSpec(
+            foreignSpec.Name,
+            string.Empty,
+            evPolicy.Capabilities,
+            [],
+            PermissionMode: evPolicy.PermissionMode,
+            DeniedPermissions: evPolicy.Denied);
+        return true;
+    }
+
+    private bool TryValidateForeignReportCore(
+        string foreignSpecPath,
+        string realWorkspaceRoot,
+        FloorplanSpec foreignSpec,
+        OverflowMode consumerEffectiveOverflow,
+        out ForeignEvidencePolicy? evidencePolicy,
+        out string? failureReason)
+    {
+        evidencePolicy = null;
+        failureReason = null;
+
         if (_entries.Count > 0)
         {
             bool matchedAny = false;
@@ -133,7 +174,15 @@ internal sealed class ForeignAttestationStore : IDisposable
                 }
 
                 matchedAny = true;
-                if (!IsValidPassingReport(report, foreignSpecPath, realWorkspaceRoot))
+                if (!ForeignEvidenceValidator.TryValidateReport(
+                    report,
+                    foreignSpecPath,
+                    realWorkspaceRoot,
+                    _bundleDirectory,
+                    foreignSpec,
+                    consumerEffectiveOverflow,
+                    out evidencePolicy,
+                    out failureReason))
                 {
                     return false;
                 }
@@ -145,71 +194,59 @@ internal sealed class ForeignAttestationStore : IDisposable
             }
         }
 
-        return HasVerifiedSiblingSidecar(foreignSpecPath, realWorkspaceRoot);
+        return TryValidateSiblingSidecar(
+            foreignSpecPath,
+            realWorkspaceRoot,
+            foreignSpec,
+            consumerEffectiveOverflow,
+            out evidencePolicy,
+            out failureReason);
     }
 
-    public static bool IsOverflowCompatible(FloorplanSpec consumer, FloorplanSpec foreign, out string? error)
+    private static bool TryValidateSiblingSidecar(
+        string foreignSpecPath,
+        string realWorkspaceRoot,
+        FloorplanSpec foreignSpec,
+        OverflowMode consumerEffectiveOverflow,
+        out ForeignEvidencePolicy? evidencePolicy,
+        out string? failureReason)
     {
-        error = null;
-        if (consumer.Overflow == OverflowMode.BitVec || foreign.Overflow == OverflowMode.BitVec)
-        {
-            if (consumer.Overflow != foreign.Overflow)
-            {
-                error = $"Imported foreign spec '{foreign.Name}' declares 'Overflow: {foreign.Overflow}', which is incompatible with consumer '{consumer.Name}' ('Overflow: {consumer.Overflow}').";
-                return false;
-            }
-
-            return true;
-        }
-
-        if (consumer.HasExplicitOverflow
-            && consumer.Overflow == OverflowMode.Unbounded
-            && foreign.Overflow == OverflowMode.Checked)
-        {
-            error = $"Imported foreign spec '{foreign.Name}' declares 'Overflow: checked', which violates Limits monotonicity for consumer '{consumer.Name}' ('Overflow: unbounded').";
-            return false;
-        }
-
-        return true;
-    }
-
-    private static bool HasVerifiedSiblingSidecar(string foreignSpecPath, string realWorkspaceRoot)
-    {
+        evidencePolicy = null;
         string sidecar = foreignSpecPath + ".verified.json";
         if (!File.Exists(sidecar))
         {
+            failureReason = $"no passing {VerifiedMarkReportFormatter.ReportSchemaVersion} attestation found";
             return false;
         }
 
         string? realSidecar = FederationVerifier.ResolveRealPath(sidecar);
         if (realSidecar is null || !SpecDiscovery.IsPathWithinDirectory(realSidecar, realWorkspaceRoot))
         {
+            failureReason = "attestation sidecar resolves outside workspace root";
             return false;
         }
 
         try
         {
             using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(realSidecar));
-            return IsValidPassingReport(doc.RootElement, foreignSpecPath, realWorkspaceRoot);
+            return ForeignEvidenceValidator.TryValidateReport(
+                doc.RootElement,
+                foreignSpecPath,
+                realWorkspaceRoot,
+                Path.GetDirectoryName(realSidecar),
+                foreignSpec,
+                consumerEffectiveOverflow,
+                out evidencePolicy,
+                out failureReason);
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
+            failureReason = $"failed to parse attestation sidecar: {ex.Message}";
             return false;
         }
     }
 
-    private static bool IsValidPassingReport(JsonElement reportRoot, string foreignSpecPath, string realWorkspaceRoot)
-    {
-        return reportRoot.ValueKind == JsonValueKind.Object
-            && reportRoot.TryGetProperty("schema_version", out JsonElement sv)
-            && sv.ValueKind == JsonValueKind.String
-            && string.Equals(sv.GetString(), VerifiedMarkReportFormatter.ReportSchemaVersion, StringComparison.Ordinal)
-            && reportRoot.TryGetProperty("passed", out JsonElement passed)
-            && passed.ValueKind == JsonValueKind.True
-            && VerifiedMarkReportFormatter.MatchesSpecDigest(reportRoot, foreignSpecPath, realWorkspaceRoot);
-    }
-
-    private static bool MatchesSpecReference(
+    internal static bool MatchesSpecReference(
         string specRef,
         string foreignSpecPath,
         string realWorkspaceRoot,

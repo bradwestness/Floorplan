@@ -96,6 +96,11 @@ internal static class ScenarioClauseParser
     public static ParsedScenarioClause ParseThen(string expr)
     {
         string trimmed = expr.Trim();
+        if (ScenarioFaultParser.TryParseThenFailsWith(trimmed, out ThenFailsWithClause? failsClause) && failsClause is not null)
+        {
+            return failsClause;
+        }
+
         if (HasKeywordPrefix(trimmed, "returns", out string returnsRest))
         {
             return ParseThenReturns(returnsRest, trimmed);
@@ -267,6 +272,11 @@ internal static class ScenarioClauseParser
         {
             string expectedBody = ReadRequiredString(tail[16..].Trim(), original);
             return new ThenHttpCalledWithClause(method, url, expectedBody);
+        }
+
+        if (ScenarioFaultParser.TryParseThenHttpCount(method, url, tail, original, out ThenHttpCalledCountClause? countClause) && countClause is not null)
+        {
+            return countClause;
         }
 
         throw new FormatException($"Invalid scenario HTTP assertion: '{original}'.");

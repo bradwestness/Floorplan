@@ -5,11 +5,11 @@ namespace Floorplan.Tool.Verification;
 
 /// <summary>
 /// Serializes a parsed <see cref="FloorplanSpec"/> (or parse error) into the canonical
-/// <c>verifiedmark-ast/0.2</c> JSON Schema payload.
+/// <c>verifiedmark-ast/0.3</c> JSON Schema payload.
 /// </summary>
 internal static class VerifiedMarkAstFormatter
 {
-    public const string AstSchemaVersion = "verifiedmark-ast/0.2";
+    public const string AstSchemaVersion = "verifiedmark-ast/0.3";
 
     public static JsonObject BuildSuccessPayload(FloorplanSpec spec)
     {
@@ -82,12 +82,6 @@ internal static class VerifiedMarkAstFormatter
 
     private static JsonObject BuildPermissionsObject(FloorplanSpec spec)
     {
-        var caps = new JsonArray();
-        foreach (string cap in spec.Permissions)
-        {
-            caps.Add(cap);
-        }
-
         string mode = spec.PermissionMode switch
         {
             SpecPermissionMode.Only => "only",
@@ -99,21 +93,26 @@ internal static class VerifiedMarkAstFormatter
         var obj = new JsonObject
         {
             ["mode"] = mode,
-            ["capabilities"] = caps,
+            ["capabilities"] = BuildStringArray(spec.Permissions),
         };
 
         if (spec.DeniedPermissions.Count > 0)
         {
-            var denied = new JsonArray();
-            foreach (string cap in spec.DeniedPermissions)
-            {
-                denied.Add(cap);
-            }
-
-            obj["denied"] = denied;
+            obj["denied"] = BuildStringArray(spec.DeniedPermissions);
         }
 
         return obj;
+    }
+
+    private static JsonArray BuildStringArray(IReadOnlyList<string> items)
+    {
+        var arr = new JsonArray();
+        foreach (string item in items)
+        {
+            arr.Add(item);
+        }
+
+        return arr;
     }
 
     private static JsonObject BuildLimitsObject(OverflowMode overflow)
@@ -183,13 +182,7 @@ internal static class VerifiedMarkAstFormatter
             var obj = new JsonObject { ["alias"] = item.Alias, ["path"] = item.Path, ["line"] = Math.Max(1, item.LineNumber) };
             if (item.AllowedCapabilities.Count > 0)
             {
-                var allow = new JsonArray();
-                foreach (string c in item.AllowedCapabilities)
-                {
-                    allow.Add(c);
-                }
-
-                obj["allow"] = allow;
+                obj["allow"] = BuildStringArray(item.AllowedCapabilities);
             }
 
             arr.Add(obj);
@@ -274,38 +267,36 @@ internal static class VerifiedMarkAstFormatter
         var arr = new JsonArray();
         foreach (SpecSimulation sim in simulations)
         {
-            var props = new JsonArray();
-            foreach (string expr in sim.Expressions)
-            {
-                props.Add(expr);
-            }
-
             var simObj = new JsonObject
             {
                 ["seeds"] = sim.Seeds,
                 ["seed_start"] = sim.SeedStart,
-                ["properties"] = props,
+                ["properties"] = BuildStringArray(sim.Expressions),
             };
             if (sim.Given.Count > 0)
             {
-                var givenArr = new JsonArray();
-                foreach (string g in sim.Given)
-                {
-                    givenArr.Add(g);
-                }
-
-                simObj["given"] = givenArr;
+                simObj["given"] = BuildStringArray(sim.Given);
             }
 
             if (sim.Faults.Count > 0)
             {
-                var faultsArr = new JsonArray();
-                foreach (string f in sim.Faults)
+                simObj["faults"] = BuildStringArray(sim.Faults);
+            }
+
+            if (sim.Bindings.Count > 0)
+            {
+                var bindingsArr = new JsonArray();
+                foreach (SpecSimulateBinding binding in sim.Bindings)
                 {
-                    faultsArr.Add(f);
+                    bindingsArr.Add(new JsonObject
+                    {
+                        ["name"] = binding.Name,
+                        ["expression"] = binding.Expression,
+                        ["line"] = Math.Max(1, binding.LineNumber),
+                    });
                 }
 
-                simObj["faults"] = faultsArr;
+                simObj["bindings"] = bindingsArr;
             }
 
             arr.Add(simObj);
@@ -321,27 +312,15 @@ internal static class VerifiedMarkAstFormatter
             return null;
         }
 
-        var headers = new JsonArray();
-        foreach (string h in examples.Headers)
-        {
-            headers.Add(h);
-        }
-
         var rows = new JsonArray();
         foreach (IReadOnlyList<string> row in examples.Rows)
         {
-            var r = new JsonArray();
-            foreach (string cell in row)
-            {
-                r.Add(cell);
-            }
-
-            rows.Add(r);
+            rows.Add(BuildStringArray(row));
         }
 
         return new JsonObject
         {
-            ["headers"] = headers,
+            ["headers"] = BuildStringArray(examples.Headers),
             ["rows"] = rows,
         };
     }
@@ -400,20 +379,16 @@ internal static class VerifiedMarkAstFormatter
             var gens = new JsonObject();
             foreach (SpecFuzzGenerator g in f.Generators)
             {
-                gens[g.Name] = FormattableString.Invariant($"{g.Kind}({g.Min}..={g.Max})");
-            }
-
-            var props = new JsonArray();
-            foreach (string expr in f.Expressions)
-            {
-                props.Add(expr);
+                gens[g.Name] = g.ElementMin.HasValue && g.ElementMax.HasValue
+                    ? FormattableString.Invariant($"{g.Kind}({g.Min}..={g.Max}, {g.ElementMin.Value}..={g.ElementMax.Value})")
+                    : FormattableString.Invariant($"{g.Kind}({g.Min}..={g.Max})");
             }
 
             arr.Add(new JsonObject
             {
                 ["runs"] = f.Runs,
                 ["generators"] = gens,
-                ["properties"] = props,
+                ["properties"] = BuildStringArray(f.Expressions),
             });
         }
 
@@ -473,11 +448,32 @@ internal static class VerifiedMarkAstFormatter
             string mermaid = seq.Lines.Count == 0
                 ? "sequenceDiagram"
                 : "sequenceDiagram\n" + string.Join("\n", seq.Lines);
-            arr.Add(new JsonObject
+            var obj = new JsonObject
             {
                 ["label"] = seq.Label,
                 ["mermaid"] = mermaid,
-            });
+            };
+            if (seq.Seed is ulong seed)
+            {
+                obj["seed"] = seed;
+            }
+
+            if (seq.DeclaredParticipants.Count > 0)
+            {
+                var pArr = new JsonArray();
+                foreach (SpecSequenceParticipant p in seq.DeclaredParticipants)
+                {
+                    pArr.Add(new JsonObject
+                    {
+                        ["alias"] = p.Alias,
+                        ["target"] = p.Target,
+                    });
+                }
+
+                obj["participants"] = pArr;
+            }
+
+            arr.Add(obj);
         }
 
         return arr;

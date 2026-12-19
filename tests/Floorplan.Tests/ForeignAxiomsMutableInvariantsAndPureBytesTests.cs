@@ -80,27 +80,55 @@ public sealed class ForeignAxiomsMutableInvariantsAndPureBytesTests
                   {
                     "spec": "pricing.rs.v.md",
                     "report": {
-                      "schema_version": "verifiedmark-report/0.2",
-                      "profile": "verifiedmark-rust/0.2",
+                      "schema_version": "verifiedmark-report/0.3",
+                      "profile": "verifiedmark-rust/0.3",
                       "passed": true,
                       "stage": "ok",
                       "diagnostics": [],
                       "digests": {
                         "pricing.rs.v.md": "{{rustBlake3}}"
-                      }
+                      },
+                      "evidence": [
+                        {
+                          "spec": "pricing.rs.v.md",
+                          "spec_digest": "{{rustBlake3}}",
+                          "core": "verifiedmark-core/0.3",
+                          "profile": "verifiedmark-rust/0.3",
+                          "effective_policy": {
+                            "permissions": { "mode": "only", "capabilities": ["pure"] },
+                            "overflow": "checked"
+                          },
+                          "checked_inputs": {},
+                          "eligible": true
+                        }
+                      ]
                     }
                   },
                   {
                     "spec": "discount.trn.v.md",
                     "report": {
-                      "schema_version": "verifiedmark-report/0.2",
-                      "profile": "verifiedmark-wasm/0.2",
+                      "schema_version": "verifiedmark-report/0.3",
+                      "profile": "verifiedmark-wasm/0.3",
                       "passed": true,
                       "stage": "ok",
                       "diagnostics": [],
                       "digests": {
                         "discount.trn.v.md": "{{wasmSha256}}"
-                      }
+                      },
+                      "evidence": [
+                        {
+                          "spec": "discount.trn.v.md",
+                          "spec_digest": "{{wasmSha256}}",
+                          "core": "verifiedmark-core/0.3",
+                          "profile": "verifiedmark-wasm/0.3",
+                          "effective_policy": {
+                            "permissions": { "mode": "only", "capabilities": ["pure"] },
+                            "overflow": "checked"
+                          },
+                          "checked_inputs": {},
+                          "eligible": true
+                        }
+                      ]
                     }
                   }
                 ]
@@ -182,22 +210,50 @@ public sealed class ForeignAxiomsMutableInvariantsAndPureBytesTests
             // Also verify sibling sidecar works without --attestations
             File.WriteAllText(rustSpec + ".verified.json", $$"""
                 {
-                  "schema_version": "verifiedmark-report/0.2",
-                  "profile": "verifiedmark-rust/0.2",
+                  "schema_version": "verifiedmark-report/0.3",
+                  "profile": "verifiedmark-rust/0.3",
                   "passed": true,
                   "stage": "ok",
                   "diagnostics": [],
-                  "digests": { "pricing.rs.v.md": "{{rustBlake3}}" }
+                  "digests": { "pricing.rs.v.md": "{{rustBlake3}}" },
+                  "evidence": [
+                    {
+                      "spec": "pricing.rs.v.md",
+                      "spec_digest": "{{rustBlake3}}",
+                      "core": "verifiedmark-core/0.3",
+                      "profile": "verifiedmark-rust/0.3",
+                      "effective_policy": {
+                        "permissions": { "mode": "only", "capabilities": ["pure"] },
+                        "overflow": "checked"
+                      },
+                      "checked_inputs": {},
+                      "eligible": true
+                    }
+                  ]
                 }
                 """);
             File.WriteAllText(wasmSpec + ".verified.json", $$"""
                 {
-                  "schema_version": "verifiedmark-report/0.2",
-                  "profile": "verifiedmark-wasm/0.2",
+                  "schema_version": "verifiedmark-report/0.3",
+                  "profile": "verifiedmark-wasm/0.3",
                   "passed": true,
                   "stage": "ok",
                   "diagnostics": [],
-                  "digests": { "discount.trn.v.md": "{{wasmSha256}}" }
+                  "digests": { "discount.trn.v.md": "{{wasmSha256}}" },
+                  "evidence": [
+                    {
+                      "spec": "discount.trn.v.md",
+                      "spec_digest": "{{wasmSha256}}",
+                      "core": "verifiedmark-core/0.3",
+                      "profile": "verifiedmark-wasm/0.3",
+                      "effective_policy": {
+                        "permissions": { "mode": "only", "capabilities": ["pure"] },
+                        "overflow": "checked"
+                      },
+                      "checked_inputs": {},
+                      "eligible": true
+                    }
+                  ]
                 }
                 """);
 
@@ -240,12 +296,26 @@ public sealed class ForeignAxiomsMutableInvariantsAndPureBytesTests
                   {
                     "spec": "rates.py.v.md",
                     "report": {
-                      "schema_version": "verifiedmark-report/0.2",
+                      "schema_version": "verifiedmark-report/0.3",
                       "profile": "verifiedmark-python/0.2",
                       "passed": true,
                       "stage": "ok",
                       "diagnostics": [],
-                      "digests": { "rates.py.v.md": "{{pyDigest}}" }
+                      "digests": { "rates.py.v.md": "{{pyDigest}}" },
+                      "evidence": [
+                        {
+                          "spec": "rates.py.v.md",
+                          "spec_digest": "{{pyDigest}}",
+                          "core": "verifiedmark-core/0.3",
+                          "profile": "verifiedmark-python/0.2",
+                          "effective_policy": {
+                            "permissions": { "mode": "only", "capabilities": ["pure"] },
+                            "overflow": "checked"
+                          },
+                          "checked_inputs": {},
+                          "eligible": true
+                        }
+                      ]
                     }
                   }
                 ]
@@ -859,12 +929,26 @@ public sealed class ForeignAxiomsMutableInvariantsAndPureBytesTests
             string goDigest = "sha256:" + Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(goSpec)));
             File.WriteAllText(goSpec + ".verified.json", $$"""
                 {
-                  "schema_version": "verifiedmark-report/0.2",
+                  "schema_version": "verifiedmark-report/0.3",
                   "profile": "verifiedmark-go/0.2",
                   "passed": true,
                   "stage": "ok",
                   "diagnostics": [],
-                  "digests": { "math.go.v.md": "{{goDigest}}" }
+                  "digests": { "math.go.v.md": "{{goDigest}}" },
+                  "evidence": [
+                    {
+                      "spec": "math.go.v.md",
+                      "spec_digest": "{{goDigest}}",
+                      "core": "verifiedmark-core/0.3",
+                      "profile": "verifiedmark-go/0.2",
+                      "effective_policy": {
+                        "permissions": { "mode": "only", "capabilities": ["pure"] },
+                        "overflow": "unbounded"
+                      },
+                      "checked_inputs": {},
+                      "eligible": true
+                    }
+                  ]
                 }
                 """);
 
@@ -886,12 +970,26 @@ public sealed class ForeignAxiomsMutableInvariantsAndPureBytesTests
             string bvDigest = "blake3:" + Blake3Hash.HashHexLower(File.ReadAllBytes(bvForeign));
             File.WriteAllText(bvForeign + ".verified.json", $$"""
                 {
-                  "schema_version": "verifiedmark-report/0.2",
-                  "profile": "verifiedmark-wasm/0.2",
+                  "schema_version": "verifiedmark-report/0.3",
+                  "profile": "verifiedmark-wasm/0.3",
                   "passed": true,
                   "stage": "ok",
                   "diagnostics": [],
-                  "digests": { "bits.wasm.v.md": "{{bvDigest}}" }
+                  "digests": { "bits.wasm.v.md": "{{bvDigest}}" },
+                  "evidence": [
+                    {
+                      "spec": "bits.wasm.v.md",
+                      "spec_digest": "{{bvDigest}}",
+                      "core": "verifiedmark-core/0.3",
+                      "profile": "verifiedmark-wasm/0.3",
+                      "effective_policy": {
+                        "permissions": { "mode": "only", "capabilities": ["pure"] },
+                        "overflow": "bv"
+                      },
+                      "checked_inputs": {},
+                      "eligible": true
+                    }
+                  ]
                 }
                 """);
 

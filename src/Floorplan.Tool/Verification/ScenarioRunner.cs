@@ -17,13 +17,17 @@ internal sealed record ScenarioFailure(
 /// Mutable execution state shared across steps of a single <c>#### Scenario:</c> run.
 /// </summary>
 internal sealed class ScenarioExecutionState(
+    Assembly assembly,
     Type targetType,
     object? instance,
     FaultlineVirtualHost host,
     string label,
     Dictionary<string, string> constants,
+    IReadOnlyList<SpecFunction> specFunctions,
     ulong? witnessSeed)
 {
+    public Assembly Assembly { get; } = assembly;
+
     public Type TargetType { get; } = targetType;
 
     public object? Instance { get; set; } = instance;
@@ -34,6 +38,8 @@ internal sealed class ScenarioExecutionState(
 
     public Dictionary<string, string> Constants { get; } = constants;
 
+    public IReadOnlyList<SpecFunction> SpecFunctions { get; } = specFunctions;
+
     public ulong? WitnessSeed { get; } = witnessSeed;
 
     public bool HasInvoked { get; set; }
@@ -41,6 +47,14 @@ internal sealed class ScenarioExecutionState(
     public object? LastReturn { get; set; }
 
     public Type LastReturnType { get; set; } = typeof(object);
+
+    public Exception? LastException { get; set; }
+
+    public string? LastExceptionMethod { get; set; }
+
+    public int LastExceptionLine { get; set; }
+
+    public bool LastFailureSettled { get; set; }
 }
 
 /// <summary>
@@ -56,7 +70,8 @@ internal static class ScenarioRunner
         SpecFunction specFunction,
         IReadOnlyList<SpecConstant> constants,
         out int scenariosExecuted,
-        EmittedCoreAssembly? emittedAssembly = null)
+        EmittedCoreAssembly? emittedAssembly = null,
+        IReadOnlyList<SpecFunction>? allSpecFunctions = null)
     {
         scenariosExecuted = 0;
         if (specFunction.Scenarios.Count == 0)
@@ -80,11 +95,12 @@ internal static class ScenarioRunner
             }
 
             Dictionary<string, string> constantMap = BuildConstantMap(constants);
+            IReadOnlyList<SpecFunction> specFunctions = allSpecFunctions ?? [specFunction];
             var failures = new List<ScenarioFailure>();
             foreach (SpecScenario scenario in specFunction.Scenarios)
             {
                 scenariosExecuted++;
-                ScenarioFailure? failure = ExecuteScenario(targetType, scenario, constantMap);
+                ScenarioFailure? failure = ExecuteScenario(assembly, targetType, scenario, constantMap, specFunctions);
                 if (failure is not null)
                 {
                     failures.Add(failure);
@@ -100,9 +116,11 @@ internal static class ScenarioRunner
     }
 
     private static ScenarioFailure? ExecuteScenario(
+        Assembly assembly,
         Type targetType,
         SpecScenario scenario,
-        Dictionary<string, string> constants)
+        Dictionary<string, string> constants,
+        IReadOnlyList<SpecFunction> specFunctions)
     {
         if (scenario.Steps.Count == 0)
         {
@@ -127,9 +145,18 @@ internal static class ScenarioRunner
                 Seed: hasSeed ? seed : null);
         }
 
-        var state = new ScenarioExecutionState(targetType, instance, host, scenario.Label, constants, hasSeed ? seed : null);
+        var state = new ScenarioExecutionState(assembly, targetType, instance, host, scenario.Label, constants, specFunctions, hasSeed ? seed : null);
         foreach ((SpecScenarioStep raw, ParsedScenarioClause clause) in parsedSteps)
         {
+            if (raw.Kind is "Given" or "When" or "Fault")
+            {
+                ScenarioFailure? unsettled = EnsurePreviousFailureSettled(state);
+                if (unsettled is not null)
+                {
+                    return unsettled;
+                }
+            }
+
             ScenarioFailure? stepFailure = ExecuteStep(state, raw.LineNumber, clause);
             if (stepFailure is not null)
             {
@@ -137,7 +164,21 @@ internal static class ScenarioRunner
             }
         }
 
-        return null;
+        return EnsurePreviousFailureSettled(state);
+    }
+
+    private static ScenarioFailure? EnsurePreviousFailureSettled(ScenarioExecutionState state)
+    {
+        if (state.LastException is null || state.LastFailureSettled)
+        {
+            return null;
+        }
+
+        Exception ex = state.LastException;
+        return new ScenarioFailure(
+            $"Scenario '{state.Label}' (line {state.LastExceptionLine}): '{state.LastExceptionMethod}' threw {ex.GetType().Name}: {ex.Message}",
+            Seed: state.WitnessSeed,
+            Actual: $"{ex.GetType().Name}: {ex.Message}");
     }
 
     private static bool TryParseSteps(
@@ -300,18 +341,49 @@ internal static class ScenarioRunner
                 Seed: state.WitnessSeed);
         }
 
+        if (!ScenarioFaultClassifier.TryCheckPreconditions(
+                state.SpecFunctions,
+                method,
+                args,
+                state.Assembly,
+                state.TargetType,
+                state.Constants,
+                out string? violatedPrecondition))
+        {
+            return new ScenarioFailure(
+                $"Scenario '{state.Label}' (line {lineNumber}): precondition violated for '{whenClause.MethodName}' ('Given {violatedPrecondition}'); violated preconditions cannot satisfy 'fails with'.",
+                Seed: state.WitnessSeed);
+        }
+
+        state.LastException = null;
+        state.LastExceptionMethod = null;
+        state.LastExceptionLine = 0;
+        state.LastFailureSettled = false;
+
         try
         {
             state.Host.BeginInvocationStep();
             state.LastReturn = state.Host.ExecuteMethod(method.IsStatic ? null : state.Instance, method, args);
-            state.LastReturnType = UnwrapAsyncReturnType(method.ReturnType);
+            state.LastReturnType = VirtualHostInvoker.UnwrapAsyncReturnType(method.ReturnType);
             state.HasInvoked = true;
             return null;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
+            if (ScenarioFaultClassifier.IsModeledFailure(ex, state.Host, out _))
+            {
+                state.LastReturn = null;
+                state.LastReturnType = typeof(void);
+                state.LastException = ex;
+                state.LastExceptionMethod = whenClause.MethodName;
+                state.LastExceptionLine = lineNumber;
+                state.LastFailureSettled = false;
+                state.HasInvoked = true;
+                return null;
+            }
+
             return new ScenarioFailure(
-                $"Scenario '{state.Label}' (line {lineNumber}): '{whenClause.MethodName}' threw {ex.GetType().Name}: {ex.Message}",
+                $"Scenario '{state.Label}' (line {lineNumber}): '{whenClause.MethodName}' threw non-modeled {ex.GetType().Name}: {ex.Message}",
                 Seed: state.WitnessSeed,
                 Actual: $"{ex.GetType().Name}: {ex.Message}");
         }
@@ -322,25 +394,6 @@ internal static class ScenarioRunner
         return targetType
             .GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance)
             .FirstOrDefault(m => string.Equals(m.Name, name, StringComparison.Ordinal) && m.GetParameters().Length == argCount);
-    }
-
-    private static Type UnwrapAsyncReturnType(Type returnType)
-    {
-        if (returnType == typeof(Task) || returnType == typeof(ValueTask))
-        {
-            return typeof(void);
-        }
-
-        if (returnType.IsGenericType)
-        {
-            Type def = returnType.GetGenericTypeDefinition();
-            if (def == typeof(Task<>) || def == typeof(ValueTask<>))
-            {
-                return returnType.GetGenericArguments()[0];
-            }
-        }
-
-        return returnType;
     }
 
     private static Dictionary<string, string> BuildConstantMap(IReadOnlyList<SpecConstant> constants)
