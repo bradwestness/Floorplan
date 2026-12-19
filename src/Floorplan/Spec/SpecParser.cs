@@ -7,6 +7,19 @@ namespace Floorplan.Spec;
 public static class SpecParser
 {
     /// <summary>
+    /// Extracts the module title and <c>## Permissions</c> directives from a foreign-profile
+    /// VerifiedMark specification without rejecting profile-specific sections.
+    /// </summary>
+    /// <param name="markdown">Raw Markdown specification content.</param>
+    /// <param name="fallbackName">Fallback logical name when no <c># &lt;name&gt;</c> heading is present.</param>
+    /// <returns>A lightweight <see cref="FloorplanSpec"/> containing the parsed permissions.</returns>
+    public static FloorplanSpec ParsePermissionsOnly(string markdown, string fallbackName)
+    {
+        ArgumentNullException.ThrowIfNull(markdown);
+        return SpecDirectiveParser.ParsePermissionsHeaderOnly(markdown, fallbackName);
+    }
+
+    /// <summary>
     /// Parses the provided <c>*.cs.v.md</c> Markdown text.
     /// </summary>
     /// <param name="markdown">Raw Markdown specification content.</param>
@@ -65,6 +78,7 @@ public static class SpecParser
             state.Bindings)
         {
             HasBehaviorSection = state.DeclaredDocumentKind == SpecDocumentKind.Behavior,
+            Topologies = state.Topologies,
         };
     }
 
@@ -135,14 +149,28 @@ public static class SpecParser
         if (state.CurrentFunction?.CurrentCase is { PendingFenceKey: string caseKey } currentCase)
         {
             currentCase.Bindings[caseKey] = string.Join("\n", state.FenceLines.Select(static l => l.Line));
+            currentCase.FenceKeys.Add(caseKey);
             currentCase.PendingFenceKey = null;
             state.EndCodeFence();
             return;
         }
 
-        if (state.IsMermaidFence && state.Section == SpecSectionKind.Sequence)
+        if (state.IsMermaidFence && state.Section == SpecSectionKind.Topology)
         {
-            SpecLevel2Parser.TryRecordSequenceDiagram(state);
+            state.Topologies.Add(MermaidTopologyParser.ParseBlock(state.FenceLines, state.FenceStartLine));
+            state.EndCodeFence();
+            return;
+        }
+
+        if (state.IsMermaidFence
+            && (state.Section == SpecSectionKind.Sequence || state.CurrentFunction?.SubSection == FunctionSubSection.Sequence))
+        {
+            SpecDirectiveParser.TryRecordSequenceDiagram(state);
+            if (state.CurrentFunction is { SubSection: FunctionSubSection.Sequence } seqFn)
+            {
+                seqFn.SubSection = FunctionSubSection.None;
+            }
+
             state.EndCodeFence();
             return;
         }
@@ -228,6 +256,8 @@ public static class SpecParser
                 ParseBehaviorLine(state, trimmed, lineNumber);
                 break;
             case SpecSectionKind.Sequence:
+                SpecDirectiveParser.ParseSequenceDirective(state, trimmed, lineNumber);
+                break;
             case SpecSectionKind.Topology:
             case SpecSectionKind.Other:
                 break;

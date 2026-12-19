@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Reflection;
+using System.Text;
 using Floorplan.Spec;
 
 namespace Floorplan.Tool.Verification;
@@ -14,15 +15,40 @@ internal static class ExampleValueParser
         string raw,
         Type targetType,
         Dictionary<string, string> constants,
-        bool isNullableReference = false)
+        bool isNullableReference = false,
+        string? specDirectory = null,
+        bool isRawFence = false)
     {
+        if (isRawFence)
+        {
+            if (targetType == typeof(string))
+            {
+                return raw;
+            }
+
+            if (targetType == typeof(byte[]))
+            {
+                return Encoding.UTF8.GetBytes(raw);
+            }
+        }
+
         string trimmed = UnwrapOuterBackticks(raw.Trim());
+        if (TryLoadAtFile(trimmed, targetType, specDirectory, out object? fileValue))
+        {
+            return fileValue;
+        }
+
+        if (targetType == typeof(void) && string.Equals(trimmed, "unit", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
         Type? nullableUnderlying = Nullable.GetUnderlyingType(targetType);
         if (nullableUnderlying is not null)
         {
             return string.Equals(trimmed, "null", StringComparison.Ordinal)
                 ? null
-                : ParseValue(trimmed, nullableUnderlying, constants);
+                : ParseValue(trimmed, nullableUnderlying, constants, false, specDirectory);
         }
 
         if (!targetType.IsEnum && constants.TryGetValue(trimmed, out string? constRaw))
@@ -33,6 +59,11 @@ internal static class ExampleValueParser
         if (targetType == typeof(string))
         {
             return ParseString(trimmed, isNullableReference);
+        }
+
+        if (targetType == typeof(byte[]))
+        {
+            return ParseBytes(trimmed, isNullableReference);
         }
 
         if (targetType.IsEnum)
@@ -51,6 +82,87 @@ internal static class ExampleValueParser
         }
 
         throw new NotSupportedException($"Example table value parsing for type '{targetType.Name}' is not supported.");
+    }
+
+    private static bool TryLoadAtFile(string trimmed, Type targetType, string? specDirectory, out object? value)
+    {
+        value = null;
+        if (!trimmed.StartsWith("@file(", StringComparison.Ordinal) || !trimmed.EndsWith(')'))
+        {
+            return false;
+        }
+
+        string inner = trimmed[6..^1].Trim();
+        if (inner.Length < 2 || inner[0] != '"' || inner[^1] != '"')
+        {
+            throw new FormatException($"Invalid '@file(...)' fixture reference '{trimmed}'.");
+        }
+
+        string relPath = inner[1..^1];
+        if (!SpecTextHelper.IsSafeRelativePath(relPath, allowParentTraversal: false))
+        {
+            throw new FormatException($"Unsafe '@file(\"{relPath}\")' fixture path.");
+        }
+
+        if (string.IsNullOrWhiteSpace(specDirectory))
+        {
+            throw new InvalidOperationException($"Cannot resolve '@file(\"{relPath}\")' without a specification directory.");
+        }
+
+        string fullBase = Path.GetFullPath(specDirectory);
+        string candidate = Path.GetFullPath(Path.Combine(fullBase, relPath));
+        if (!SpecDiscovery.IsPathWithinDirectory(candidate, fullBase))
+        {
+            throw new FormatException($"Fixture path '@file(\"{relPath}\")' escapes specification directory.");
+        }
+
+        if (!File.Exists(candidate))
+        {
+            throw new FormatException($"Fixture file '{relPath}' was not found.");
+        }
+
+        string? realBase = FederationVerifier.ResolveRealPath(fullBase);
+        string? realCandidate = FederationVerifier.ResolveRealPath(candidate);
+        if (realBase is null || realCandidate is null || !SpecDiscovery.IsPathWithinDirectory(realCandidate, realBase))
+        {
+            throw new FormatException($"Fixture path '@file(\"{relPath}\")' escapes specification directory via symbolic link.");
+        }
+
+        if (targetType == typeof(byte[]))
+        {
+            value = File.ReadAllBytes(realCandidate);
+            return true;
+        }
+
+        if (targetType == typeof(string))
+        {
+            value = File.ReadAllText(realCandidate, Encoding.UTF8);
+            return true;
+        }
+
+        throw new NotSupportedException($"'@file(...)' fixtures are only supported for 'string' and 'byte[]' targets (got '{targetType.Name}').");
+    }
+
+    private static byte[]? ParseBytes(string trimmed, bool isNullableReference)
+    {
+        if (isNullableReference && string.Equals(trimmed, "null", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        if (trimmed.Length >= 3 && trimmed[0] == 'b' && trimmed[1] is '"' or '\'')
+        {
+            char quote = trimmed[1];
+            if (trimmed[^1] != quote || SpecTextHelper.IsEscapedAt(trimmed, trimmed.Length - 1))
+            {
+                throw new FormatException($"Unterminated byte literal '{trimmed}'.");
+            }
+
+            return Encoding.UTF8.GetBytes(SpecTextHelper.Unescape(trimmed[2..^1]));
+        }
+
+        string? text = ParseString(trimmed, isNullableReference);
+        return text is null ? null : Encoding.UTF8.GetBytes(text);
     }
 
     internal static bool IsNullableParam(ParameterInfo parameter)

@@ -1,6 +1,7 @@
 using Floorplan.Spec;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Operations;
 
 namespace Floorplan.Tool.Verification;
 
@@ -135,5 +136,60 @@ internal static class ScopeDiagnosticsHelper
                     $"Function '{requested}' was not found in the target specification(s)."));
             }
         }
+    }
+
+    public static Dictionary<string, HashSet<string>> CollectCrossSpecCodeDependencies(
+        CSharpCompilation compilation,
+        Dictionary<string, FloorplanSpec> parsedSpecs,
+        Dictionary<string, CoreBinding> coreMap,
+        Dictionary<string, List<INamedTypeSymbol>> shellMap)
+    {
+        var typeToSpec = new Dictionary<INamedTypeSymbol, string>(SymbolEqualityComparer.Default);
+        foreach ((string path, CoreBinding core) in coreMap)
+        {
+            typeToSpec[core.Type] = path;
+        }
+
+        foreach ((string path, List<INamedTypeSymbol> shells) in shellMap)
+        {
+            foreach (INamedTypeSymbol shell in shells)
+            {
+                typeToSpec[shell] = path;
+            }
+        }
+
+        var deps = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach ((INamedTypeSymbol ownerType, string ownerSpecPath) in typeToSpec)
+        {
+            if (!parsedSpecs.ContainsKey(ownerSpecPath))
+            {
+                continue;
+            }
+
+            var called = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (SyntaxReference syntaxRef in ownerType.DeclaringSyntaxReferences)
+            {
+                SyntaxNode syntax = syntaxRef.GetSyntax();
+                SemanticModel model = compilation.GetSemanticModel(syntax.SyntaxTree);
+                foreach (SyntaxNode node in syntax.DescendantNodes())
+                {
+                    if (model.GetOperation(node) is IInvocationOperation inv
+                        && inv.TargetMethod.ContainingType is INamedTypeSymbol targetType
+                        && !SymbolEqualityComparer.Default.Equals(targetType, ownerType)
+                        && typeToSpec.TryGetValue(targetType, out string? targetSpecPath)
+                        && !string.Equals(targetSpecPath, ownerSpecPath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        called.Add(targetSpecPath);
+                    }
+                }
+            }
+
+            if (called.Count > 0)
+            {
+                deps[ownerSpecPath] = called;
+            }
+        }
+
+        return deps;
     }
 }

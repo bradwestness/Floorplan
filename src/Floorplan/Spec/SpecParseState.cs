@@ -11,6 +11,7 @@ internal enum FunctionSubSection
     Case,
     Scenario,
     Simulate,
+    Sequence,
 }
 
 /// <summary>
@@ -52,6 +53,8 @@ internal sealed class SpecParseState
 
     public List<SpecSequence> Sequences { get; } = [];
 
+    public List<SpecTopology> Topologies { get; } = [];
+
     public List<SpecImplements> Implements { get; } = [];
 
     public List<SpecImport> Imports { get; } = [];
@@ -63,6 +66,8 @@ internal sealed class SpecParseState
     public bool HasImplementsSection { get; private set; }
 
     public string CurrentSequenceLabel { get; set; } = string.Empty;
+
+    public ulong? CurrentSequenceSeed { get; set; }
 
     public SpecExpectFailureBuilder? ExpectFailure { get; set; }
 
@@ -154,6 +159,7 @@ internal sealed class SpecParseState
         {
             int colon = rawHeading.IndexOf(':', StringComparison.Ordinal);
             CurrentSequenceLabel = colon >= 0 ? rawHeading[(colon + 1)..].Trim() : string.Empty;
+            CurrentSequenceSeed = null;
         }
         else if (kind == SpecSectionKind.ExpectFailure)
         {
@@ -306,7 +312,7 @@ internal sealed class SpecFunctionBuilder(string name, List<SpecParameter> param
 
         if (CurrentCase is not null)
         {
-            Cases.Add(new SpecCaseFixture(CurrentCase.Label, CurrentCase.Bindings, CurrentCase.LineNumber));
+            Cases.Add(new SpecCaseFixture(CurrentCase.Label, CurrentCase.Bindings, CurrentCase.LineNumber, CurrentCase.FenceKeys));
             CurrentCase = null;
         }
 
@@ -364,6 +370,8 @@ internal sealed class SpecCaseBuilder(string label, int lineNumber)
     public int LineNumber { get; } = lineNumber;
 
     public Dictionary<string, string> Bindings { get; } = new(StringComparer.Ordinal);
+
+    public List<string> FenceKeys { get; } = [];
 
     public string? PendingFenceKey { get; set; }
 }

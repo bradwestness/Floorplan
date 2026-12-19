@@ -59,10 +59,16 @@ public sealed record SpecFuzzProperty(
 /// <param name="Label">Human-readable case label.</param>
 /// <param name="Bindings">Parameter and <c>returns</c> bindings.</param>
 /// <param name="LineNumber">1-based line number of the <c>#### Case:</c> heading.</param>
+/// <param name="RawFenceKeys">Optional list of binding keys whose values were captured verbatim from fenced code blocks.</param>
 public sealed record SpecCaseFixture(
     string Label,
     IReadOnlyDictionary<string, string> Bindings,
-    int LineNumber);
+    int LineNumber,
+    IReadOnlyList<string>? RawFenceKeys = null)
+{
+    /// <summary>Gets the binding keys captured verbatim from fenced code blocks.</summary>
+    public IReadOnlyList<string> FenceKeys { get; } = RawFenceKeys ?? [];
+}
 
 /// <summary>
 /// A single step inside a stateful <c>#### Scenario: &lt;label&gt;</c> block.
@@ -108,14 +114,40 @@ public sealed record SpecSimulation(
 }
 
 /// <summary>
-/// A Mermaid <c>sequenceDiagram</c> block declared under <c>## Sequence: &lt;label&gt;</c>.
+/// A Mermaid <c>sequenceDiagram</c> block declared under <c>## Sequence: &lt;label&gt;</c> or <c>#### Sequence</c>.
 /// </summary>
 /// <param name="Label">Optional sequence label from the heading.</param>
 /// <param name="Lines">Trimmed diagram lines inside the Mermaid fence.</param>
 /// <param name="LineNumber">1-based line number of the section or fence.</param>
+/// <param name="Seed">Optional deterministic seed declared via <c>- Seed: &lt;N&gt;</c>.</param>
 public sealed record SpecSequence(
     string Label,
     IReadOnlyList<string> Lines,
+    int LineNumber,
+    ulong? Seed = null);
+
+/// <summary>
+/// A single directed dependency edge declared inside a <c>## Topology</c> Mermaid <c>flowchart</c>.
+/// </summary>
+/// <param name="From">Source module or component node identifier.</param>
+/// <param name="To">Target dependency node identifier.</param>
+/// <param name="Capabilities">Capabilities granted across this edge (empty for pure edges).</param>
+/// <param name="LineNumber">1-based line number of the edge declaration.</param>
+public sealed record SpecTopologyEdge(
+    string From,
+    string To,
+    IReadOnlyList<string> Capabilities,
+    int LineNumber);
+
+/// <summary>
+/// A Mermaid <c>flowchart</c> dependency topology declared under <c>## Topology</c>.
+/// </summary>
+/// <param name="Direction">Flowchart direction token (<c>LR</c>, <c>RL</c>, <c>TB</c>, <c>TD</c>, or <c>BT</c>).</param>
+/// <param name="Edges">Directed capability-labeled dependency edges.</param>
+/// <param name="LineNumber">1-based line number of the flowchart header.</param>
+public sealed record SpecTopology(
+    string Direction,
+    IReadOnlyList<SpecTopologyEdge> Edges,
     int LineNumber);
 
 /// <summary>

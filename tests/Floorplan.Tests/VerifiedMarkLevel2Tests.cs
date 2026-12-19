@@ -234,7 +234,29 @@ public sealed class VerifiedMarkLevel2Tests
             VerifyReport failReport = await CoreProofRunner.VerifyDirectoryAsync(tempDir, solver);
             Assert.False(failReport.Passed);
             Assert.Contains(failReport.Issues, static i => i.Stage == "proof");
-            Assert.Contains(failReport.Issues, static i => i.Stage == "fuzz" && i.Message.Contains("seed=", StringComparison.Ordinal));
+            Assert.DoesNotContain(failReport.Issues, static i => i.Stage == "fuzz");
+
+            // Verify Fuzz independently catches > MAX_COUNT with seed witness when no proof failure short-circuits it.
+            File.WriteAllText(Path.Combine(tempDir, "CounterRules.cs.v.md"), """
+                # Demo/CounterRules
+
+                ## Permissions
+                - Only: `pure`
+
+                ## Constants
+                - `MAX_COUNT = 1_000`
+
+                ## Behavior
+
+                ### `Increment(c: Counter, delta: int) -> Counter`
+
+                #### Fuzz (15 runs, `start`: int(990..=1000), `delta`: int(1..=20))
+                - `Increment(Counter(start), delta).Value <= MAX_COUNT`
+                """);
+
+            VerifyReport fuzzFailReport = await CoreProofRunner.VerifyDirectoryAsync(tempDir, solver);
+            Assert.False(fuzzFailReport.Passed);
+            Assert.Contains(fuzzFailReport.Issues, static i => i.Stage == "fuzz" && i.Message.Contains("seed=", StringComparison.Ordinal));
         }
         finally
         {

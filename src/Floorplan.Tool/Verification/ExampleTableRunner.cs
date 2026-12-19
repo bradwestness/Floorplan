@@ -13,11 +13,12 @@ internal sealed record ExampleFailure(
     IReadOnlyDictionary<string, string>? Inputs = null,
     string? Expected = null,
     string? Actual = null,
-    ulong? Seed = null);
+    ulong? Seed = null,
+    int? Line = null);
 
 /// <summary>
 /// Compiles pure <c>[FloorplanSpec]</c> types into an in-memory collectible assembly and executes
-/// every inline Markdown example table row declared in their <c>*.cs.v.md</c> specifications.
+/// every inline Markdown example table row and <c>#### Case:</c> fixture declared in their <c>*.cs.v.md</c> specifications.
 /// </summary>
 internal static class ExampleTableRunner
 {
@@ -29,15 +30,18 @@ internal static class ExampleTableRunner
         IReadOnlyList<SpecConstant>? constants = null,
         bool suppressExecution = false,
         EmittedCoreAssembly? emittedAssembly = null,
-        ulong? seedOverride = null)
+        ulong? seedOverride = null,
+        string? specDirectory = null)
     {
         rowsExecuted = 0;
-        if (specFunction.Examples is null || specFunction.Examples.Rows.Count == 0)
+        SpecExampleTable? table = specFunction.Examples is { Rows.Count: > 0 } nonEmptyTable ? nonEmptyTable : null;
+        bool hasCases = specFunction.Cases.Count > 0;
+        if (table is null && !hasCases)
         {
             return [];
         }
 
-        if (FindColumnIndex(specFunction.Examples.Headers, "returns") < 0)
+        if (table is not null && FindColumnIndex(table.Headers, "returns") < 0)
         {
             return [new ExampleFailure("Example table is missing required 'returns' column.")];
         }
@@ -70,7 +74,19 @@ internal static class ExampleTableRunner
                 return [new ExampleFailure(resolveError ?? $"Public static method '{typeFullName}.{specFunction.Name}' not found for example execution.")];
             }
 
-            return EvaluateTable(method, specFunction.Examples, constantMap, seedOverride, out rowsExecuted);
+            var failures = new List<ExampleFailure>();
+            if (table is not null)
+            {
+                failures.AddRange(EvaluateTable(method, table, constantMap, seedOverride, specDirectory, out int tableRows));
+                rowsExecuted += tableRows;
+            }
+
+            if (hasCases)
+            {
+                failures.AddRange(CaseFixtureRunner.EvaluateCases(method, specFunction.Cases, constantMap, specDirectory, seedOverride, ref rowsExecuted));
+            }
+
+            return failures;
         }
         finally
         {
@@ -169,6 +185,7 @@ internal static class ExampleTableRunner
         SpecExampleTable table,
         Dictionary<string, string> constants,
         ulong? seedOverride,
+        string? specDirectory,
         out int rowsExecuted)
     {
         rowsExecuted = 0;
@@ -200,7 +217,7 @@ internal static class ExampleTableRunner
         {
             rowsExecuted++;
             IReadOnlyList<string> row = table.Rows[rowIndex];
-            ExampleFailure? failure = EvaluateRow(method, parameters, paramCols, returnsCol, seedCol, row, rowIndex + 1, constants, seedOverride);
+            ExampleFailure? failure = EvaluateRow(method, parameters, paramCols, returnsCol, seedCol, row, rowIndex + 1, constants, seedOverride, specDirectory);
             if (failure is not null)
             {
                 failures.Add(failure);
@@ -219,7 +236,8 @@ internal static class ExampleTableRunner
         IReadOnlyList<string> row,
         int oneBasedRow,
         Dictionary<string, string> constants,
-        ulong? seedOverride)
+        ulong? seedOverride,
+        string? specDirectory)
     {
         var rowInputs = new Dictionary<string, string>(StringComparer.Ordinal);
         int maxCol = Math.Max(returnsCol, seedCol);
@@ -255,17 +273,17 @@ internal static class ExampleTableRunner
             for (int i = 0; i < parameters.Length; i++)
             {
                 bool nullableRef = ExampleValueParser.IsNullableParam(parameters[i]);
-                args[i] = ExampleValueParser.ParseValue(row[paramCols[i]], parameters[i].ParameterType, constants, nullableRef);
+                args[i] = ExampleValueParser.ParseValue(row[paramCols[i]], parameters[i].ParameterType, constants, nullableRef, specDirectory);
             }
 
             bool returnNullable = ExampleValueParser.IsNullableParam(method.ReturnParameter);
-            object? expected = ExampleValueParser.ParseValue(row[returnsCol], method.ReturnType, constants, returnNullable);
+            object? expected = ExampleValueParser.ParseValue(row[returnsCol], method.ReturnType, constants, returnNullable, specDirectory);
             object? actual = method.Invoke(null, args);
 
-            if (!Equals(expected, actual))
+            if (!CaseFixtureRunner.ValuesEqual(expected, actual))
             {
-                string expectedText = FormatValue(expected);
-                string actualText = FormatValue(actual);
+                string expectedText = CaseFixtureRunner.FormatValue(expected);
+                string actualText = CaseFixtureRunner.FormatValue(actual);
                 return new ExampleFailure(
                     $"Example row {oneBasedRow} failed: expected '{expectedText}', got '{actualText}'.",
                     recordedInputs,
@@ -290,7 +308,9 @@ internal static class ExampleTableRunner
             or ArgumentException
             or NotSupportedException
             or InvalidOperationException
-            or AmbiguousMatchException)
+            or AmbiguousMatchException
+            or IOException
+            or UnauthorizedAccessException)
         {
             return new ExampleFailure(
                 $"Example row {oneBasedRow} failed: {ex.Message}",
@@ -317,11 +337,6 @@ internal static class ExampleTableRunner
         }
 
         return 1UL;
-    }
-
-    private static string FormatValue(object? value)
-    {
-        return value is null ? "null" : Convert.ToString(value, CultureInfo.InvariantCulture) ?? "null";
     }
 
     private static Dictionary<string, string> BuildConstantMap(IReadOnlyList<SpecConstant>? constants)

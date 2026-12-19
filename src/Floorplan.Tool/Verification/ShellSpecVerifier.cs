@@ -55,7 +55,11 @@ internal static class ShellSpecVerifier
         ref int scenariosPassed,
         ref int simulationsRun,
         bool hasViolatedDependency = false,
-        ulong? seedOverride = null)
+        ulong? seedOverride = null,
+        string? specPath = null,
+        IReadOnlyDictionary<string, FloorplanSpec>? workspaceSpecs = null,
+        IReadOnlyDictionary<string, CoreBinding>? coreMap = null,
+        IReadOnlyDictionary<string, List<INamedTypeSymbol>>? shellMap = null)
     {
         foreach (SpecStateMachine fsm in spec.StateMachines)
         {
@@ -68,7 +72,7 @@ internal static class ShellSpecVerifier
             _ = InvariantContractHelper.ResolveAndValidateInvariants(compilation, null, specFileName, spec, parsedConsts, issues);
         }
 
-        if (skipExamplesAndFsm || spec.Functions.Count == 0)
+        if (skipExamplesAndFsm)
         {
             return;
         }
@@ -76,52 +80,104 @@ internal static class ShellSpecVerifier
         bool compilationHasViolation = violatedTrees.Count > 0 || hasViolatedDependency;
         foreach (SpecFunction fn in spec.Functions)
         {
-            if (functionFilter is { Count: > 0 } && !functionFilter.Contains(fn.Name))
-            {
-                continue;
-            }
-
-            if (fn.Scenarios.Count == 0 && fn.Simulations.Count == 0)
-            {
-                continue;
-            }
-
-            matchedFunctions?.Add(fn.Name);
-            List<INamedTypeSymbol> matchingShells = shellTypes.Where(t => HasMethodInHierarchy(t, fn.Name)).ToList();
-            if (matchingShells.Count > 1)
-            {
-                issues.Add(new VerifyIssue(
-                    "binding",
-                    specFileName,
-                    fn.Name,
-                    $"Ambiguous [FloorplanSpec] binding for '{fn.Name}' in '{specFileName}': multiple types declare this method ({string.Join(", ", matchingShells.Select(static s => s.Name))})."));
-                continue;
-            }
-
-            INamedTypeSymbol targetShell = matchingShells.Count == 1 ? matchingShells[0] : shellTypes[0];
-            if (compilationHasViolation)
-            {
-                continue;
-            }
-
-            if (AmbientHostEscapeScanner.TryFindDirectAmbientHostEscape(compilation, targetShell, out string? escapeDetail))
-            {
-                issues.Add(new VerifyIssue(
-                    "capabilities",
-                    specFileName,
-                    fn.Name,
-                    $"Shell '{targetShell.Name}' directly invokes ambient host API '{escapeDetail}', which cannot run safely inside Floorplan's unrewritten virtual host. Inject Floorplan.Simulation capabilities (IFloorplanKeyValueStore, IFloorplanFileSystem, IFloorplanHttpClient, IFloorplanConsole, IFloorplanRandom, TimeProvider) instead."));
-                continue;
-            }
-
-            RunScenariosAndSimulationsForType(
+            VerifyShellFunction(
                 compilation,
                 specFileName,
-                CompletenessMethodResolver.GetClrMetadataName(targetShell),
+                spec,
+                fn,
+                shellTypes,
+                functionFilter,
+                matchedFunctions,
+                compilationHasViolation,
+                emittedCore,
+                seedOverride,
+                issues,
+                ref scenariosPassed,
+                ref simulationsRun);
+        }
+
+        if (!compilationHasViolation
+            && spec.Sequences.Count > 0
+            && specPath is not null
+            && workspaceSpecs is not null
+            && coreMap is not null
+            && shellMap is not null)
+        {
+            SequenceRunner.RunAndRecordSequences(specPath, specFileName, spec, workspaceSpecs, coreMap, shellMap, emittedCore, seedOverride, issues, ref scenariosPassed);
+        }
+    }
+
+    private static void VerifyShellFunction(
+        CSharpCompilation compilation,
+        string specFileName,
+        FloorplanSpec spec,
+        SpecFunction fn,
+        List<INamedTypeSymbol> shellTypes,
+        IReadOnlySet<string>? functionFilter,
+        HashSet<string>? matchedFunctions,
+        bool compilationHasViolation,
+        EmittedCoreAssembly emittedCore,
+        ulong? seedOverride,
+        List<VerifyIssue> issues,
+        ref int scenariosPassed,
+        ref int simulationsRun)
+    {
+        if ((functionFilter is { Count: > 0 } && !functionFilter.Contains(fn.Name))
+            || (fn.Scenarios.Count == 0 && fn.Simulations.Count == 0))
+        {
+            return;
+        }
+
+        matchedFunctions?.Add(fn.Name);
+        List<INamedTypeSymbol> matchingShells = shellTypes.Where(t => HasMethodInHierarchy(t, fn.Name)).ToList();
+        if (matchingShells.Count > 1)
+        {
+            issues.Add(new VerifyIssue(
+                "binding",
+                specFileName,
+                fn.Name,
+                $"Ambiguous [FloorplanSpec] binding for '{fn.Name}' in '{specFileName}': multiple types declare this method ({string.Join(", ", matchingShells.Select(static s => s.Name))})."));
+            return;
+        }
+
+        INamedTypeSymbol targetShell = matchingShells.Count == 1 ? matchingShells[0] : shellTypes[0];
+        if (compilationHasViolation)
+        {
+            return;
+        }
+
+        if (AmbientHostEscapeScanner.TryFindDirectAmbientHostEscape(compilation, targetShell, out string? escapeDetail))
+        {
+            issues.Add(new VerifyIssue(
+                "capabilities",
+                specFileName,
+                fn.Name,
+                $"Shell '{targetShell.Name}' directly invokes ambient host API '{escapeDetail}', which cannot run safely inside Floorplan's unrewritten virtual host. Inject Floorplan.Simulation capabilities (IFloorplanKeyValueStore, IFloorplanFileSystem, IFloorplanHttpClient, IFloorplanConsole, IFloorplanRandom, TimeProvider) instead."));
+            return;
+        }
+
+        int beforeScenarios = issues.Count;
+        string clrName = CompletenessMethodResolver.GetClrMetadataName(targetShell);
+        RunScenariosForType(
+            compilation,
+            specFileName,
+            clrName,
+            spec,
+            fn,
+            issues,
+            ref scenariosPassed,
+            suppressInProcessExecution: false,
+            emittedCore);
+
+        if (issues.Count == beforeScenarios)
+        {
+            RunSimulationsForType(
+                compilation,
+                specFileName,
+                clrName,
                 spec,
                 fn,
                 issues,
-                ref scenariosPassed,
                 ref simulationsRun,
                 suppressInProcessExecution: false,
                 emittedCore,
@@ -147,54 +203,86 @@ internal static class ShellSpecVerifier
             return;
         }
 
-        if (fn.Scenarios.Count > 0)
-        {
-            IReadOnlyList<ScenarioFailure> scenarioFailures = ScenarioRunner.RunScenarios(
-                compilation,
-                typeFullName,
-                fn,
-                spec.Constants,
-                out int executed,
-                emittedAssembly);
-            foreach (ScenarioFailure failure in scenarioFailures)
-            {
-                issues.Add(new VerifyIssue(
-                    "scenario",
-                    specFileName,
-                    fn.Name,
-                    failure.Message,
-                    WitnessSeed: failure.Seed,
-                    Expected: failure.Expected,
-                    Actual: failure.Actual));
-            }
+        RunScenariosForType(compilation, specFileName, typeFullName, spec, fn, issues, ref scenariosPassed, false, emittedAssembly);
+        RunSimulationsForType(compilation, specFileName, typeFullName, spec, fn, issues, ref simulationsRun, false, emittedAssembly, seedOverride);
+    }
 
-            scenariosPassed += Math.Max(0, executed - scenarioFailures.Count);
+    public static void RunScenariosForType(
+        CSharpCompilation compilation,
+        string specFileName,
+        string typeFullName,
+        FloorplanSpec spec,
+        SpecFunction fn,
+        List<VerifyIssue> issues,
+        ref int scenariosPassed,
+        bool suppressInProcessExecution,
+        EmittedCoreAssembly? emittedAssembly)
+    {
+        if (suppressInProcessExecution || fn.Scenarios.Count == 0)
+        {
+            return;
         }
 
-        if (fn.Simulations.Count > 0)
+        IReadOnlyList<ScenarioFailure> scenarioFailures = ScenarioRunner.RunScenarios(
+            compilation,
+            typeFullName,
+            fn,
+            spec.Constants,
+            out int executed,
+            emittedAssembly);
+        foreach (ScenarioFailure failure in scenarioFailures)
         {
-            IReadOnlyList<SimulateFailure> simFailures = SimulateRunner.RunSimulations(
-                compilation,
-                typeFullName,
-                fn,
-                spec.Constants,
-                out int seedsExecuted,
-                emittedAssembly,
-                seedOverride);
-            foreach (SimulateFailure failure in simFailures)
-            {
-                issues.Add(new VerifyIssue(
-                    "simulate",
-                    specFileName,
-                    fn.Name,
-                    failure.Message,
-                    WitnessSeed: failure.Seed,
-                    Expected: failure.Expected,
-                    Actual: failure.Actual));
-            }
-
-            simulationsRun += seedsExecuted;
+            issues.Add(new VerifyIssue(
+                "scenario",
+                specFileName,
+                fn.Name,
+                failure.Message,
+                WitnessSeed: failure.Seed,
+                Expected: failure.Expected,
+                Actual: failure.Actual));
         }
+
+        scenariosPassed += Math.Max(0, executed - scenarioFailures.Count);
+    }
+
+    public static void RunSimulationsForType(
+        CSharpCompilation compilation,
+        string specFileName,
+        string typeFullName,
+        FloorplanSpec spec,
+        SpecFunction fn,
+        List<VerifyIssue> issues,
+        ref int simulationsRun,
+        bool suppressInProcessExecution,
+        EmittedCoreAssembly? emittedAssembly,
+        ulong? seedOverride = null)
+    {
+        if (suppressInProcessExecution || fn.Simulations.Count == 0)
+        {
+            return;
+        }
+
+        IReadOnlyList<SimulateFailure> simFailures = SimulateRunner.RunSimulations(
+            compilation,
+            typeFullName,
+            fn,
+            spec.Constants,
+            out int seedsExecuted,
+            emittedAssembly,
+            seedOverride);
+        foreach (SimulateFailure failure in simFailures)
+        {
+            issues.Add(new VerifyIssue(
+                "simulate",
+                specFileName,
+                fn.Name,
+                failure.Message,
+                WitnessSeed: failure.Seed,
+                Expected: failure.Expected,
+                Actual: failure.Actual));
+        }
+
+        simulationsRun += seedsExecuted;
     }
 
     private static bool HasMethodInHierarchy(INamedTypeSymbol type, string methodName)
