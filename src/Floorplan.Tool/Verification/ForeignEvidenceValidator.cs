@@ -49,6 +49,12 @@ internal static class ForeignEvidenceValidator
         return true;
     }
 
+    private static bool IsSupportedReportSchema(string? version)
+    {
+        return string.Equals(version, VerifiedMarkReportFormatter.ReportSchemaVersion, StringComparison.Ordinal)
+            || string.Equals(version, "verifiedmark-report/0.3", StringComparison.Ordinal);
+    }
+
     private static bool ValidateReportHeader(JsonElement reportRoot, out string? topProfile, out string? error)
     {
         topProfile = null;
@@ -60,10 +66,10 @@ internal static class ForeignEvidenceValidator
 
         if (!reportRoot.TryGetProperty("schema_version", out JsonElement sv)
             || sv.ValueKind != JsonValueKind.String
-            || !string.Equals(sv.GetString(), VerifiedMarkReportFormatter.ReportSchemaVersion, StringComparison.Ordinal))
+            || !IsSupportedReportSchema(sv.GetString()))
         {
             string actual = sv.ValueKind == JsonValueKind.String ? sv.GetString() ?? "<null>" : sv.ValueKind.ToString();
-            error = $"attestation schema_version '{actual}' does not match '{VerifiedMarkReportFormatter.ReportSchemaVersion}'";
+            error = $"attestation schema_version '{actual}' does not match '{VerifiedMarkReportFormatter.ReportSchemaVersion}' or 'verifiedmark-report/0.3'";
             return false;
         }
 
@@ -191,9 +197,10 @@ internal static class ForeignEvidenceValidator
 
         if (!entry.TryGetProperty("core", out JsonElement coreEl)
             || coreEl.ValueKind != JsonValueKind.String
-            || !string.Equals(coreEl.GetString(), VerifiedMarkReportFormatter.CoreId, StringComparison.Ordinal))
+            || (!string.Equals(coreEl.GetString(), VerifiedMarkReportFormatter.CoreId, StringComparison.Ordinal)
+                && !string.Equals(coreEl.GetString(), "verifiedmark-core/0.3", StringComparison.Ordinal)))
         {
-            error = $"incompatible evidence.core (expected '{VerifiedMarkReportFormatter.CoreId}')";
+            error = $"incompatible evidence.core (expected '{VerifiedMarkReportFormatter.CoreId}' or 'verifiedmark-core/0.3')";
             return false;
         }
 

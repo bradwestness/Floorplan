@@ -167,7 +167,7 @@ internal static class SpecLevel2Parser
             case FunctionSubSection.Case:
                 if (fn.CurrentCase is not null)
                 {
-                    ParseCaseLine(fn.CurrentCase, trimmed, lineNumber);
+                    SpecCaseParser.ParseCaseLine(fn, fn.CurrentCase, trimmed, lineNumber);
                 }
 
                 break;
@@ -393,45 +393,6 @@ internal static class SpecLevel2Parser
         }
 
         fuzz.Expressions.Add(expr);
-    }
-
-    private static void ParseCaseLine(SpecCaseBuilder currentCase, string trimmed, int lineNumber)
-    {
-        if (!trimmed.StartsWith("- ", StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        string body = trimmed[2..].Trim();
-        if (!body.StartsWith('`'))
-        {
-            return;
-        }
-
-        int endKey = body.IndexOf('`', 1);
-        if (endKey <= 1)
-        {
-            throw new SpecParseException($"Invalid '#### Case:' binding '{trimmed}'.", lineNumber);
-        }
-
-        string key = body[1..endKey].Trim();
-        string rest = body[(endKey + 1)..].TrimStart();
-        if (!rest.StartsWith(':'))
-        {
-            throw new SpecParseException($"Invalid '#### Case:' binding '{trimmed}'. Expected '- `name`: `value`'.", lineNumber);
-        }
-
-        string valuePart = rest[1..].Trim();
-        if (valuePart.Length == 0)
-        {
-            currentCase.PendingFenceKey = key;
-            return;
-        }
-
-        string unwrapped = SpecParser.TryUnwrapBackticks(valuePart, out string inner) ? inner : valuePart;
-        ValidateAtFileValue(unwrapped, lineNumber);
-        currentCase.Bindings[key] = unwrapped;
-        currentCase.PendingFenceKey = null;
     }
 
     private static void ParseScenarioLine(SpecScenarioBuilder scenario, string trimmed, int lineNumber)

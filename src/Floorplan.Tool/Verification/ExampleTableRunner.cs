@@ -199,6 +199,7 @@ internal static class ExampleTableRunner
         }
 
         int seedCol = FindColumnIndex(table.Headers, "seed");
+        int stderrCol = FindColumnIndex(table.Headers, "stderr");
         int[] paramCols = new int[parameters.Length];
         for (int i = 0; i < parameters.Length; i++)
         {
@@ -217,7 +218,7 @@ internal static class ExampleTableRunner
         {
             rowsExecuted++;
             IReadOnlyList<string> row = table.Rows[rowIndex];
-            ExampleFailure? failure = EvaluateRow(method, parameters, paramCols, returnsCol, seedCol, row, rowIndex + 1, constants, seedOverride, specDirectory);
+            ExampleFailure? failure = EvaluateRow(method, parameters, paramCols, returnsCol, seedCol, stderrCol, row, rowIndex + 1, constants, seedOverride, specDirectory);
             if (failure is not null)
             {
                 failures.Add(failure);
@@ -233,6 +234,7 @@ internal static class ExampleTableRunner
         int[] paramCols,
         int returnsCol,
         int seedCol,
+        int stderrCol,
         IReadOnlyList<string> row,
         int oneBasedRow,
         Dictionary<string, string> constants,
@@ -240,7 +242,7 @@ internal static class ExampleTableRunner
         string? specDirectory)
     {
         var rowInputs = new Dictionary<string, string>(StringComparer.Ordinal);
-        int maxCol = Math.Max(returnsCol, seedCol);
+        int maxCol = Math.Max(returnsCol, Math.Max(seedCol, stderrCol));
         for (int i = 0; i < parameters.Length; i++)
         {
             if (paramCols[i] > maxCol)
@@ -290,6 +292,20 @@ internal static class ExampleTableRunner
                     expectedText,
                     actualText,
                     rowSeed);
+            }
+
+            if (stderrCol >= 0)
+            {
+                string expectedStderr = (string)(ExampleValueParser.ParseValue(row[stderrCol], typeof(string), constants, false, specDirectory) ?? string.Empty);
+                if (!string.Equals(expectedStderr, string.Empty, StringComparison.Ordinal))
+                {
+                    return new ExampleFailure(
+                        $"Example row {oneBasedRow} failed: expected stderr '{expectedStderr}', got ''.",
+                        recordedInputs,
+                        expectedStderr,
+                        string.Empty,
+                        rowSeed);
+                }
             }
 
             return null;

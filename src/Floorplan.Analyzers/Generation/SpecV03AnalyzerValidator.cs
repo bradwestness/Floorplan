@@ -11,17 +11,6 @@ namespace Floorplan.Analyzers.Generation;
 /// </summary>
 internal static class SpecV03AnalyzerValidator
 {
-    private static readonly HashSet<string> StandardHttpMethods = new(StringComparer.Ordinal)
-    {
-        "GET",
-        "POST",
-        "PUT",
-        "PATCH",
-        "DELETE",
-        "HEAD",
-        "OPTIONS",
-    };
-
     public static void ValidateFuzzBlock(
         string heading,
         int lineNumber,
@@ -173,43 +162,7 @@ internal static class SpecV03AnalyzerValidator
 
     public static void ValidateScenarioLine(string trimmed, int lineNumber, ImmutableArray<string>.Builder errors)
     {
-        if (!trimmed.StartsWith("- ", StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        string body = trimmed.Substring(2).TrimStart();
-        if (!body.StartsWith("Then ", StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        string rawExpr = body.Substring(5).Trim();
-        if (!TryUnwrapBackticks(rawExpr, out string expr))
-        {
-            return;
-        }
-
-        string t = expr.Trim();
-        if (string.Equals(t, "fails", StringComparison.Ordinal)
-            || t.StartsWith("fails ", StringComparison.Ordinal)
-            || t.StartsWith("fails\t", StringComparison.Ordinal))
-        {
-            if (!IsValidFailsWith(t))
-            {
-                errors.Add($"Line {lineNumber}: Malformed scenario failure assertion '{t}'.");
-            }
-
-            return;
-        }
-
-        if (t.StartsWith("http ", StringComparison.Ordinal) && t.IndexOf(" times", StringComparison.Ordinal) >= 0)
-        {
-            if (!IsValidHttpCount(t))
-            {
-                errors.Add($"Line {lineNumber}: Malformed HTTP request-count assertion '{t}'.");
-            }
-        }
+        SpecScenarioAnalyzerValidator.ValidateScenarioLine(trimmed, lineNumber, errors);
     }
 
     public static void ValidateSequenceDiagram(List<(string Line, int LineNumber)> fenceLines, ImmutableArray<string>.Builder errors)
@@ -366,7 +319,7 @@ internal static class SpecV03AnalyzerValidator
         return long.TryParse(signed, NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
     }
 
-    private static bool TryUnwrapBackticks(string value, out string inner)
+    internal static bool TryUnwrapBackticks(string value, out string inner)
     {
         inner = string.Empty;
         string s = value.Trim();
@@ -383,114 +336,5 @@ internal static class SpecV03AnalyzerValidator
 
         inner = candidate;
         return true;
-    }
-
-    private static bool IsValidFailsWith(string trimmed)
-    {
-        string afterFails = trimmed.Substring(5).TrimStart();
-        if (!afterFails.StartsWith("with", StringComparison.Ordinal) || afterFails.Length <= 4 || !char.IsWhiteSpace(afterFails[4]))
-        {
-            return false;
-        }
-
-        string literal = afterFails.Substring(4).Trim();
-        return TryValidateNonEmptyQuotedString(literal, out int endPos) && endPos == literal.Length;
-    }
-
-    private static bool IsValidHttpCount(string trimmed)
-    {
-        string rest = trimmed.Substring(5).TrimStart();
-        int space = IndexOfSpaceOrTab(rest);
-        if (space <= 0 || !StandardHttpMethods.Contains(rest.Substring(0, space)))
-        {
-            return false;
-        }
-
-        string afterMethod = rest.Substring(space).TrimStart();
-        if (!TryValidateNonEmptyQuotedString(afterMethod, out int urlEnd))
-        {
-            return false;
-        }
-
-        string tail = afterMethod.Substring(urlEnd).Trim();
-        if (!tail.StartsWith("was called ", StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        string afterCalled = tail.Substring(11).TrimStart();
-        int countEnd = IndexOfSpaceOrTab(afterCalled);
-        if (countEnd <= 0)
-        {
-            return false;
-        }
-
-        string countToken = afterCalled.Substring(0, countEnd);
-        for (int i = 0; i < countToken.Length; i++)
-        {
-            if (countToken[i] < '0' || countToken[i] > '9')
-            {
-                return false;
-            }
-        }
-
-        if (!int.TryParse(countToken, NumberStyles.None, CultureInfo.InvariantCulture, out _))
-        {
-            return false;
-        }
-
-        string suffix = afterCalled.Substring(countEnd).Trim();
-        return string.Equals(suffix, "times", StringComparison.Ordinal)
-            || string.Equals(suffix, "times in last call", StringComparison.Ordinal);
-    }
-
-    private static int IndexOfSpaceOrTab(string text)
-    {
-        for (int i = 0; i < text.Length; i++)
-        {
-            if (text[i] == ' ' || text[i] == '\t')
-            {
-                return i;
-            }
-        }
-
-        return -1;
-    }
-
-    private static bool TryValidateNonEmptyQuotedString(string text, out int endPos)
-    {
-        endPos = 0;
-        if (text.Length < 3 || (text[0] != '"' && text[0] != '\''))
-        {
-            return false;
-        }
-
-        char quote = text[0];
-        int contentLen = 0;
-        for (int i = 1; i < text.Length; i++)
-        {
-            char c = text[i];
-            if (c == '\\')
-            {
-                if (i + 1 >= text.Length)
-                {
-                    return false;
-                }
-
-                i++;
-                contentLen++;
-                continue;
-            }
-
-            if (c == quote)
-            {
-                endPos = i + 1;
-                return contentLen > 0;
-            }
-
-            contentLen++;
-        }
-
-        return false;
     }
 }

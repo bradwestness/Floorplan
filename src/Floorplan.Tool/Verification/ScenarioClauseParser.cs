@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 
 namespace Floorplan.Tool.Verification;
 
@@ -42,6 +41,13 @@ internal static class ScenarioClauseParser
             return ParseGivenStoreTarget(isDb: false, fsPath, fsRest, trimmed);
         }
 
+        if (HasKeywordPrefix(trimmed, "stdin", out string stdinRest)
+            && stdinRest.StartsWith('=')
+            && !stdinRest.StartsWith("==", StringComparison.Ordinal))
+        {
+            return new GivenStdinClause(ScenarioClauseLexer.ReadRequiredString(stdinRest[1..].Trim(), trimmed));
+        }
+
         if (trimmed.StartsWith("http ", StringComparison.Ordinal))
         {
             return ParseGivenHttp(trimmed[5..].TrimStart(), trimmed);
@@ -71,7 +77,7 @@ internal static class ScenarioClauseParser
         }
 
         string inside = trimmed[(open + 1)..^1];
-        List<string> rawArgs = SplitBalancedArguments(inside, trimmed);
+        List<string> rawArgs = ScenarioClauseLexer.SplitBalancedArguments(inside, trimmed);
         return new WhenInvokeClause(methodName, rawArgs);
     }
 
@@ -111,6 +117,11 @@ internal static class ScenarioClauseParser
             return ParseThenStdout(stdoutRest, trimmed);
         }
 
+        if (HasKeywordPrefix(trimmed, "stderr", out string stderrRest))
+        {
+            return ParseThenStderr(stderrRest, trimmed);
+        }
+
         if (ScenarioFaultParser.TryParseGivenClock(trimmed, out GivenClockClause? clockClause) && clockClause is not null)
         {
             return clockClause;
@@ -136,13 +147,7 @@ internal static class ScenarioClauseParser
 
     public static bool TryParseQuotedString(string raw, out string value)
     {
-        int pos = 0;
-        if (!TryReadQuotedString(raw.Trim(), ref pos, out value))
-        {
-            return false;
-        }
-
-        return pos == raw.Trim().Length;
+        return ScenarioClauseLexer.TryParseQuotedString(raw, out value);
     }
 
     private static ParsedScenarioClause ParseGivenStoreTarget(bool isDb, string key, string rest, string original)
@@ -154,7 +159,7 @@ internal static class ScenarioClauseParser
 
         if (rest.StartsWith('=') && !rest.StartsWith("==", StringComparison.Ordinal))
         {
-            string value = ReadRequiredString(rest[1..].Trim(), original);
+            string value = ScenarioClauseLexer.ReadRequiredString(rest[1..].Trim(), original);
             return isDb ? new GivenDbSetClause(key, value) : new GivenFsSetClause(key, value);
         }
 
@@ -164,25 +169,25 @@ internal static class ScenarioClauseParser
     private static ParsedScenarioClause ParseGivenHttp(string rest, string original)
     {
         int pos = 0;
-        string method = ReadWord(rest, ref pos, original);
-        SkipWs(rest, ref pos);
-        if (!TryReadQuotedString(rest, ref pos, out string url))
+        string method = ScenarioClauseLexer.ReadWord(rest, ref pos, original);
+        ScenarioClauseLexer.SkipWs(rest, ref pos);
+        if (!ScenarioClauseLexer.TryReadQuotedString(rest, ref pos, out string url))
         {
             throw new FormatException($"Expected quoted URL in scenario HTTP stub: '{original}'.");
         }
 
-        SkipWs(rest, ref pos);
+        ScenarioClauseLexer.SkipWs(rest, ref pos);
         if (!rest.AsSpan(pos).StartsWith("->", StringComparison.Ordinal))
         {
             throw new FormatException($"Expected '-> <status> <body>' in scenario HTTP stub: '{original}'.");
         }
 
         pos += 2;
-        SkipWs(rest, ref pos);
-        string statusToken = ReadWord(rest, ref pos, original);
+        ScenarioClauseLexer.SkipWs(rest, ref pos);
+        string statusToken = ScenarioClauseLexer.ReadWord(rest, ref pos, original);
         if (string.Equals(statusToken, "timeout", StringComparison.Ordinal))
         {
-            SkipWs(rest, ref pos);
+            ScenarioClauseLexer.SkipWs(rest, ref pos);
             if (pos < rest.Length)
             {
                 throw new FormatException($"Unexpected trailing text after 'timeout' in '{original}'.");
@@ -196,8 +201,8 @@ internal static class ScenarioClauseParser
             throw new FormatException($"Invalid HTTP status code '{statusToken}' in '{original}'.");
         }
 
-        SkipWs(rest, ref pos);
-        string body = pos < rest.Length ? ReadRequiredString(rest[pos..].Trim(), original) : string.Empty;
+        ScenarioClauseLexer.SkipWs(rest, ref pos);
+        string body = pos < rest.Length ? ScenarioClauseLexer.ReadRequiredString(rest[pos..].Trim(), original) : string.Empty;
         return new GivenHttpStubClause(method.ToUpperInvariant(), url, statusCode, body);
     }
 
@@ -210,7 +215,7 @@ internal static class ScenarioClauseParser
 
         if (rest.StartsWith("contains ", StringComparison.Ordinal))
         {
-            return new ThenReturnsContainsClause(ReadRequiredString(rest[9..].Trim(), original));
+            return new ThenReturnsContainsClause(ScenarioClauseLexer.ReadRequiredString(rest[9..].Trim(), original));
         }
 
         throw new FormatException($"Invalid scenario Then returns clause: '{original}'.");
@@ -220,15 +225,30 @@ internal static class ScenarioClauseParser
     {
         if (rest.StartsWith("==", StringComparison.Ordinal))
         {
-            return new ThenStdoutEqualsClause(ReadRequiredString(rest[2..].Trim(), original));
+            return new ThenStdoutEqualsClause(ScenarioClauseLexer.ReadRequiredString(rest[2..].Trim(), original));
         }
 
         if (rest.StartsWith("contains ", StringComparison.Ordinal))
         {
-            return new ThenStdoutContainsClause(ReadRequiredString(rest[9..].Trim(), original));
+            return new ThenStdoutContainsClause(ScenarioClauseLexer.ReadRequiredString(rest[9..].Trim(), original));
         }
 
         throw new FormatException($"Invalid scenario Then stdout clause: '{original}'.");
+    }
+
+    private static ParsedScenarioClause ParseThenStderr(string rest, string original)
+    {
+        if (rest.StartsWith("==", StringComparison.Ordinal))
+        {
+            return new ThenStderrEqualsClause(ScenarioClauseLexer.ReadRequiredString(rest[2..].Trim(), original));
+        }
+
+        if (rest.StartsWith("contains ", StringComparison.Ordinal))
+        {
+            return new ThenStderrContainsClause(ScenarioClauseLexer.ReadRequiredString(rest[9..].Trim(), original));
+        }
+
+        throw new FormatException($"Invalid scenario Then stderr clause: '{original}'.");
     }
 
     private static ParsedScenarioClause ParseThenStoreTarget(bool isDb, string key, string rest, string original)
@@ -240,7 +260,7 @@ internal static class ScenarioClauseParser
 
         if (rest.StartsWith("==", StringComparison.Ordinal))
         {
-            string expected = ReadRequiredString(rest[2..].Trim(), original);
+            string expected = ScenarioClauseLexer.ReadRequiredString(rest[2..].Trim(), original);
             return isDb ? new ThenDbEqualsClause(key, expected) : new ThenFsEqualsClause(key, expected);
         }
 
@@ -250,9 +270,9 @@ internal static class ScenarioClauseParser
     private static ParsedScenarioClause ParseThenHttp(string rest, string original)
     {
         int pos = 0;
-        string method = ReadWord(rest, ref pos, original).ToUpperInvariant();
-        SkipWs(rest, ref pos);
-        if (!TryReadQuotedString(rest, ref pos, out string url))
+        string method = ScenarioClauseLexer.ReadWord(rest, ref pos, original).ToUpperInvariant();
+        ScenarioClauseLexer.SkipWs(rest, ref pos);
+        if (!ScenarioClauseLexer.TryReadQuotedString(rest, ref pos, out string url))
         {
             throw new FormatException($"Expected quoted URL in scenario HTTP assertion: '{original}'.");
         }
@@ -270,7 +290,7 @@ internal static class ScenarioClauseParser
 
         if (tail.StartsWith("was called with ", StringComparison.Ordinal))
         {
-            string expectedBody = ReadRequiredString(tail[16..].Trim(), original);
+            string expectedBody = ScenarioClauseLexer.ReadRequiredString(tail[16..].Trim(), original);
             return new ThenHttpCalledWithClause(method, url, expectedBody);
         }
 
@@ -292,20 +312,20 @@ internal static class ScenarioClauseParser
         }
 
         int pos = prefix.Length;
-        SkipWs(input, ref pos);
+        ScenarioClauseLexer.SkipWs(input, ref pos);
         if (pos >= input.Length || input[pos] != '[')
         {
             return false;
         }
 
         pos++;
-        SkipWs(input, ref pos);
-        if (!TryReadQuotedString(input, ref pos, out key))
+        ScenarioClauseLexer.SkipWs(input, ref pos);
+        if (!ScenarioClauseLexer.TryReadQuotedString(input, ref pos, out key))
         {
             throw new FormatException($"Expected quoted key in '{input}'.");
         }
 
-        SkipWs(input, ref pos);
+        ScenarioClauseLexer.SkipWs(input, ref pos);
         if (pos >= input.Length || input[pos] != ']')
         {
             throw new FormatException($"Missing closing ']' in '{input}'.");
@@ -337,153 +357,5 @@ internal static class ScenarioClauseParser
 
         rest = input[keyword.Length..].TrimStart();
         return true;
-    }
-
-    private static List<string> SplitBalancedArguments(string inside, string original)
-    {
-        var args = new List<string>();
-        if (string.IsNullOrWhiteSpace(inside))
-        {
-            return args;
-        }
-
-        int start = 0;
-        int depth = 0;
-        char quote = '\0';
-        for (int i = 0; i < inside.Length; i++)
-        {
-            char c = inside[i];
-            if (quote != '\0')
-            {
-                if (c == '\\')
-                {
-                    if (i + 1 >= inside.Length)
-                    {
-                        throw new FormatException($"Unterminated escape in scenario arguments: '{original}'.");
-                    }
-
-                    i++;
-                }
-                else if (c == quote)
-                {
-                    quote = '\0';
-                }
-
-                continue;
-            }
-
-            if (c is '"' or '\'')
-            {
-                quote = c;
-            }
-            else if (c is '(' or '[' or '{')
-            {
-                depth++;
-            }
-            else if (c is ')' or ']' or '}')
-            {
-                depth--;
-                if (depth < 0)
-                {
-                    throw new FormatException($"Unbalanced closing '{c}' in scenario arguments: '{original}'.");
-                }
-            }
-            else if (c == ',' && depth == 0)
-            {
-                string part = inside[start..i].Trim();
-                if (part.Length == 0)
-                {
-                    throw new FormatException($"Empty argument in scenario When invocation: '{original}'.");
-                }
-
-                args.Add(part);
-                start = i + 1;
-            }
-        }
-
-        if (quote != '\0' || depth != 0)
-        {
-            throw new FormatException($"Unterminated string or unbalanced delimiter in scenario When invocation: '{original}'.");
-        }
-
-        string tail = inside[start..].Trim();
-        if (tail.Length == 0)
-        {
-            throw new FormatException($"Trailing comma with empty argument in scenario When invocation: '{original}'.");
-        }
-
-        args.Add(tail);
-        return args;
-    }
-
-    private static string ReadRequiredString(string raw, string original)
-    {
-        if (!TryParseQuotedString(raw, out string value))
-        {
-            throw new FormatException($"Expected quoted string literal in '{original}', got '{raw}'.");
-        }
-
-        return value;
-    }
-
-    private static bool TryReadQuotedString(string text, ref int pos, out string value)
-    {
-        value = string.Empty;
-        if (pos >= text.Length || text[pos] is not ('"' or '\''))
-        {
-            return false;
-        }
-
-        char delimiter = text[pos++];
-        var sb = new StringBuilder();
-        while (pos < text.Length)
-        {
-            char c = text[pos++];
-            if (c == delimiter)
-            {
-                value = sb.ToString();
-                return true;
-            }
-
-            if (c == '\\')
-            {
-                if (pos >= text.Length)
-                {
-                    throw new FormatException($"Unterminated escape sequence in '{text}'.");
-                }
-
-                sb.Append(ScenarioFaultParser.ReadEscapeChar(text, ref pos));
-            }
-            else
-            {
-                sb.Append(c);
-            }
-        }
-
-        throw new FormatException($"Unterminated string literal in '{text}'.");
-    }
-
-    private static string ReadWord(string text, ref int pos, string original)
-    {
-        int start = pos;
-        while (pos < text.Length && !char.IsWhiteSpace(text[pos]))
-        {
-            pos++;
-        }
-
-        if (pos == start)
-        {
-            throw new FormatException($"Unexpected end of scenario clause: '{original}'.");
-        }
-
-        return text[start..pos];
-    }
-
-    private static void SkipWs(string text, ref int pos)
-    {
-        while (pos < text.Length && char.IsWhiteSpace(text[pos]))
-        {
-            pos++;
-        }
     }
 }

@@ -200,7 +200,7 @@ public sealed class VerifiedMark02ConformanceTests
             int exitCode = await Program.RunAsync(["parse", "--json", specPath], stdout, stderr);
             Assert.Equal(0, exitCode);
             using JsonDocument doc = JsonDocument.Parse(stdout.ToString());
-            Assert.Equal("verifiedmark-ast/0.3", doc.RootElement.GetProperty("schema_version").GetString());
+            Assert.Equal("verifiedmark-ast/0.4", doc.RootElement.GetProperty("schema_version").GetString());
             Assert.True(doc.RootElement.GetProperty("passed").GetBoolean());
             JsonElement specNode = doc.RootElement.GetProperty("spec");
             Assert.Equal("bv", specNode.GetProperty("limits").GetProperty("overflow").GetString());
@@ -214,7 +214,7 @@ public sealed class VerifiedMark02ConformanceTests
             using var badOut = new StringWriter();
             using var badErr = new StringWriter();
             Assert.Equal(1, await Program.RunAsync(["parse", "--json", badPath], badOut, badErr));
-            Assert.Contains("verifiedmark-ast/0.3", badOut.ToString(), StringComparison.Ordinal);
+            Assert.Contains("verifiedmark-ast/0.4", badOut.ToString(), StringComparison.Ordinal);
 
             using var missOut = new StringWriter();
             using var missErr = new StringWriter();

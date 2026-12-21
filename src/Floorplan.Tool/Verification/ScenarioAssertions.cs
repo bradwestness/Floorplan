@@ -17,6 +17,8 @@ internal static class ScenarioAssertions
             ThenReturnsContainsClause retContains => CheckReturnsContains(state, lineNumber, retContains.Substring),
             ThenStdoutEqualsClause stdoutEq => CheckStdout(state, lineNumber, stdoutEq.Expected, isContains: false),
             ThenStdoutContainsClause stdoutContains => CheckStdout(state, lineNumber, stdoutContains.Substring, isContains: true),
+            ThenStderrEqualsClause stderrEq => CheckStderr(state, lineNumber, stderrEq.Expected, isContains: false),
+            ThenStderrContainsClause stderrContains => CheckStderr(state, lineNumber, stderrContains.Substring, isContains: true),
             ThenDbEqualsClause dbEq => CheckStoreEquals(state, lineNumber, "db", dbEq.Key, dbEq.Expected, state.Host.Db.GetString(dbEq.Key)),
             ThenDbAbsentClause dbAbsent => CheckStoreAbsent(state, lineNumber, "db", dbAbsent.Key, state.Host.Db.ContainsKey(dbAbsent.Key), state.Host.Db.GetString(dbAbsent.Key)),
             ThenFsEqualsClause fsEq => CheckStoreEquals(state, lineNumber, "fs", fsEq.Path, fsEq.Expected, state.Host.Fs.ReadAllText(fsEq.Path)),
@@ -50,6 +52,29 @@ internal static class ScenarioAssertions
             ? $"Scenario '{state.Label}' (line {lineNumber}): stdout did not contain expected substring."
             : $"Scenario '{state.Label}' (line {lineNumber}): stdout mismatch.";
         return new ScenarioFailure(msg, state.WitnessSeed, expected, state.Host.StepStdout);
+    }
+
+    private static ScenarioFailure? CheckStderr(ScenarioExecutionState state, int lineNumber, string expected, bool isContains)
+    {
+        if (!state.HasInvoked)
+        {
+            string op = isContains ? "contains" : "==";
+            return new ScenarioFailure($"Scenario '{state.Label}' (line {lineNumber}): 'Then stderr {op}' requires a preceding 'When' step.", state.WitnessSeed);
+        }
+
+        const string actualStderr = "";
+        bool matched = isContains
+            ? actualStderr.Contains(expected, StringComparison.Ordinal)
+            : string.Equals(actualStderr, expected, StringComparison.Ordinal);
+        if (matched)
+        {
+            return null;
+        }
+
+        string msg = isContains
+            ? $"Scenario '{state.Label}' (line {lineNumber}): stderr did not contain expected substring."
+            : $"Scenario '{state.Label}' (line {lineNumber}): stderr mismatch.";
+        return new ScenarioFailure(msg, state.WitnessSeed, expected, actualStderr);
     }
 
     private static ScenarioFailure? CheckStoreAbsent(

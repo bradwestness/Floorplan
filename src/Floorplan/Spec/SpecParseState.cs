@@ -279,6 +279,8 @@ internal sealed class SpecFunctionBuilder(string name, List<SpecParameter> param
 {
     public string Name { get; } = name;
 
+    public IReadOnlyList<SpecParameter> Parameters { get; } = parameters;
+
     public int LineNumber { get; } = lineNumber;
 
     public List<SpecContract> Contracts { get; } = [];

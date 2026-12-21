@@ -18,6 +18,8 @@ internal sealed record GivenHttpStubClause(string Method, string Url, int Status
 
 internal sealed record GivenHttpTimeoutClause(string Method, string Url) : ParsedScenarioClause;
 
+internal sealed record GivenStdinClause(string Input) : ParsedScenarioClause;
+
 internal sealed record WhenInvokeClause(string MethodName, IReadOnlyList<string> RawArguments) : ParsedScenarioClause;
 
 internal sealed record WhenAdvanceClockClause(TimeSpan Duration) : ParsedScenarioClause;
@@ -41,6 +43,10 @@ internal sealed record ThenReturnsContainsClause(string Substring) : ParsedScena
 internal sealed record ThenStdoutEqualsClause(string Expected) : ParsedScenarioClause;
 
 internal sealed record ThenStdoutContainsClause(string Substring) : ParsedScenarioClause;
+
+internal sealed record ThenStderrEqualsClause(string Expected) : ParsedScenarioClause;
+
+internal sealed record ThenStderrContainsClause(string Substring) : ParsedScenarioClause;
 
 internal sealed record ThenDbEqualsClause(string Key, string Expected) : ParsedScenarioClause;
 
