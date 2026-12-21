@@ -21,7 +21,7 @@ public sealed class FloorplanPermissionsAnalyzer : DiagnosticAnalyzer
             [
                 new KeyValuePair<string, string>("System.Console", "io"),
                 new KeyValuePair<string, string>("System.Environment", "io"),
-                new KeyValuePair<string, string>("System.Diagnostics.Process", "io"),
+                new KeyValuePair<string, string>("System.Diagnostics.Process", "proc"),
                 new KeyValuePair<string, string>("System.IO.File", "fs"),
                 new KeyValuePair<string, string>("System.IO.Directory", "fs"),
                 new KeyValuePair<string, string>("System.IO.FileInfo", "fs"),

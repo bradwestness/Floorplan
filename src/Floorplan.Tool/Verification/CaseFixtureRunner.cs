@@ -227,6 +227,27 @@ internal static class CaseFixtureRunner
                     caseFixture.LineNumber);
             }
 
+            if (caseFixture.Bindings.TryGetValue("stderr", out string? rawStderr))
+            {
+                string expectedStderr = (string)(ExampleValueParser.ParseValue(
+                    rawStderr,
+                    typeof(string),
+                    constants,
+                    false,
+                    specDirectory,
+                    isRawFence: fenceSet.Contains("stderr")) ?? string.Empty);
+                if (!string.Equals(expectedStderr, string.Empty, StringComparison.Ordinal))
+                {
+                    return new ExampleFailure(
+                        $"Case '{caseFixture.Label}' (line {caseFixture.LineNumber}) failed: expected stderr '{expectedStderr}', got ''.",
+                        inputsMap,
+                        expectedStderr,
+                        string.Empty,
+                        seed,
+                        caseFixture.LineNumber);
+                }
+            }
+
             return null;
         }
         catch (TargetInvocationException ex)

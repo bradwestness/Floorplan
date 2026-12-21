@@ -9,7 +9,7 @@ namespace Floorplan.Tool.Verification;
 /// </summary>
 internal static class VerifiedMarkAstFormatter
 {
-    public const string AstSchemaVersion = "verifiedmark-ast/0.3";
+    public const string AstSchemaVersion = "verifiedmark-ast/0.4";
 
     public static JsonObject BuildSuccessPayload(FloorplanSpec spec)
     {

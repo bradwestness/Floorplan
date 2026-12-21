@@ -42,6 +42,13 @@ internal static class ScenarioClauseParser
             return ParseGivenStoreTarget(isDb: false, fsPath, fsRest, trimmed);
         }
 
+        if (HasKeywordPrefix(trimmed, "stdin", out string stdinRest)
+            && stdinRest.StartsWith('=')
+            && !stdinRest.StartsWith("==", StringComparison.Ordinal))
+        {
+            return new GivenStdinClause(ReadRequiredString(stdinRest[1..].Trim(), trimmed));
+        }
+
         if (trimmed.StartsWith("http ", StringComparison.Ordinal))
         {
             return ParseGivenHttp(trimmed[5..].TrimStart(), trimmed);
@@ -111,6 +118,11 @@ internal static class ScenarioClauseParser
             return ParseThenStdout(stdoutRest, trimmed);
         }
 
+        if (HasKeywordPrefix(trimmed, "stderr", out string stderrRest))
+        {
+            return ParseThenStderr(stderrRest, trimmed);
+        }
+
         if (ScenarioFaultParser.TryParseGivenClock(trimmed, out GivenClockClause? clockClause) && clockClause is not null)
         {
             return clockClause;
@@ -124,6 +136,13 @@ internal static class ScenarioClauseParser
         if (TryParseIndexedTarget(trimmed, "fs", out string fsPath, out string fsRest))
         {
             return ParseThenStoreTarget(isDb: false, fsPath, fsRest, trimmed);
+        }
+
+        if (HasKeywordPrefix(trimmed, "stdin", out string stdinRest)
+            && stdinRest.StartsWith('=')
+            && !stdinRest.StartsWith("==", StringComparison.Ordinal))
+        {
+            return new GivenStdinClause(ReadRequiredString(stdinRest[1..].Trim(), trimmed));
         }
 
         if (trimmed.StartsWith("http ", StringComparison.Ordinal))
@@ -229,6 +248,21 @@ internal static class ScenarioClauseParser
         }
 
         throw new FormatException($"Invalid scenario Then stdout clause: '{original}'.");
+    }
+
+    private static ParsedScenarioClause ParseThenStderr(string rest, string original)
+    {
+        if (rest.StartsWith("==", StringComparison.Ordinal))
+        {
+            return new ThenStderrEqualsClause(ReadRequiredString(rest[2..].Trim(), original));
+        }
+
+        if (rest.StartsWith("contains ", StringComparison.Ordinal))
+        {
+            return new ThenStderrContainsClause(ReadRequiredString(rest[9..].Trim(), original));
+        }
+
+        throw new FormatException($"Invalid scenario Then stderr clause: '{original}'.");
     }
 
     private static ParsedScenarioClause ParseThenStoreTarget(bool isDb, string key, string rest, string original)

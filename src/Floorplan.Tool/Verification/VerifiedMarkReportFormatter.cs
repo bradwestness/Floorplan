@@ -12,9 +12,9 @@ namespace Floorplan.Tool.Verification;
 /// </summary>
 internal static class VerifiedMarkReportFormatter
 {
-    public const string CoreId = "verifiedmark-core/0.3";
-    public const string ReportSchemaVersion = "verifiedmark-report/0.3";
-    public const string ProfileId = "verifiedmark-dotnet/0.3";
+    public const string CoreId = "verifiedmark-core/0.4";
+    public const string ReportSchemaVersion = "verifiedmark-report/0.4";
+    public const string ProfileId = "verifiedmark-dotnet/0.4";
     public const string ToolName = "floorplan";
 
     private static readonly JsonSerializerOptions IndentedOptions = new()

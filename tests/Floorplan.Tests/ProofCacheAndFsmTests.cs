@@ -109,7 +109,7 @@ public sealed class ProofCacheAndFsmTests
             Assert.Equal(0, await Program.RunAsync(["verify", tempDir, "--json"], firstOut, firstErr));
             using (JsonDocument doc1 = JsonDocument.Parse(firstOut.ToString()))
             {
-                Assert.Equal("verifiedmark-report/0.3", doc1.RootElement.GetProperty("schema_version").GetString());
+                Assert.Equal("verifiedmark-report/0.4", doc1.RootElement.GetProperty("schema_version").GetString());
                 Assert.True(doc1.RootElement.GetProperty("passed").GetBoolean());
                 Assert.Equal("ok", doc1.RootElement.GetProperty("stage").GetString());
                 JsonElement summary1 = doc1.RootElement.GetProperty("summary");

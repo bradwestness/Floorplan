@@ -203,6 +203,30 @@ internal static class SpecV03AnalyzerValidator
             return;
         }
 
+        if (t.StartsWith("http response status ", StringComparison.Ordinal))
+        {
+            string rest = t.Substring(21).TrimStart();
+            if (!rest.StartsWith("==", StringComparison.Ordinal)
+                || !int.TryParse(rest.Substring(2).Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int statusCode)
+                || statusCode < 100
+                || statusCode > 599)
+            {
+                errors.Add($"Line {lineNumber}: Invalid HTTP response status assertion '{t}'.");
+            }
+
+            return;
+        }
+
+        if (t.StartsWith("proc ", StringComparison.Ordinal) && t.IndexOf(" times", StringComparison.Ordinal) >= 0)
+        {
+            if (!IsValidProcCount(t))
+            {
+                errors.Add($"Line {lineNumber}: Malformed proc call-count assertion '{t}'.");
+            }
+
+            return;
+        }
+
         if (t.StartsWith("http ", StringComparison.Ordinal) && t.IndexOf(" times", StringComparison.Ordinal) >= 0)
         {
             if (!IsValidHttpCount(t))
@@ -210,6 +234,45 @@ internal static class SpecV03AnalyzerValidator
                 errors.Add($"Line {lineNumber}: Malformed HTTP request-count assertion '{t}'.");
             }
         }
+    }
+
+    private static bool IsValidProcCount(string t)
+    {
+        int idx = t.IndexOf(" was called ", StringComparison.Ordinal);
+        if (idx < 5)
+        {
+            return false;
+        }
+
+        string tail = t.Substring(idx + 12).Trim();
+        string countToken;
+        if (tail.EndsWith(" times in last call", StringComparison.Ordinal))
+        {
+            countToken = tail.Substring(0, tail.Length - 19).Trim();
+        }
+        else if (tail.EndsWith(" times", StringComparison.Ordinal))
+        {
+            countToken = tail.Substring(0, tail.Length - 6).Trim();
+        }
+        else
+        {
+            return false;
+        }
+
+        if (countToken.Length == 0)
+        {
+            return false;
+        }
+
+        foreach (char c in countToken)
+        {
+            if (c < '0' || c > '9')
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public static void ValidateSequenceDiagram(List<(string Line, int LineNumber)> fenceLines, ImmutableArray<string>.Builder errors)

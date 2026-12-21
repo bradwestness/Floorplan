@@ -160,7 +160,7 @@ internal static class ScenarioFaultParser
     {
         switch (clause)
         {
-            case GivenSeedClause or GivenClockClause:
+            case GivenSeedClause or GivenClockClause or GivenStdinClause:
                 return true;
             case GivenDbSetClause dbSet:
                 host.Db.SetString(dbSet.Key, dbSet.Value);

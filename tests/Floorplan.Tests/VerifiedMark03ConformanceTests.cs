@@ -58,13 +58,13 @@ public sealed class VerifiedMark03ConformanceTests
             using (JsonDocument doc = JsonDocument.Parse(jsonOut.ToString()))
             {
                 JsonElement r = doc.RootElement;
-                Assert.Equal("verifiedmark-report/0.3", r.GetProperty("schema_version").GetString());
-                Assert.Equal("verifiedmark-dotnet/0.3", r.GetProperty("profile").GetString());
+                Assert.Equal("verifiedmark-report/0.4", r.GetProperty("schema_version").GetString());
+                Assert.Equal("verifiedmark-dotnet/0.4", r.GetProperty("profile").GetString());
                 Assert.True(r.GetProperty("passed").GetBoolean());
                 JsonElement ev = Assert.Single(r.GetProperty("evidence").EnumerateArray().ToList());
                 Assert.Equal("Local.cs.v.md", ev.GetProperty("spec").GetString());
-                Assert.Equal("verifiedmark-core/0.3", ev.GetProperty("core").GetString());
-                Assert.Equal("verifiedmark-dotnet/0.3", ev.GetProperty("profile").GetString());
+                Assert.Equal("verifiedmark-core/0.4", ev.GetProperty("core").GetString());
+                Assert.Equal("verifiedmark-dotnet/0.4", ev.GetProperty("profile").GetString());
                 Assert.True(ev.GetProperty("eligible").GetBoolean());
                 Assert.Equal("checked", ev.GetProperty("effective_policy").GetProperty("overflow").GetString());
                 Assert.Equal("only", ev.GetProperty("effective_policy").GetProperty("permissions").GetProperty("mode").GetString());

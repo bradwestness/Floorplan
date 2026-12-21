@@ -95,6 +95,34 @@ internal static class SpecV03Validator
             return;
         }
 
+        if (trimmed.StartsWith("http response status ", StringComparison.Ordinal))
+        {
+            string rest = trimmed[21..].TrimStart();
+            if (!rest.StartsWith("==", StringComparison.Ordinal)
+                || !int.TryParse(rest[2..].Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int statusCode)
+                || statusCode is < 100 or > 599)
+            {
+                throw new SpecParseException(
+                    $"Invalid HTTP response status assertion '{trimmed}'. Expected 'http response status == <100..599>'.",
+                    lineNumber);
+            }
+
+            return;
+        }
+
+        if (trimmed.StartsWith("proc ", StringComparison.Ordinal)
+            && trimmed.Contains(" times", StringComparison.Ordinal))
+        {
+            if (!IsValidProcCountClause(trimmed))
+            {
+                throw new SpecParseException(
+                    $"Malformed proc call-count assertion '{trimmed}'. Expected 'proc \"<cmd>\" ... was called <N> times [in last call]' with non-negative integer N.",
+                    lineNumber);
+            }
+
+            return;
+        }
+
         if (trimmed.StartsWith("http ", StringComparison.Ordinal)
             && trimmed.Contains(" times", StringComparison.Ordinal))
         {
@@ -105,6 +133,32 @@ internal static class SpecV03Validator
                     lineNumber);
             }
         }
+    }
+
+    private static bool IsValidProcCountClause(string trimmed)
+    {
+        int idx = trimmed.IndexOf(" was called ", StringComparison.Ordinal);
+        if (idx < 5)
+        {
+            return false;
+        }
+
+        string tail = trimmed[(idx + 12)..].Trim();
+        string countToken;
+        if (tail.EndsWith(" times in last call", StringComparison.Ordinal))
+        {
+            countToken = tail[..^19].Trim();
+        }
+        else if (tail.EndsWith(" times", StringComparison.Ordinal))
+        {
+            countToken = tail[..^6].Trim();
+        }
+        else
+        {
+            return false;
+        }
+
+        return countToken.Length > 0 && countToken.All(char.IsAsciiDigit);
     }
 
     public static List<SpecSequenceParticipant> ParseSequenceParticipants(IReadOnlyList<(string Line, int LineNumber)> fenceLines)

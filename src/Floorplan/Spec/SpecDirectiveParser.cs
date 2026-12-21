@@ -109,7 +109,7 @@ internal static class SpecDirectiveParser
             if (PermissionRules.IsRemovedCapabilityAlias(cleaned.ToLowerInvariant()))
             {
                 throw new SpecParseException(
-                    $"Removed VerifiedMark v0.1 capability alias '{cleaned}' is not allowed in '## Permissions'. Use canonical Core capabilities (pure, alloc, io, clock, rng, async, fs, http, db, net), 'tenant', or a .NET interface name.",
+                    $"Removed VerifiedMark v0.1 capability alias '{cleaned}' is not allowed in '## Permissions'. Use canonical Core capabilities (pure, alloc, io, clock, rng, async, fs, http, db, net, proc), 'tenant', or a .NET interface name.",
                     lineNumber);
             }
 

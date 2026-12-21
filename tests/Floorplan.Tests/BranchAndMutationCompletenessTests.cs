@@ -293,7 +293,7 @@ public sealed class BranchAndMutationCompletenessTests
             Assert.Equal(0, jsonCode);
             using JsonDocument doc = JsonDocument.Parse(jsonOut.ToString());
             Assert.True(doc.RootElement.GetProperty("passed").GetBoolean());
-            Assert.Equal("verifiedmark-report/0.3", doc.RootElement.GetProperty("schema_version").GetString());
+            Assert.Equal("verifiedmark-report/0.4", doc.RootElement.GetProperty("schema_version").GetString());
             Assert.False(doc.RootElement.TryGetProperty("witness", out _));
             JsonElement summary = doc.RootElement.GetProperty("summary");
             JsonElement branchCov = summary.GetProperty("branch_coverage");
