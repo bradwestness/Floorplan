@@ -7,8 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-21
+
 ### Added
-- **VerifiedMark Core `0.4` / Report `0.4` / `verifiedmark-dotnet/0.4` Support:**
+- **VerifiedMark Core `0.4` / Report `0.4` / `verifiedmark-dotnet/0.4` Conformance (pinned to frozen `v0.4.0` / `e2b7189c`):**
   - Updated `VerifiedMarkReportFormatter` and `VerifiedMarkAstFormatter` to emit `verifiedmark-report/0.4`, `verifiedmark-core/0.4`, `verifiedmark-dotnet/0.4`, and `verifiedmark-ast/0.4` while remaining backward-compatible with incoming `verifiedmark-report/0.3` / `verifiedmark-core/0.3` foreign federation receipts.
   - Mapped `System.Diagnostics.Process` to canonical Core `0.4` `proc` capability in `FloorplanPermissionsAnalyzer` (`FP0005`) (#94).
   - Added `stdin` and `stderr` support across inline example tables, `#### Case`, and `#### Scenario` (`Given stdin = ...`, `Then stderr ==/contains ...`) (#93).
