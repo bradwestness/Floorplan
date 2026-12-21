@@ -90,7 +90,7 @@ samples/MusicStore/
 
 ## 3. Inside the Five Pure Verified Specs
 
-Each pure `[FloorplanSpec]` slice (`- Only: pure`) in `MusicStore.Core` exercises a distinct part of `verifiedmark-dotnet/0.3`, enforced statically by `FP0002`–`FP0005` (zero ambient I/O, clock, or randomness) and proved across all inputs by Z3:
+Each pure `[FloorplanSpec]` slice (`- Only: pure`) in `MusicStore.Core` exercises a distinct part of `verifiedmark-dotnet/0.4`, enforced statically by `FP0002`–`FP0005` (zero ambient I/O, clock, or randomness) and proved across all inputs by Z3:
 
 | Spec (`*.cs.v.md`) | Verification Features Demonstrated | Key Contracts Proved |
 | :--- | :--- | :--- |
@@ -192,7 +192,7 @@ Suppose a product requirement changes: **Backstage members should receive a 25% 
    - Update `Catalog/PricingRules.cs.v.md` (`Backstage` contract + example table).
    - Update `Orders/RefundRules.cs.v.md` (`500.00` → `750.00` + example rows).
 2. **Agent updates `PricingRules.g.cs` and `RefundRules.g.cs`** and iterates against the mechanical oracle—either from the CLI (`dotnet fp verify src/MusicStore.Core --json`) or via the MCP server (`dotnet fp mcp` calling `verifiedmark_prove_fn` on `RefundRules.cs.v.md` / `CanRefund`).
-3. **If the agent misses a branch** (for example, updating the table but forgetting to update `RefundRules.g.cs`), Z3 immediately returns a structured `verifiedmark-report/0.3` counterexample witness (`amount=600.00`, `actor.IsAdmin=false`, `result=false`) and the auto-generated xUnit `[Fact]` tests fail on `dotnet test`.
+3. **If the agent misses a branch** (for example, updating the table but forgetting to update `RefundRules.g.cs`), Z3 immediately returns a structured `verifiedmark-report/0.4` counterexample witness (`amount=600.00`, `actor.IsAdmin=false`, `result=false`) and the auto-generated xUnit `[Fact]` tests fail on `dotnet test`.
 4. **Pull-request review:** GitHub collapses `PricingRules.g.cs` and `RefundRules.g.cs` automatically (`*.g.cs linguist-generated=true`). The human reviewer reads the 6-line Markdown diff in `PricingRules.cs.v.md` and `RefundRules.cs.v.md`, confirms CI's `dotnet fp verify` and `dotnet test` checks are green, and merges with mathematical certainty that the implementation obeys every contract.
 
 ---
@@ -205,7 +205,7 @@ From the repository root:
 # 1. Run Roslyn boundary checks, 47 Z3 proofs, 1 FSM check, and 63 example rows
 dotnet run --project src/Floorplan.Tool -- verify samples/MusicStore/src/MusicStore.Core
 
-# 2. Emit normative verifiedmark-report/0.3 JSON
+# 2. Emit normative verifiedmark-report/0.4 JSON
 dotnet run --project src/Floorplan.Tool -- verify samples/MusicStore/src/MusicStore.Core --json
 
 # 3. Verify a single spec file (automatically resolves MusicStore.Core.csproj)
