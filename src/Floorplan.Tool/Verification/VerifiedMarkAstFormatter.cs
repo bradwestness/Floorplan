@@ -5,11 +5,11 @@ namespace Floorplan.Tool.Verification;
 
 /// <summary>
 /// Serializes a parsed <see cref="FloorplanSpec"/> (or parse error) into the canonical
-/// <c>verifiedmark-ast/0.3</c> JSON Schema payload.
+/// <c>verifiedmark-ast/0.5</c> JSON Schema payload.
 /// </summary>
 internal static class VerifiedMarkAstFormatter
 {
-    public const string AstSchemaVersion = "verifiedmark-ast/0.4";
+    public const string AstSchemaVersion = "verifiedmark-ast/0.5";
 
     public static JsonObject BuildSuccessPayload(FloorplanSpec spec)
     {
@@ -136,12 +136,7 @@ internal static class VerifiedMarkAstFormatter
         var arr = new JsonArray();
         foreach (SpecConstant c in constants)
         {
-            arr.Add(new JsonObject
-            {
-                ["name"] = c.Name,
-                ["raw_value"] = c.RawValue,
-                ["line"] = Math.Max(1, c.LineNumber),
-            });
+            arr.Add(new JsonObject { ["name"] = c.Name, ["raw_value"] = c.RawValue, ["line"] = Math.Max(1, c.LineNumber) });
         }
 
         return arr;
@@ -152,12 +147,7 @@ internal static class VerifiedMarkAstFormatter
         var arr = new JsonArray();
         foreach (SpecInvariant inv in invariants)
         {
-            arr.Add(new JsonObject
-            {
-                ["type_name"] = inv.TypeName,
-                ["expression"] = inv.Expression,
-                ["line"] = Math.Max(1, inv.LineNumber),
-            });
+            arr.Add(new JsonObject { ["type_name"] = inv.TypeName, ["expression"] = inv.Expression, ["line"] = Math.Max(1, inv.LineNumber) });
         }
 
         return arr;
@@ -247,7 +237,7 @@ internal static class VerifiedMarkAstFormatter
             contracts.Add(contractObj);
         }
 
-        return new JsonObject
+        var obj = new JsonObject
         {
             ["name"] = fn.Name,
             ["parameters"] = parameters,
@@ -260,6 +250,12 @@ internal static class VerifiedMarkAstFormatter
             ["fuzz"] = BuildFuzzArray(fn.FuzzProperties),
             ["simulate"] = BuildSimulationsArray(fn.Simulations),
         };
+        if (fn.UncheckedReason is not null)
+        {
+            obj["unchecked_reason"] = fn.UncheckedReason;
+        }
+
+        return obj;
     }
 
     private static JsonArray BuildSimulationsArray(IReadOnlyList<SpecSimulation> simulations)

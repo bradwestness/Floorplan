@@ -1,6 +1,6 @@
 # Floorplan/Tool/Mcp/McpProtocolRules
 
-Z3-proved JSON-RPC 2.0 MCP method routing, tool dispatch classification, guide resource URI parsing, canonical `verifiedmark-report/0.2` stage normalization, and anti-cheat overflow ceiling rules for `dotnet fp mcp`.
+Z3-proved JSON-RPC 2.0 MCP method routing, tool dispatch classification, guide resource URI parsing, canonical `verifiedmark-report/0.5` stage normalization, and anti-cheat overflow ceiling rules for `dotnet fp mcp`.
 
 ## Permissions
 - Only: `pure`
@@ -68,7 +68,7 @@ Resolves a version-locked `floorplan://guide/*` MCP resource URI to its guide to
 
 ### `NormalizeReportStage(rawStage: string) -> string`
 
-Normalizes an internal Floorplan verification stage to a normative `verifiedmark-report/0.2` pipeline stage (`parse`, `dependencies`, `check`, `capabilities`, `export`, `proof`, `budget`, `scenario`, `simulate`, `coverage`, `mutation`, `tool`).
+Normalizes an internal Floorplan verification stage to a normative `verifiedmark-report/0.5` pipeline stage (`parse`, `dependencies`, `check`, `capabilities`, `export`, `proof`, `budget`, `scenario`, `simulate`, `vacuity`, `coverage`, `mutation`, `tool`).
 
 - When `rawStage == "parse" or rawStage == "generator"`, returns `result == "parse"`
 - When `rawStage == "dependencies" or rawStage == "imports"`, returns `result == "dependencies"`
@@ -78,6 +78,7 @@ Normalizes an internal Floorplan verification stage to a normative `verifiedmark
 - When `rawStage == "budget"`, returns `result == "budget"`
 - When `rawStage == "examples" or rawStage == "fuzz" or rawStage == "scenario"`, returns `result == "scenario"`
 - When `rawStage == "simulate"`, returns `result == "simulate"`
+- When `rawStage == "vacuity"`, returns `result == "vacuity"`
 - When `rawStage == "branch-coverage" or rawStage == "coverage"`, returns `result == "coverage"`
 - When `rawStage == "mutation"`, returns `result == "mutation"`
 - When `rawStage == "discover" or rawStage == "solver" or rawStage == "tool"`, returns `result == "tool"`
@@ -102,6 +103,7 @@ Normalizes an internal Floorplan verification stage to a normative `verifiedmark
 | "examples" | "scenario" |
 | "fuzz" | "scenario" |
 | "scenario" | "scenario" |
+| "vacuity" | "vacuity" |
 | "branch-coverage" | "coverage" |
 | "coverage" | "coverage" |
 | "mutation" | "mutation" |

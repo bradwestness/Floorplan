@@ -1,11 +1,11 @@
 # Spec Format (`*.cs.v.md`) & VerifiedMark Conformance
 
-Floorplan `v0.9.0` ([`Floorplan.Tool`](https://www.nuget.org/packages/Floorplan.Tool) on NuGet · [`Floorplan`](https://www.nuget.org/packages/Floorplan/) · [Releases](https://github.com/bradwestness/Floorplan/releases)) verifies standard CommonMark files ending in `.cs.v.md` that implement the open **[VerifiedMark](https://verifiedmark.westness.cc/)** specification format (pinned to frozen `v0.4.0`):
+Floorplan ([`Floorplan.Tool`](https://www.nuget.org/packages/Floorplan.Tool) on NuGet · [`Floorplan`](https://www.nuget.org/packages/Floorplan/) · [Releases](https://github.com/bradwestness/Floorplan/releases)) verifies standard CommonMark files ending in `.cs.v.md` that implement the open **[VerifiedMark](https://verifiedmark.westness.cc/)** specification format (`verifiedmark-core/0.5`):
 
-- **[VerifiedMark Core `v0.4`](https://github.com/bradwestness/verifiedmark/blob/main/SPEC.md)** — `## Constants`, `## Invariants`, `## Implements`, `## Bindings`, `## Imports`, `## State Machine` / `#### State Machine`, `## Topology`, `## Sequence` / `#### Sequence` (with explicit multi-receiver participant bindings), `#### Fuzz` (including `buf(...)` & endpoint-count soundness), `#### Case:` / `@file`, `#### Scenario:` (with scoped HTTP call counts & `fails with` settling), `#### Simulate` (with per-seed `let` bindings), `## Interface`, `## Tests`, `## Expect Failure`
-- **[VerifiedMark .NET / C# Profile (`verifiedmark-dotnet/0.4`)](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md)** — canonical `*.cs.v.md` grammar, .NET type-to-SMT mappings (`int`, `long`, `decimal`, `string`, `char`, `enum`, `readonly record struct`, `Nullable<T>`), path-sensitive `Overflow: checked` semantics, Faultline crash/fault directives, and C# state-machine verification signatures
+- **[VerifiedMark Core `v0.5`](https://github.com/bradwestness/verifiedmark/blob/main/SPEC.md)** — `## Constants`, `## Invariants`, `## Implements`, `## Bindings`, `## Imports`, `## State Machine` / `#### State Machine`, `## Topology`, `## Sequence` / `#### Sequence` (with explicit multi-receiver participant bindings), `#### Fuzz` (including `buf(...)` & endpoint-count soundness), `#### Case:` / `@file`, `#### Scenario:` (with scoped HTTP/proc call counts, inbound HTTP response checks, `stdin`/`stderr`, & `fails with` settling), `#### Simulate` (with per-seed `let` bindings), `- Unchecked: \`<reason>\``, §6.1 no silent prose, §6.3 `forall`/`exists`/`count`/`permutation`, §6.5 balanced `bool` examples & Stage 10 `vacuity` trivial-stub checks, §12 Full-Count Invariant, `## Interface`, `## Tests`, `## Expect Failure`
+- **[VerifiedMark .NET / C# Profile (`verifiedmark-dotnet/0.5`)](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md)** — canonical `*.cs.v.md` grammar, .NET type-to-SMT mappings (`int`, `long`, `decimal`, `string`, `char`, `enum`, `readonly record struct`, `Nullable<T>`), path-sensitive `Overflow: checked` semantics, Faultline crash/fault directives, and C# state-machine verification signatures
 
-Rather than repeating the tool-agnostic standard here, defer to [`verifiedmark-dotnet/0.4`](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md) for normative syntax and SMT semantics. This page gives a quick Floorplan authoring example and documents **Floorplan's .NET bindings, Roslyn analyzers, IDE nesting, proof caching, and `dotnet fp` tooling**.
+Rather than repeating the tool-agnostic standard here, defer to [`verifiedmark-dotnet/0.5`](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md) for normative syntax and SMT semantics. This page gives a quick Floorplan authoring example and documents **Floorplan's .NET bindings, Roslyn analyzers, IDE nesting, proof caching, and `dotnet fp` tooling**.
 
 ---
 
@@ -122,54 +122,59 @@ All generated and agent-authored Floorplan implementations use the `*.g.cs` (or 
 - **Collectible Example & Fuzz Execution (`ExampleTableRunner`, `FuzzRunner`):** Compiles verified implementations into an isolated collectible `AssemblyLoadContext` to execute every Markdown example table row (with `## Constants` substitution in cells and struct literals) and every `#### Fuzz (N runs, ...)` property deterministically with endpoint coverage and concrete failing witnesses.
 - **Persistent Proof Cache (`.floorplan-cache/`):** Persists SHA-256 content-addressed Z3 `Proved` verdicts normalized across LF/CRLF line endings with atomic writes and corruption recovery. Use `--no-cache` to bypass disk caching or `--cache-dir <dir>` to customize the cache path, and add `.floorplan-cache/` to `.gitignore`.
 - **Zero-Config Z3 Provisioning (`dotnet fp setup`):** Resolves `FLOORPLAN_Z3` → `PATH` → `~/.floorplan/tools/z3/`, automatically provisioning a pinned, SHA-256-verified Z3 binary on first run across Linux, macOS, and Windows (x64 & ARM64). Disable downloads in strictly offline environments with `--no-download` or `FLOORPLAN_NO_DOWNLOAD=1`.
-- **JSON-RPC 2.0 MCP Verification Oracle (`dotnet fp mcp`):** Exposes VerifiedMark's `ORACLE.md` tool catalog (`verifiedmark_verify`, `verifiedmark_prove_fn`, `verifiedmark_parse`, `verifiedmark_guide`) alongside version-locked `floorplan://guide/{all,spec,core,workflow}` resources over stdio, emitting normative `verifiedmark-report/0.4` and `verifiedmark-ast/0.4` JSON payloads (shared with `dotnet fp verify [path] --json`).
+- **JSON-RPC 2.0 MCP Verification Oracle (`dotnet fp mcp`):** Exposes VerifiedMark's `ORACLE.md` tool catalog (`verifiedmark_verify`, `verifiedmark_prove_fn`, `verifiedmark_parse`, `verifiedmark_guide`) alongside version-locked `floorplan://guide/{all,spec,core,workflow}` resources over stdio, emitting normative `verifiedmark-report/0.5` and `verifiedmark-ast/0.5` JSON payloads (shared with `dotnet fp verify [path] --json`).
 
 ---
 
-## Core 0.4 Pipeline Gates and Verification Features
+## Core 0.5 Pipeline Gates and Verification Features
 
-Floorplan `v0.9.0` implements the full VerifiedMark Core `v0.4` (`v0.4.0`) verification pipeline inside `dotnet fp verify` ([`Floorplan.Tool`](https://www.nuget.org/packages/Floorplan.Tool)):
+Floorplan implements the full VerifiedMark Core `v0.5` verification pipeline inside `dotnet fp verify` ([`Floorplan.Tool`](https://www.nuget.org/packages/Floorplan.Tool)):
 
-- **Canonical Core §12 Gate Ordering & Short-Circuiting:** Runs verification stages strictly in canonical order — `dependencies` → `capabilities` → `export` → `proof` (including Mermaid FSMs) → `scenario` (example tables, `#### Case:` / `@file`, `## Sequence`, `## Tests`, `#### Scenario:`) → `simulate` — and short-circuits downstream proofs and execution whenever an upstream gate fails.
+- **Canonical Core §12 Gate Ordering, Short-Circuiting & Full-Count Invariant:** Runs verification stages strictly in canonical order — `parse` → `dependencies` → `check` → `capabilities` → `export` → `proof` (including Mermaid FSMs) → `budget` → `scenario` (example tables, `#### Case:` / `@file`, `## Sequence`, `## Tests`, `#### Scenario:`, `#### Fuzz`) → `simulate` → `vacuity` (Stage 10 trivial-stub refutation) — upholding the Full-Count Invariant (every generated proof obligation and every declared executable check executes on concrete `## Behavior` specs without silent skipping) and short-circuiting downstream gates on upstream failures.
+- **Spec-Strength & Stage 10 `vacuity` Checks (§6.1, §6.5, §12):** Enforces no silent prose on `## Behavior` exports (requiring a postcondition, executable check, diagram participation, invariant obligation, or explicit `- Unchecked: \`<reason>\``), enforces balanced `true`/`false` coverage on concrete-only `bool` exports, and tests every non-`- Unchecked` `## Behavior` export against trivial constant stubs (`true`/`false` for `bool`, `0` for integer types, `""` for `string`/`bytes`), reporting `summary.stub_checks`, `summary.unchecked_exports`, and `witness: { "kind": "vacuity", "actual": ... }` (supporting `- Stage: \`vacuity\`` in `## Expect Failure`).
+- **Bounded Quantifiers & Permutation Contracts (§6.3):** Parses, validates arity/binders, and lowers `forall(i, lo, hi, body)`, `exists(i, lo, hi, body)`, `count(i, lo, hi, body)`, `permutation(a, b)`, `load`, and `load_u8` into SMT-LIB2 for Z3 verification.
 - **`export` Visibility Gate:** Enforces spec-driven public method visibility on `## Behavior` types after `capabilities`, with type-aware overload matching, C# `partial` method definition/implementation resolution, and same-project consumer propagation blocking reliance on specs that fail `export` or `dependencies`.
 - **Example Replay Seeds, `#### Case:` / `@file(...)` & `#### Fuzz` Endpoint Soundness:** Emits deterministic replay `seed` values in `witness` on failing example rows (honoring optional `seed` columns and `--seed` overrides), enforces 1-run `#### Fuzz` distinct-endpoint rejection after `## Constants` substitution (including `buf(len_lo..=len_hi, val_lo..=val_hi)`), and executes Core §8.2 `#### Case:` blocks with spec-local `@file(...)` fixtures (UTF-8 `string` and read-only `byte[]`, `ReadOnlySpan<byte>`, and `ReadOnlyMemory<byte>` parameters under `- Only: pure`, while still forbidding array allocations, element mutations, and writable `Span<T>`/`Memory<T>` views under `pure`).
 - **Mutable Record & Class `## Invariants`:** Formally verifies `## Invariants` across `readonly record struct`, mutable `record struct`, `record class`, and `class` types with declared scalar fields/properties—assuming invariants on entry, lowering `with` expressions and field/property mutations (`=`, compound assignments, `++`/`--`), and proving invariants on exit and post-mutation while rejecting unknown fields, vacuous types, and mutable reference aliasing.
 - **Mermaid `## Topology` & Multi-Receiver `## Sequence` Verification:** Parses and verifies Core §9.3 `## Topology` Mermaid `flowchart` diagrams at the `dependencies` stage (closed-world parity, monotonic capability ceilings, and acyclicity) and executes Core §9.2 `## Sequence` / `#### Sequence` Mermaid `sequenceDiagram` scripts with explicit multi-receiver participant bindings (`participant`/`actor <Alias> as <workspace/module>`), rejecting duplicate aliases at `parse` and missing/ambiguous/unbound bindings at `dependencies`.
 - **Deterministic `#### Scenario:` & `#### Simulate` (`0.3`):** Supports scoped HTTP request-count assertions (`Then http <METHOD> "<url>" was called <N> times [in last call]`), modeled failure settling (`Then fails with "<fault>"` / `'...'`), and immutable per-seed `let <ident> = <expr>` bindings in `#### Simulate`.
 - **`## Tests` & `## Expect Failure` Suites:** Runs Core §11 zero-argument `## Tests` suites (`-> bool` / `-> unit`) and enforces `## Expect Failure` negative specifications against canonical Core §12 stages (rejecting wrong stages, unexpected passes, and inconclusive solver outcomes).
-- **Cross-Profile Foreign Axiom Propagation, `evidence[]` & `--attestations <file>`:** Emits and validates `verifiedmark-report/0.4` per-subject federation `evidence[]` (`spec`, `spec_digest`, `core`, `profile`, `effective_policy`, `checked_inputs`, `eligible`) alongside `digests` in foreign `<spec>.verified.json` sidecars and orchestrator `--attestations <file>` receipt bundles (`[{"spec": ..., "report": ...}]`) with `sha256:` / pure-C# `blake3:` content digests, foreign `## Permissions` ceilings, and `## Limits` overflow compatibility, propagating verified foreign `## Behavior` portable-type contracts (`Given` / `Returns` / `When`) as assume-guarantee Z3 axioms for C# consumers and failing closed at `dependencies` on missing, stale, ineligible, or mismatched receipts.
+- **Cross-Profile Foreign Axiom Propagation, `evidence[]` & `--attestations <file>`:** Emits and validates `verifiedmark-report/0.5` per-subject federation `evidence[]` (`spec`, `spec_digest`, `core`, `profile`, `effective_policy`, `checked_inputs`, `eligible`, while remaining backward-compatible with incoming `0.3` and `0.4` foreign receipts) alongside `digests` in foreign `<spec>.verified.json` sidecars and orchestrator `--attestations <file>` receipt bundles (`[{"spec": ..., "report": ...}]`) with `sha256:` / pure-C# `blake3:` content digests, foreign `## Permissions` ceilings, and `## Limits` overflow compatibility, propagating verified foreign `## Behavior` portable-type contracts (`Given` / `Returns` / `When`) as assume-guarantee Z3 axioms for C# consumers and failing closed at `dependencies` on missing, stale, ineligible, or mismatched receipts.
 
 ---
 
 ## VerifiedMark Conformance Status
 
-Floorplan `v0.9.0` ([`Floorplan.Tool`](https://www.nuget.org/packages/Floorplan.Tool) on NuGet) targets frozen `verifiedmark-core/0.4`, [`verifiedmark-dotnet/0.4`](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md),
-`verifiedmark-report/0.4`, `verifiedmark-ast/0.4`, and
-`verifiedmark-oracle-mcp/0.3`, pinned in CI to VerifiedMark `v0.3.0`
-(`e2b7189c`).
+Floorplan ([`Floorplan.Tool`](https://www.nuget.org/packages/Floorplan.Tool) on NuGet) targets `verifiedmark-core/0.5`, [`verifiedmark-dotnet/0.5`](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md),
+`verifiedmark-report/0.5`, `verifiedmark-ast/0.5`, and
+`verifiedmark-oracle-mcp/0.5`, pinned in CI to VerifiedMark `0.5`
+(`b3069b53`).
 
 CI matches the vendored Core (`valid`/`invalid`) and `.NET` (`profiles/dotnet`)
-Markdown fixtures to the pinned VerifiedMark `v0.3.0` corpus, validates
-`verifiedmark-report/0.4` JSON emitted when verifying `samples`, and runs the
+Markdown fixtures to the pinned VerifiedMark `0.5` corpus, validates
+`verifiedmark-report/0.5` JSON emitted when verifying `samples`, and runs the
 shared execution checks (`check-shared-execution.py dotnet`, default,
-`--wide` exact `i64` boundaries above `2^53`, and `--probe-03`), including
-proof, examples, Core `0.3` deterministic execution, and counterexample
-refutation when the implementation is mutated.
+`--wide` exact `i64` boundaries above `2^53`, `--probe-03`, `--probe-04`, and
+`--probe-05`), including proof, examples, Core `0.3`/`0.4`/`0.5` execution,
+vacuity refutation, and counterexample refutation when the implementation is
+mutated.
 
-Floorplan enforces canonical Core §12 gate ordering and short-circuiting
-(`dependencies` → `capabilities` → `export` → `proof` including FSM →
-`scenario` including examples, `#### Case:` / `@file`, multi-receiver
-`## Sequence`, `## Tests`, and `#### Scenario:` with HTTP request-count
-assertions & `fails with` settling → `simulate` with per-seed `let`
-bindings), emits deterministic replay seeds on failing example rows, enforces
+Floorplan enforces canonical Core §12 gate ordering, short-circuiting, and the
+Full-Count Invariant (`parse` → `dependencies` → `check` → `capabilities` →
+`export` → `proof` including FSM → `scenario` including examples, `#### Case:`
+/ `@file`, multi-receiver `## Sequence`, `## Tests`, `#### Fuzz`, and
+`#### Scenario:` with HTTP/proc request-count assertions & `fails with`
+settling → `simulate` with per-seed `let` bindings → `vacuity` trivial-stub
+refutation), emits deterministic replay seeds on failing example rows, enforces
 1-run `#### Fuzz` endpoint-count soundness including `buf(...)`, verifies
-`## Topology` and `## Expect Failure`, supports read-only byte-sequence
-parameters (`byte[]`, `ReadOnlySpan<byte>`, `ReadOnlyMemory<byte>`) under
-`- Only: pure` (forbidding allocations and mutations), verifies mutable
-`record struct`/`record class`/`class` `## Invariants`, and emits/validates
-`verifiedmark-report/0.4` `evidence[]` alongside `sha256:`/`blake3:` sidecars
-and `--attestations <file>` bundles with cross-profile assume-guarantee axiom
-propagation during federation.
+`## Topology` and `## Expect Failure` (including `vacuity`), supports
+`forall`/`exists`/`count`/`permutation` SMT lowering, supports read-only
+byte-sequence parameters (`byte[]`, `ReadOnlySpan<byte>`,
+`ReadOnlyMemory<byte>`) under `- Only: pure` (forbidding allocations and
+mutations), verifies mutable `record struct`/`record class`/`class`
+`## Invariants`, and emits/validates `verifiedmark-report/0.5` `evidence[]`
+alongside `sha256:`/`blake3:` sidecars and `--attestations <file>` bundles with
+cross-profile assume-guarantee axiom propagation during federation.
 
 See the [VerifiedMark conformance audit](https://github.com/bradwestness/verifiedmark/wiki/Reference-Implementations)
 for cross-profile evidence and status tracking.

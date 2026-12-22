@@ -171,8 +171,8 @@ public sealed class McpServerTests
             Assert.NotNull(proveOk);
             JsonNode? okReport = proveOk["result"]?["structuredContent"];
             Assert.NotNull(okReport);
-            Assert.Equal("verifiedmark-report/0.4", okReport["schema_version"]?.GetValue<string>());
-            Assert.Equal("verifiedmark-dotnet/0.4", okReport["profile"]?.GetValue<string>());
+            Assert.Equal("verifiedmark-report/0.5", okReport["schema_version"]?.GetValue<string>());
+            Assert.Equal("verifiedmark-dotnet/0.5", okReport["profile"]?.GetValue<string>());
             Assert.True(okReport["passed"]?.GetValue<bool>());
             Assert.Equal("ok", okReport["stage"]?.GetValue<string>());
             Assert.Equal(1, okReport["summary"]?["specs_checked"]?.GetValue<int>());
@@ -334,7 +334,7 @@ public sealed class McpServerTests
         Assert.NotNull(parseInline);
         JsonNode? ast = parseInline["result"]?["structuredContent"];
         Assert.NotNull(ast);
-        Assert.Equal("verifiedmark-ast/0.4", ast["schema_version"]?.GetValue<string>());
+        Assert.Equal("verifiedmark-ast/0.5", ast["schema_version"]?.GetValue<string>());
         Assert.True(ast["passed"]?.GetValue<bool>());
         Assert.Equal("Demo/RichSpec", ast["spec"]?["name"]?.GetValue<string>());
         Assert.Equal("bv", ast["spec"]?["limits"]?["overflow"]?.GetValue<string>());
@@ -396,7 +396,7 @@ public sealed class McpServerTests
                 }));
             JsonNode? guidePayload = guideRes?["result"]?["structuredContent"];
             Assert.NotNull(guidePayload);
-            Assert.Equal("verifiedmark-dotnet/0.4", guidePayload["profile"]?.GetValue<string>());
+            Assert.Equal("verifiedmark-dotnet/0.5", guidePayload["profile"]?.GetValue<string>());
             Assert.Equal(topic, guidePayload["topic"]?.GetValue<string>());
             Assert.False(string.IsNullOrWhiteSpace(guidePayload["markdown"]?.GetValue<string>()));
         }
@@ -987,6 +987,7 @@ public sealed class McpServerTests
                 | "x" | null |
 
                 ### `Normalize(s: string, limit: int) -> string?`
+                - Unchecked: `overload resolution target`
                 """);
             File.WriteAllText(Path.Combine(tempDir, "NullExample.g.cs"), """
                 using Floorplan;

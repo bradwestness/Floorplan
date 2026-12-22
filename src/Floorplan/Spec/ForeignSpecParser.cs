@@ -153,7 +153,7 @@ internal static class ForeignSpecParser
 
         if (IsCoreContractBullet(trimmed))
         {
-            SpecDirectiveParser.TryParseContractBullet(state.CurrentFunction, trimmed, lineNumber);
+            SpecDirectiveParser.TryParseContractBullet(SpecSectionKind.Behavior, state.CurrentFunction, trimmed, lineNumber);
         }
     }
 

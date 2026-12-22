@@ -223,9 +223,14 @@ internal static class SpecDirectiveParser
         return true;
     }
 
-    public static void TryParseContractBullet(SpecFunctionBuilder builder, string trimmed, int lineNumber)
+    public static void TryParseContractBullet(SpecSectionKind section, SpecFunctionBuilder builder, string trimmed, int lineNumber)
     {
         if (!trimmed.StartsWith("- ", StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        if (SpecV05Validator.TryParseUncheckedBullet(section, builder, trimmed, lineNumber))
         {
             return;
         }
@@ -253,6 +258,8 @@ internal static class SpecDirectiveParser
                     lineNumber);
             }
 
+            SpecV05Validator.ValidateQuantifierAndPermutationCalls(cond, lineNumber);
+            SpecV05Validator.ValidateQuantifierAndPermutationCalls(post, lineNumber);
             builder.Contracts.Add(new SpecContract(SpecContractKind.WhenThen, post, cond, lineNumber));
             return;
         }
@@ -274,6 +281,7 @@ internal static class SpecDirectiveParser
                     lineNumber);
             }
 
+            SpecV05Validator.ValidateQuantifierAndPermutationCalls(givenExpr, lineNumber);
             builder.Contracts.Add(new SpecContract(SpecContractKind.Given, givenExpr, null, lineNumber));
             return;
         }
@@ -288,6 +296,7 @@ internal static class SpecDirectiveParser
                     lineNumber);
             }
 
+            SpecV05Validator.ValidateQuantifierAndPermutationCalls(returnsExpr, lineNumber);
             builder.Contracts.Add(new SpecContract(SpecContractKind.Returns, returnsExpr, null, lineNumber));
             return;
         }
@@ -300,7 +309,7 @@ internal static class SpecDirectiveParser
         }
 
         throw new SpecParseException(
-            $"Unrecognized contract bullet '{trimmed}'. Expected '- Given', '- Returns', '- When', or '- Param'.",
+            $"Unrecognized contract bullet '{trimmed}'. Expected '- Given', '- Returns', '- When', '- Unchecked:', or '- Param'.",
             lineNumber);
     }
 
@@ -353,6 +362,7 @@ internal static class SpecDirectiveParser
         "budget",
         "scenario",
         "simulate",
+        "vacuity",
         "coverage",
         "mutation",
     };
@@ -375,7 +385,7 @@ internal static class SpecDirectiveParser
             if (!CanonicalExpectFailureStages.Contains(stage))
             {
                 throw new SpecParseException(
-                    $"Unrecognized stage '{stage}' in '## Expect Failure'. Expected one of: parse, dependencies, check, capabilities, export, proof, budget, scenario, simulate, coverage, mutation.",
+                    $"Unrecognized stage '{stage}' in '## Expect Failure'. Expected one of: parse, dependencies, check, capabilities, export, proof, budget, scenario, simulate, vacuity, coverage, mutation.",
                     lineNumber);
             }
 

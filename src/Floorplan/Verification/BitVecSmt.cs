@@ -248,6 +248,65 @@ public static class BitVecSmt
         return true;
     }
 
+    internal static string FormatNegatedLiteral(long value, int width)
+    {
+        if (width == 32 && value == 2147483648L)
+        {
+            return SignedMinValue(32);
+        }
+
+        if (value == long.MinValue)
+        {
+            return width == 64
+                ? SignedMinValue(64)
+                : throw new NotSupportedException("Integer literal '-(-9223372036854775808)' exceeds signed 32-bit range.");
+        }
+
+        return FormatLiteral(checked(-value), width);
+    }
+
+    internal static string AdjustIdentifierWidth(string name, int actualWidth, int expectWidth, bool hasBitVecInventory)
+    {
+        if (actualWidth == 0 && hasBitVecInventory)
+        {
+            throw new NotSupportedException(
+                $"Identifier '{name}' is not a bit-vector and cannot be mixed into a {expectWidth}-bit bit-vector expression.");
+        }
+
+        if (actualWidth == 32 && expectWidth == 64)
+        {
+            return $"((_ sign_extend 32) {name})";
+        }
+
+        if (actualWidth > 0 && actualWidth != expectWidth)
+        {
+            throw new NotSupportedException(
+                $"Cannot implicitly narrow {actualWidth}-bit identifier '{name}' to a {expectWidth}-bit bit-vector expression.");
+        }
+
+        return name;
+    }
+
+    internal static bool IsBitVecArithmeticOrBitwiseOp(ContractBinaryOp op)
+    {
+        return IsBitwiseBinaryOp(op)
+            || op is ContractBinaryOp.Add
+                or ContractBinaryOp.Subtract
+                or ContractBinaryOp.Multiply
+                or ContractBinaryOp.Divide
+                or ContractBinaryOp.Modulo;
+    }
+
+    internal static bool IsBitwiseBinaryOp(ContractBinaryOp op)
+    {
+        return op is ContractBinaryOp.BitAnd
+            or ContractBinaryOp.BitOr
+            or ContractBinaryOp.BitXor
+            or ContractBinaryOp.ShiftLeft
+            or ContractBinaryOp.ShiftRight
+            or ContractBinaryOp.UnsignedShiftRight;
+    }
+
     private static void ValidateWidth(int width)
     {
         if (width is not (32 or 64))

@@ -255,6 +255,22 @@ internal static class CoreProofRunner
                 workspaceRoot,
                 totals);
 
+            if (!skipExamplesAndFsm
+                && totals.Issues.Count == issuesBeforeSpec
+                && !hasViolatedDependency
+                && violatedTrees.Count == 0)
+            {
+                totals.RunVacuityCheck(
+                    compilation,
+                    specPath,
+                    spec,
+                    overflowOverride,
+                    solver,
+                    coreMap,
+                    shellMap,
+                    functionFilter);
+            }
+
             totals.RecordSubjectEvidence(
                 specPath,
                 workspaceRoot,
@@ -350,6 +366,8 @@ internal static class CoreProofRunner
                     skipExamplesAndFsm,
                     emittedCore,
                     totals.Issues,
+                    ref totals.ExampleRows,
+                    ref totals.FuzzRuns,
                     ref totals.ScenariosPassed,
                     ref totals.SimulationsRun,
                     hasViolatedDependency,

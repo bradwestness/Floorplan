@@ -52,7 +52,15 @@ internal static class ForeignEvidenceValidator
     private static bool IsSupportedReportSchema(string? version)
     {
         return string.Equals(version, VerifiedMarkReportFormatter.ReportSchemaVersion, StringComparison.Ordinal)
+            || string.Equals(version, "verifiedmark-report/0.4", StringComparison.Ordinal)
             || string.Equals(version, "verifiedmark-report/0.3", StringComparison.Ordinal);
+    }
+
+    private static bool IsSupportedCoreId(string? coreId)
+    {
+        return string.Equals(coreId, VerifiedMarkReportFormatter.CoreId, StringComparison.Ordinal)
+            || string.Equals(coreId, "verifiedmark-core/0.4", StringComparison.Ordinal)
+            || string.Equals(coreId, "verifiedmark-core/0.3", StringComparison.Ordinal);
     }
 
     private static bool ValidateReportHeader(JsonElement reportRoot, out string? topProfile, out string? error)
@@ -69,7 +77,7 @@ internal static class ForeignEvidenceValidator
             || !IsSupportedReportSchema(sv.GetString()))
         {
             string actual = sv.ValueKind == JsonValueKind.String ? sv.GetString() ?? "<null>" : sv.ValueKind.ToString();
-            error = $"attestation schema_version '{actual}' does not match '{VerifiedMarkReportFormatter.ReportSchemaVersion}' or 'verifiedmark-report/0.3'";
+            error = $"attestation schema_version '{actual}' does not match '{VerifiedMarkReportFormatter.ReportSchemaVersion}', 'verifiedmark-report/0.4', or 'verifiedmark-report/0.3'";
             return false;
         }
 
@@ -197,10 +205,9 @@ internal static class ForeignEvidenceValidator
 
         if (!entry.TryGetProperty("core", out JsonElement coreEl)
             || coreEl.ValueKind != JsonValueKind.String
-            || (!string.Equals(coreEl.GetString(), VerifiedMarkReportFormatter.CoreId, StringComparison.Ordinal)
-                && !string.Equals(coreEl.GetString(), "verifiedmark-core/0.3", StringComparison.Ordinal)))
+            || !IsSupportedCoreId(coreEl.GetString()))
         {
-            error = $"incompatible evidence.core (expected '{VerifiedMarkReportFormatter.CoreId}' or 'verifiedmark-core/0.3')";
+            error = $"incompatible evidence.core (expected '{VerifiedMarkReportFormatter.CoreId}', 'verifiedmark-core/0.4', or 'verifiedmark-core/0.3')";
             return false;
         }
 

@@ -52,6 +52,8 @@ internal static class ShellSpecVerifier
         bool skipExamplesAndFsm,
         EmittedCoreAssembly emittedCore,
         List<VerifyIssue> issues,
+        ref int exampleRows,
+        ref int fuzzRuns,
         ref int scenariosPassed,
         ref int simulationsRun,
         bool hasViolatedDependency = false,
@@ -79,11 +81,13 @@ internal static class ShellSpecVerifier
         }
 
         bool compilationHasViolation = violatedTrees.Count > 0 || hasViolatedDependency;
+        string? specDirectory = string.IsNullOrWhiteSpace(specPath) ? null : Path.GetDirectoryName(Path.GetFullPath(specPath));
         foreach (SpecFunction fn in spec.Functions)
         {
             VerifyShellFunction(
                 compilation,
                 specFileName,
+                specDirectory,
                 spec,
                 fn,
                 shellTypes,
@@ -93,6 +97,8 @@ internal static class ShellSpecVerifier
                 emittedCore,
                 seedOverride,
                 issues,
+                ref exampleRows,
+                ref fuzzRuns,
                 ref scenariosPassed,
                 ref simulationsRun);
         }
@@ -111,6 +117,7 @@ internal static class ShellSpecVerifier
     private static void VerifyShellFunction(
         CSharpCompilation compilation,
         string specFileName,
+        string? specDirectory,
         FloorplanSpec spec,
         SpecFunction fn,
         List<INamedTypeSymbol> shellTypes,
@@ -120,11 +127,16 @@ internal static class ShellSpecVerifier
         EmittedCoreAssembly emittedCore,
         ulong? seedOverride,
         List<VerifyIssue> issues,
+        ref int exampleRows,
+        ref int fuzzRuns,
         ref int scenariosPassed,
         ref int simulationsRun)
     {
+        bool hasExamples = (fn.Examples is not null && fn.Examples.Rows.Count > 0) || fn.Cases.Count > 0;
+        bool hasFuzz = fn.FuzzProperties.Count > 0;
+        bool hasScenariosOrSim = fn.Scenarios.Count > 0 || fn.Simulations.Count > 0;
         if ((functionFilter is { Count: > 0 } && !functionFilter.Contains(fn.Name))
-            || (fn.Scenarios.Count == 0 && fn.Simulations.Count == 0))
+            || (!hasExamples && !hasFuzz && !hasScenariosOrSim))
         {
             return;
         }
@@ -159,6 +171,57 @@ internal static class ShellSpecVerifier
 
         int beforeScenarios = issues.Count;
         string clrName = CompletenessMethodResolver.GetClrMetadataName(targetShell);
+        if (hasExamples)
+        {
+            IReadOnlyList<ExampleFailure> exampleFailures = ExampleTableRunner.RunExamples(
+                compilation,
+                clrName,
+                fn,
+                out int rowsExecuted,
+                spec.Constants,
+                suppressExecution: false,
+                emittedCore,
+                seedOverride,
+                specDirectory);
+            exampleRows += rowsExecuted;
+            foreach (ExampleFailure failure in exampleFailures)
+            {
+                issues.Add(new VerifyIssue(
+                    "examples",
+                    specFileName,
+                    fn.Name,
+                    failure.Message,
+                    Counterexample: failure.Inputs,
+                    WitnessSeed: failure.Seed,
+                    Expected: failure.Expected,
+                    Actual: failure.Actual,
+                    Line: failure.Line));
+            }
+        }
+
+        if (hasFuzz)
+        {
+            IReadOnlyList<FuzzFailure> fuzzFailures = FuzzRunner.RunFuzzProperties(
+                compilation,
+                clrName,
+                fn,
+                spec.Constants,
+                out int executed,
+                emittedCore,
+                seedOverride);
+            fuzzRuns += executed;
+            foreach (FuzzFailure failure in fuzzFailures)
+            {
+                issues.Add(new VerifyIssue(
+                    "fuzz",
+                    specFileName,
+                    fn.Name,
+                    failure.Message,
+                    Counterexample: failure.Inputs,
+                    WitnessSeed: failure.Seed));
+            }
+        }
+
         RunScenariosForType(
             compilation,
             specFileName,

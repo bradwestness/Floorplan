@@ -77,7 +77,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: bradwestness/verifiedmark
-          ref: e2b7189cfb27c7136fa1af32f372d0a48b2930cd # v0.4.0
+          ref: b3069b530b5234969bcf865b048aa11a3e905fc1 # Core 0.5 draft
           path: .verifiedmark-reference
 
       - name: Check upstream fixtures
@@ -142,6 +142,7 @@ jobs:
           python3 .verifiedmark-reference/scripts/check-shared-execution.py --wide dotnet dotnet "$PWD/src/Floorplan.Tool/bin/Release/net10.0/Floorplan.Tool.dll" verify --json
           python3 .verifiedmark-reference/scripts/check-shared-execution.py --probe-03 dotnet dotnet "$PWD/src/Floorplan.Tool/bin/Release/net10.0/Floorplan.Tool.dll" verify --json
           python3 .verifiedmark-reference/scripts/check-shared-execution.py --probe-04 dotnet dotnet "$PWD/src/Floorplan.Tool/bin/Release/net10.0/Floorplan.Tool.dll" verify --json
+          python3 .verifiedmark-reference/scripts/check-shared-execution.py --probe-05 dotnet dotnet "$PWD/src/Floorplan.Tool/bin/Release/net10.0/Floorplan.Tool.dll" verify --json
 
       - name: Test (net10.0 & net11.0) & Enforce Coverage Floor
         if: steps.filter.outputs.run_full == 'true'

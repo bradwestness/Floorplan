@@ -139,10 +139,10 @@ public static class McpProtocolRules
     }
 
     /// <summary>
-    /// Normalizes an internal Floorplan verification stage to a normative <c>verifiedmark-report/0.2</c> stage.
+    /// Normalizes an internal Floorplan verification stage to a normative <c>verifiedmark-report/0.5</c> stage.
     /// </summary>
     /// <param name="rawStage">Internal verification issue stage.</param>
-    /// <returns>Canonical <c>verifiedmark-report/0.2</c> pipeline stage name.</returns>
+    /// <returns>Canonical <c>verifiedmark-report/0.5</c> pipeline stage name.</returns>
     public static string NormalizeReportStage(string rawStage)
     {
         return rawStage switch
@@ -155,6 +155,7 @@ public static class McpProtocolRules
             "budget" => "budget",
             "examples" or "fuzz" or "scenario" => "scenario",
             "simulate" => "simulate",
+            "vacuity" => "vacuity",
             "branch-coverage" or "coverage" => "coverage",
             "mutation" => "mutation",
             "discover" or "solver" or "tool" => "tool",

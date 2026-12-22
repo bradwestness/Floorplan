@@ -348,6 +348,7 @@ public sealed class CaseTopologySequenceAndGatesTests
                 ```
 
                 ### `Draw() -> int`
+                - Unchecked: `seeded rng draw exercised via wildcard sequence`
 
                 ## Sequence: seeded rng and wildcard return
                 - Seed: `99`
@@ -393,6 +394,7 @@ public sealed class CaseTopologySequenceAndGatesTests
                 ### `Greet(name: string) -> string`
 
                 ### `Draw() -> int`
+                - Unchecked: `seeded rng draw exercised via wildcard sequence`
 
                 ## Sequence: bad return
                 - Seed: `55`
@@ -638,8 +640,8 @@ public sealed class CaseTopologySequenceAndGatesTests
 
                 ## Behavior
 
-                ### `Ok() -> bool`
-                - Returns `result == true`
+                ### `Ok(x: int) -> bool`
+                - Returns `result == (x > 0)`
                 """);
             File.WriteAllText(Path.Combine(dir, "Consumer.g.cs"), """
                 using Floorplan;
@@ -647,7 +649,7 @@ public sealed class CaseTopologySequenceAndGatesTests
                 [FloorplanSpec("Consumer.cs.v.md")]
                 public static class Consumer
                 {
-                    public static bool Ok() => true;
+                    public static bool Ok(int x) => x > 0;
                 }
                 """);
 
@@ -859,6 +861,7 @@ public sealed class CaseTopologySequenceAndGatesTests
                     - Only: `db`
                     ## Behavior
                     ### `Read() -> int`
+                    - Returns `result == 1`
                     """);
                 File.WriteAllText(Path.Combine(topoDir, "DbMod.g.cs"), """
                     using Floorplan;
@@ -881,6 +884,7 @@ public sealed class CaseTopologySequenceAndGatesTests
                     ```
                     ## Behavior
                     ### `Run() -> int`
+                    - Returns `result == 1`
                     """);
                 File.WriteAllText(Path.Combine(topoDir, "Caller.g.cs"), """
                     using Floorplan;

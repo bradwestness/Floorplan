@@ -202,10 +202,11 @@ public sealed class AdvancedProofTests
                 ### `SafeAdd(a: int, b: int) -> int`
                 - Given `0 <= a <= 1000`
                 - Given `0 <= b <= 1000`
-                - Returns `0 <= result <= 2000`
+                - Returns `result == a + b`
 
                 ### `SafeDiv(a: int, b: int) -> int`
                 - Given `0 <= a <= 1000`
+                - When `b > 0`, returns `result == a / b`
                 - Returns `result >= 0`
 
                 ### `SafeDecimalRatio(num: decimal, den: decimal) -> decimal`
@@ -220,6 +221,7 @@ public sealed class AdvancedProofTests
                 ### `SwitchSafeDiv(a: int, b: int) -> int`
                 - Given `0 <= a <= 1000`
                 - Given `0 <= b <= 1000`
+                - When `b > 0`, returns `result == a / b`
                 - Returns `result >= 0`
                 """);
 

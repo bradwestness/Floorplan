@@ -23,7 +23,10 @@ internal sealed record VerifyReport(
     int? MutantsTotal = null,
     IReadOnlyList<VerifyReport>? Reports = null,
     IReadOnlyDictionary<string, string>? Digests = null,
-    IReadOnlyList<VerificationEvidence>? Evidence = null);
+    IReadOnlyList<VerificationEvidence>? Evidence = null,
+    int UncheckedExports = 0,
+    int StubChecksPassed = 0,
+    int StubChecksTotal = 0);
 
 /// <summary>
 /// A single verification diagnostic emitted by <c>dotnet fp verify</c>.

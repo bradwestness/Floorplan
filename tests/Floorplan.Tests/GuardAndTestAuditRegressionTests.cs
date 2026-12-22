@@ -34,7 +34,8 @@ public sealed class GuardAndTestAuditRegressionTests
             + "- Given `x > 0\u2028`\n\n"
             + "| x | returns |\n"
             + "| --- | --- |\n"
-            + "| 1 | true |\n";
+            + "| 1 | true |\n"
+            + "| 0 | false |\n";
 
         (GeneratorDriverRunResult result, CSharpCompilation outputComp) = RunGenerator(code, [("Escape.cs.v.md", spec)], includeXunit: true);
 
@@ -78,9 +79,11 @@ public sealed class GuardAndTestAuditRegressionTests
             - Given `len(customer.Name) > 0 and len(items) > 0`
             - Given `not (ex == -1) and amount >= -2147483648 and +amount >= -2147483648`
             - Given `true or false`
+            - Unchecked: `guard generation test`
 
             ### `CheckLength(s: string) -> bool`
             - Given `s.Length > 0 and s != "\u0000"`
+            - Unchecked: `guard generation test`
             """;
 
         (GeneratorDriverRunResult result, CSharpCompilation outputComp) = RunGenerator(code, [("NullRules.cs.v.md", spec)], includeXunit: false);
@@ -278,6 +281,7 @@ public sealed class GuardAndTestAuditRegressionTests
 
             ### `CheckFoo(x: int) -> int`
             - Given `x >= 0`
+            - Unchecked: `guard generation test`
             """;
 
         const string specTwo = """
@@ -413,6 +417,7 @@ public sealed class GuardAndTestAuditRegressionTests
             ## Behavior
             ### `Positive(x: int) -> bool`
             - Given `x >= -100`
+            - Returns `result == (x > 0)`
             | x | returns |
             | --- | --- |
             | 1 | true |
@@ -424,6 +429,7 @@ public sealed class GuardAndTestAuditRegressionTests
             ## Behavior
             ### `Positive(x: int) -> bool`
             - Given `x >= -200`
+            - Returns `result == (x > 0)`
             | x | returns |
             | --- | --- |
             | 1 | true |
@@ -591,12 +597,14 @@ public sealed class GuardAndTestAuditRegressionTests
 
             ### `Validate(s: string, d: decimal, c: char) -> void`
             - Given ``c != '`' and d >= -1.5 and s != "\a\b\f\v\r\t\0\'\"\\"``
+            - Unchecked: `guard generation test`
 
             ### `CheckAll(a: int, d: decimal, s: string, c: char) -> bool`
             - Given `a >= -3000000000 and a <= 3000000000 and d <= 99.5 and c != '\u0041'`
             | a | d | s | c | returns |
             | --- | --- | --- | --- | --- |
             | 1 | 2.0 | "ok" | A | true |
+            | 0 | 2.0 | "ok" | A | false |
             """;
 
         (GeneratorDriverRunResult localResult, CSharpCompilation localComp) = RunGenerator(
@@ -659,6 +667,7 @@ public sealed class GuardAndTestAuditRegressionTests
             ## Behavior
             ### `Check(e: IEntity, k: Kind, p: Pair, o: object) -> bool`
             - Given `e.Id >= 0 and Kind.Alpha == k and -(p.A) <= 0`
+            - Unchecked: `guard generation test`
             """;
 
         (GeneratorDriverRunResult edgeGood, CSharpCompilation edgeComp) = RunGenerator(edgeCode, [("Edge.cs.v.md", edgeGoodSpec)], includeXunit: false);

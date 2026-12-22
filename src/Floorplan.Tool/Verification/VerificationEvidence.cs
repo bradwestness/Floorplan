@@ -1,7 +1,9 @@
 using System.Security.Cryptography;
 using Floorplan.Spec;
 using Floorplan.Tool.Mcp;
+using Floorplan.Verification;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 
 namespace Floorplan.Tool.Verification;
 
@@ -171,6 +173,9 @@ internal sealed class VerificationTotals(IReadOnlySet<string>? functionFilter)
     public int FuzzRuns;
     public int ScenariosPassed;
     public int SimulationsRun;
+    public int UncheckedExports;
+    public int StubChecksPassed;
+    public int StubChecksTotal;
 
     public static OverflowMode ResolveEffectiveOverflow(FloorplanSpec spec, OverflowMode? overflowOverride)
     {
@@ -179,6 +184,39 @@ internal sealed class VerificationTotals(IReadOnlySet<string>? functionFilter)
             spec.HasExplicitOverflow,
             overflowOverride ?? OverflowMode.Unbounded,
             hasOverride: overflowOverride is not null);
+    }
+
+    public void RunVacuityCheck(
+        CSharpCompilation compilation,
+        string specPath,
+        FloorplanSpec spec,
+        OverflowMode? overflowOverride,
+        Z3Solver solver,
+        IReadOnlyDictionary<string, CoreBinding> coreMap,
+        IReadOnlyDictionary<string, List<INamedTypeSymbol>> shellMap,
+        IReadOnlySet<string>? functionFilter)
+    {
+        coreMap.TryGetValue(specPath, out CoreBinding? core);
+        shellMap.TryGetValue(specPath, out List<INamedTypeSymbol>? shellTypes);
+        if (core is null && (shellTypes is null || shellTypes.Count == 0))
+        {
+            return;
+        }
+
+        VacuityChecker.RunForSpec(
+            compilation,
+            Path.GetFileName(specPath),
+            spec,
+            core,
+            shellTypes,
+            ResolveEffectiveOverflow(spec, overflowOverride),
+            solver,
+            functionFilter,
+            Issues,
+            ref UncheckedExports,
+            ref StubChecksPassed,
+            ref StubChecksTotal,
+            Path.GetDirectoryName(Path.GetFullPath(specPath)));
     }
 
     public void RecordSubjectEvidence(
@@ -218,6 +256,9 @@ internal sealed class VerificationTotals(IReadOnlySet<string>? functionFilter)
             FuzzRuns,
             ScenariosPassed,
             SimulationsRun,
+            UncheckedExports,
+            StubChecksPassed,
+            StubChecksTotal,
             completenessSession);
     }
 }
@@ -269,6 +310,9 @@ internal sealed class EvidenceSession
         int fuzzRuns,
         int scenariosPassed,
         int simulationsRun,
+        int uncheckedExports,
+        int stubChecksPassed,
+        int stubChecksTotal,
         CompletenessSession completenessSession)
     {
         bool passed = issues.Count == 0;
@@ -288,7 +332,10 @@ internal sealed class EvidenceSession
             completenessSession.MutantsKilled,
             completenessSession.MutantsTotal,
             Digests: _digests.Count > 0 ? _digests : null,
-            Evidence: EvidenceBuilder.FinalizeEvidence(passed, _evidence));
+            Evidence: EvidenceBuilder.FinalizeEvidence(passed, _evidence),
+            UncheckedExports: uncheckedExports,
+            StubChecksPassed: stubChecksPassed,
+            StubChecksTotal: stubChecksTotal);
     }
 }
 

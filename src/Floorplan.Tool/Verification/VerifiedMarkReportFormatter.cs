@@ -8,13 +8,13 @@ namespace Floorplan.Tool.Verification;
 
 /// <summary>
 /// Serializes Floorplan <see cref="VerifyReport"/> outcomes into the normative
-/// <c>verifiedmark-report/0.3</c> JSON Schema format.
+/// <c>verifiedmark-report/0.5</c> JSON Schema format.
 /// </summary>
 internal static class VerifiedMarkReportFormatter
 {
-    public const string CoreId = "verifiedmark-core/0.4";
-    public const string ReportSchemaVersion = "verifiedmark-report/0.4";
-    public const string ProfileId = "verifiedmark-dotnet/0.4";
+    public const string CoreId = "verifiedmark-core/0.5";
+    public const string ReportSchemaVersion = "verifiedmark-report/0.5";
+    public const string ProfileId = "verifiedmark-dotnet/0.5";
     public const string ToolName = "floorplan";
 
     private static readonly JsonSerializerOptions IndentedOptions = new()
@@ -49,6 +49,12 @@ internal static class VerifiedMarkReportFormatter
             ["state_machines_verified"] = report.StateMachinesVerified,
             ["fuzz_runs"] = report.FuzzRuns,
             ["simulations_run"] = report.SimulationsRun,
+            ["unchecked_exports"] = Math.Max(0, report.UncheckedExports),
+            ["stub_checks"] = new JsonObject
+            {
+                ["count"] = Math.Clamp(report.StubChecksPassed, 0, Math.Max(0, report.StubChecksTotal)),
+                ["total"] = Math.Max(0, report.StubChecksTotal),
+            },
         };
 
         if (report.BranchesTotal is int branchesTotal && report.BranchesCovered is int branchesCovered)
@@ -384,6 +390,7 @@ internal static class VerifiedMarkReportFormatter
             "examples" => "example",
             "fuzz" => "fuzz",
             "scenario" => "scenario",
+            "vacuity" => "vacuity",
             "branch-coverage" or "coverage" => "coverage",
             "mutation" => "mutation",
             "simulate" => "simulate",

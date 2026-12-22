@@ -58,13 +58,13 @@ public sealed class VerifiedMark03ConformanceTests
             using (JsonDocument doc = JsonDocument.Parse(jsonOut.ToString()))
             {
                 JsonElement r = doc.RootElement;
-                Assert.Equal("verifiedmark-report/0.4", r.GetProperty("schema_version").GetString());
-                Assert.Equal("verifiedmark-dotnet/0.4", r.GetProperty("profile").GetString());
+                Assert.Equal("verifiedmark-report/0.5", r.GetProperty("schema_version").GetString());
+                Assert.Equal("verifiedmark-dotnet/0.5", r.GetProperty("profile").GetString());
                 Assert.True(r.GetProperty("passed").GetBoolean());
                 JsonElement ev = Assert.Single(r.GetProperty("evidence").EnumerateArray().ToList());
                 Assert.Equal("Local.cs.v.md", ev.GetProperty("spec").GetString());
-                Assert.Equal("verifiedmark-core/0.4", ev.GetProperty("core").GetString());
-                Assert.Equal("verifiedmark-dotnet/0.4", ev.GetProperty("profile").GetString());
+                Assert.Equal("verifiedmark-core/0.5", ev.GetProperty("core").GetString());
+                Assert.Equal("verifiedmark-dotnet/0.5", ev.GetProperty("profile").GetString());
                 Assert.True(ev.GetProperty("eligible").GetBoolean());
                 Assert.Equal("checked", ev.GetProperty("effective_policy").GetProperty("overflow").GetString());
                 Assert.Equal("only", ev.GetProperty("effective_policy").GetProperty("permissions").GetProperty("mode").GetString());
@@ -378,6 +378,7 @@ public sealed class VerifiedMark03ConformanceTests
                 - Then `fails with "canceled"`
 
                 ### `ThrowKind(kind: int) -> bool`
+                - Unchecked: `fault classifier test helper`
                 """);
             File.WriteAllText(Path.Combine(dir, "RetryWorker.g.cs"), """
                 using System.Net.Http;
@@ -480,6 +481,7 @@ public sealed class VerifiedMark03ConformanceTests
                 - Then `fails with "not_implemented"`
 
                 ### `ThrowKind(kind: int) -> bool`
+                - Unchecked: `fault classifier test helper`
                 """);
 
             VerifyReport bad = await CoreProofRunner.VerifyTargetAsync(specPath, new Z3Solver(cacheDirectory: null));
@@ -632,8 +634,7 @@ public sealed class VerifiedMark03ConformanceTests
 
                 ## Behavior
                 ### `Dispatch(orderId: int) -> bool`
-                - Given `orderId > 0`
-                - Returns `result == true`
+                - Returns `result == (orderId > 0)`
 
                 ## Sequence: explicit multi-receiver checkout
                 - Seed: `7`
@@ -664,8 +665,7 @@ public sealed class VerifiedMark03ConformanceTests
 
                 ## Behavior
                 ### `Record(orderId: int) -> bool`
-                - Given `orderId > 0`
-                - Returns `result == true`
+                - Returns `result == (orderId > 0)`
                 """);
             File.WriteAllText(Path.Combine(dir, "billing", "ledger.g.cs"), """
                 using Floorplan;
@@ -700,8 +700,7 @@ public sealed class VerifiedMark03ConformanceTests
                 - Only: `pure`
                 ## Behavior
                 ### `Record(orderId: int) -> bool`
-                - Given `orderId > 0`
-                - Returns `result == true`
+                - Returns `result == (orderId > 0)`
                 """);
             File.WriteAllText(Path.Combine(dir, "alt", "ledger.g.cs"), """
                 using Floorplan;
@@ -715,8 +714,7 @@ public sealed class VerifiedMark03ConformanceTests
                 - Only: `pure`
                 ## Behavior
                 ### `Dispatch(orderId: int) -> bool`
-                - Given `orderId > 0`
-                - Returns `result == true`
+                - Returns `result == (orderId > 0)`
 
                 ## Sequence: ambiguous short target
                 ```mermaid
