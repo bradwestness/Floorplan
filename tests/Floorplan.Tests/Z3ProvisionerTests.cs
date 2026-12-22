@@ -368,7 +368,7 @@ public sealed class Z3ProvisionerTests
             Assert.Equal(1, await VerifyCommand.RunAsync([specDir, "--no-download", "--json"], noDlJsonOut, noDlJsonErr, provisionEnvironment: trulyEmptyEnv));
             using (JsonDocument errDoc = JsonDocument.Parse(noDlJsonOut.ToString()))
             {
-                Assert.Equal("verifiedmark-report/0.4", errDoc.RootElement.GetProperty("schema_version").GetString());
+                Assert.Equal("verifiedmark-report/0.5", errDoc.RootElement.GetProperty("schema_version").GetString());
                 Assert.False(errDoc.RootElement.GetProperty("passed").GetBoolean());
                 Assert.Equal("tool", errDoc.RootElement.GetProperty("stage").GetString());
                 Assert.Equal("tool", errDoc.RootElement.GetProperty("diagnostics")[0].GetProperty("stage").GetString());

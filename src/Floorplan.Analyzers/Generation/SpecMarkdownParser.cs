@@ -40,6 +40,8 @@ internal static class SpecMarkdownParser
                 state.Errors);
         }
 
+        SpecV05AnalyzerValidator.ValidateBehaviorExports(state);
+
         if (state.Title is not string title || string.IsNullOrWhiteSpace(title))
         {
             state.Errors.Add("Missing top-level '# <name>' heading.");
@@ -99,6 +101,9 @@ internal static class SpecMarkdownParser
             case SpecMarkdownSectionKind.Constants:
                 SpecLevel2Validator.ParseConstantBullet(trimmed, lineNumber, state.Constants, state.Errors);
                 return;
+            case SpecMarkdownSectionKind.Invariants:
+                SpecV05AnalyzerValidator.CollectInvariantType(trimmed, state.InvariantTypes);
+                return;
             case SpecMarkdownSectionKind.Implements:
                 SpecFederationValidator.ValidateImplementsBullet(trimmed, lineNumber, state.Errors);
                 return;
@@ -113,6 +118,12 @@ internal static class SpecMarkdownParser
                 return;
             case SpecMarkdownSectionKind.Behavior:
                 ProcessBehaviorLine(state, trimmed, lineNumber);
+                return;
+            case SpecMarkdownSectionKind.StateMachine:
+                SpecV05AnalyzerValidator.ValidateStateMachineDirective(trimmed, state.DiagramMethods, ref state.CurrentStateMachineHasVerify);
+                return;
+            case SpecMarkdownSectionKind.ExpectFailure:
+                SpecV05AnalyzerValidator.ValidateExpectFailureBullet(trimmed, lineNumber, state.Errors);
                 return;
             case SpecMarkdownSectionKind.Sequence:
             case SpecMarkdownSectionKind.Header:
@@ -131,6 +142,16 @@ internal static class SpecMarkdownParser
                 if (state.CaptureSequenceFence)
                 {
                     SpecV03AnalyzerValidator.ValidateSequenceDiagram(state.FenceLines, state.Errors);
+                    SpecV05AnalyzerValidator.CollectSequenceMethods(state.FenceLines, state.DiagramMethods);
+                }
+                else if (state.Section == SpecMarkdownSectionKind.StateMachine)
+                {
+                    if (!state.CurrentStateMachineHasVerify)
+                    {
+                        state.HasUnboundStateMachine = true;
+                    }
+
+                    state.CurrentStateMachineHasVerify = false;
                 }
 
                 state.FenceLength = 0;
@@ -191,7 +212,7 @@ internal static class SpecMarkdownParser
             state.InScenario = false;
             state.InSequenceSubSection = false;
             string heading = trimmed.Substring(4).Trim();
-            SpecMarkdownFunctionBuilder? parsed = TryParseFunctionHeading(heading);
+            SpecMarkdownFunctionBuilder? parsed = TryParseFunctionHeading(heading, lineNumber);
             if (parsed is null)
             {
                 state.Errors.Add($"Line {lineNumber}: Invalid function heading '{heading}'. Expected 'name(arg: type) -> ret'.");
@@ -221,7 +242,7 @@ internal static class SpecMarkdownParser
 
         if (state.HasAuxiliaryFunction && !state.InAuxiliarySubSection && trimmed.StartsWith("- ", StringComparison.Ordinal))
         {
-            SpecFederationValidator.ValidateContractBullet(trimmed, lineNumber, null, state.Errors);
+            SpecContractBulletValidator.ValidateContractBullet(trimmed, lineNumber, null, state.Errors, isBehaviorSection: false, fn: null);
             return;
         }
 
@@ -236,9 +257,11 @@ internal static class SpecMarkdownParser
             state.FlushFunction();
             state.InSubSection = false;
             state.InScenario = false;
+            state.InCase = false;
+            state.InStateMachineSubSection = false;
             state.InSequenceSubSection = false;
             string heading = trimmed.Substring(4).Trim();
-            state.CurrentFunction = TryParseFunctionHeading(heading);
+            state.CurrentFunction = TryParseFunctionHeading(heading, lineNumber);
             if (state.CurrentFunction is null)
             {
                 state.Errors.Add($"Line {lineNumber}: Invalid function heading '{heading}'. Expected 'name(arg: type) -> ret'.");
@@ -258,51 +281,13 @@ internal static class SpecMarkdownParser
 
         if (trimmed.StartsWith("#### ", StringComparison.Ordinal))
         {
-            state.FlushSimulate();
-            state.CurrentFunction.EndCurrentTable();
-            string subHeading = trimmed.Substring(5).Trim();
-            state.InScenario = subHeading.StartsWith("Scenario:", StringComparison.Ordinal);
-            state.InSequenceSubSection = string.Equals(subHeading, "Sequence", StringComparison.Ordinal)
-                || subHeading.StartsWith("Sequence:", StringComparison.Ordinal);
-            if (string.Equals(subHeading, "Fuzz", StringComparison.Ordinal)
-                || subHeading.StartsWith("Fuzz ", StringComparison.Ordinal)
-                || subHeading.StartsWith("Fuzz(", StringComparison.Ordinal))
-            {
-                state.FuzzHeadings.Add((subHeading, lineNumber));
-            }
-
-            if (SpecLevel2Validator.IsSimulateSubSection(subHeading))
-            {
-                SpecLevel2Validator.ValidateSimulateHeading(subHeading, lineNumber, state.Errors);
-                state.InSimulate = true;
-                state.SimulateStartLine = lineNumber;
-                state.SimulateHasProperty = false;
-                state.SimulateHasBinding = false;
-                state.SimulateBindingNames.Clear();
-            }
-
-            state.InSubSection = SpecLevel2Validator.IsLevel2SubSection(subHeading);
+            BeginBehaviorSubSection(state, state.CurrentFunction, trimmed.Substring(5).Trim(), lineNumber);
             return;
         }
 
         if (state.InSubSection)
         {
-            if (state.InSimulate)
-            {
-                SpecV03AnalyzerValidator.ValidateSimulateBullet(
-                    trimmed,
-                    lineNumber,
-                    ref state.SimulateHasProperty,
-                    ref state.SimulateHasBinding,
-                    state.SimulateBindingNames,
-                    state.Errors);
-            }
-            else if (state.InScenario)
-            {
-                SpecV03AnalyzerValidator.ValidateScenarioLine(trimmed, lineNumber, state.Errors);
-            }
-
-            SpecLevel2Validator.ValidateAtFileInLine(trimmed, lineNumber, state.Errors);
+            ProcessBehaviorSubSectionLine(state, state.CurrentFunction, trimmed, lineNumber);
             return;
         }
 
@@ -311,7 +296,7 @@ internal static class SpecMarkdownParser
             state.CurrentFunction.EndCurrentTable();
             if (trimmed.Length > 0)
             {
-                SpecFederationValidator.ValidateContractBullet(trimmed, lineNumber, state.CurrentFunction.GivenClauses, state.Errors);
+                SpecContractBulletValidator.ValidateContractBullet(trimmed, lineNumber, state.CurrentFunction.GivenClauses, state.Errors, isBehaviorSection: true, fn: state.CurrentFunction);
             }
 
             return;
@@ -320,7 +305,89 @@ internal static class SpecMarkdownParser
         ParseTableRow(state, state.CurrentFunction, trimmed, lineNumber);
     }
 
-    private static SpecMarkdownFunctionBuilder? TryParseFunctionHeading(string heading)
+    private static void BeginBehaviorSubSection(
+        SpecMarkdownParseState state,
+        SpecMarkdownFunctionBuilder fn,
+        string subHeading,
+        int lineNumber)
+    {
+        state.FlushSimulate();
+        fn.EndCurrentTable();
+        state.InScenario = subHeading.StartsWith("Scenario:", StringComparison.Ordinal);
+        state.InCase = subHeading.StartsWith("Case:", StringComparison.Ordinal);
+        state.InStateMachineSubSection = string.Equals(subHeading, "State Machine", StringComparison.Ordinal);
+        state.InSequenceSubSection = string.Equals(subHeading, "Sequence", StringComparison.Ordinal)
+            || subHeading.StartsWith("Sequence:", StringComparison.Ordinal);
+        if (state.InScenario)
+        {
+            fn.HasScenarios = true;
+        }
+        else if (state.InCase)
+        {
+            fn.HasCases = true;
+            fn.CurrentCaseHasBareReturns = false;
+            fn.CurrentCaseHasReturnsField = false;
+        }
+        else if (state.InStateMachineSubSection)
+        {
+            fn.HasOwnStateMachine = true;
+        }
+        else if (string.Equals(subHeading, "Fuzz", StringComparison.Ordinal)
+            || subHeading.StartsWith("Fuzz ", StringComparison.Ordinal)
+            || subHeading.StartsWith("Fuzz(", StringComparison.Ordinal))
+        {
+            fn.HasFuzz = true;
+            state.FuzzHeadings.Add((subHeading, lineNumber));
+        }
+
+        if (SpecLevel2Validator.IsSimulateSubSection(subHeading))
+        {
+            fn.HasSimulate = true;
+            SpecLevel2Validator.ValidateSimulateHeading(subHeading, lineNumber, state.Errors);
+            state.InSimulate = true;
+            state.SimulateStartLine = lineNumber;
+            state.SimulateHasProperty = false;
+            state.SimulateHasBinding = false;
+            state.SimulateBindingNames.Clear();
+        }
+
+        state.InSubSection = SpecLevel2Validator.IsLevel2SubSection(subHeading);
+    }
+
+    private static void ProcessBehaviorSubSectionLine(
+        SpecMarkdownParseState state,
+        SpecMarkdownFunctionBuilder fn,
+        string trimmed,
+        int lineNumber)
+    {
+        if (state.InSimulate)
+        {
+            SpecV03AnalyzerValidator.ValidateSimulateBullet(
+                trimmed,
+                lineNumber,
+                ref state.SimulateHasProperty,
+                ref state.SimulateHasBinding,
+                state.SimulateBindingNames,
+                state.Errors);
+        }
+        else if (state.InScenario)
+        {
+            SpecV03AnalyzerValidator.ValidateScenarioLine(trimmed, lineNumber, state.Errors);
+        }
+        else if (state.InCase)
+        {
+            SpecQuantifierAnalyzerValidator.TrackCaseLine(fn, trimmed, lineNumber, state.Errors);
+        }
+        else if (state.InStateMachineSubSection)
+        {
+            bool ignored = false;
+            SpecV05AnalyzerValidator.ValidateStateMachineDirective(trimmed, state.DiagramMethods, ref ignored);
+        }
+
+        SpecLevel2Validator.ValidateAtFileInLine(trimmed, lineNumber, state.Errors);
+    }
+
+    private static SpecMarkdownFunctionBuilder? TryParseFunctionHeading(string heading, int lineNumber)
     {
         string unwrapped = heading.Trim('`', ' ');
         int openParen = unwrapped.IndexOf('(');
@@ -359,7 +426,7 @@ internal static class SpecMarkdownParser
             }
         }
 
-        return new SpecMarkdownFunctionBuilder(name, parameters.ToImmutable(), returnType);
+        return new SpecMarkdownFunctionBuilder(name, parameters.ToImmutable(), returnType, lineNumber);
     }
 
     private static void ParseTableRow(SpecMarkdownParseState state, SpecMarkdownFunctionBuilder builder, string trimmed, int lineNumber)

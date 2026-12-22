@@ -174,6 +174,7 @@ public sealed class DogfoodingImprovementsTests
 
                 ### `HasLiteralUnicodeEscape(s: string) -> bool`
                 - When `s == "A"`, returns `result == false`
+                - When `s == "\\u0041"`, returns `result == true`
                 """);
 
             File.WriteAllText(Path.Combine(tempDir, "CharStringRules.g.cs"), """

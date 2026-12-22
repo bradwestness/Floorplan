@@ -244,126 +244,6 @@ internal static class SpecFederationValidator
         }
     }
 
-    public static bool ContainsBareResult(string expr)
-    {
-        int i = 0;
-        while (i < expr.Length)
-        {
-            char ch = expr[i];
-            if (ch is '"' or '\'')
-            {
-                i++;
-                while (i < expr.Length && expr[i] != ch)
-                {
-                    i += expr[i] == '\\' && i + 1 < expr.Length ? 2 : 1;
-                }
-
-                if (i < expr.Length)
-                {
-                    i++;
-                }
-
-                continue;
-            }
-
-            if (SpecMarkdownParser.IsIdentStart(ch))
-            {
-                int start = i;
-                i++;
-                while (i < expr.Length && SpecMarkdownParser.IsIdentPart(expr[i]))
-                {
-                    i++;
-                }
-
-                if (i - start == 6
-                    && string.Equals(expr.Substring(start, 6), "result", StringComparison.Ordinal)
-                    && (start == 0 || expr[start - 1] != '.'))
-                {
-                    return true;
-                }
-
-                continue;
-            }
-
-            i++;
-        }
-
-        return false;
-    }
-
-    public static void ValidateContractBullet(
-        string trimmed,
-        int lineNumber,
-        ImmutableArray<string>.Builder? givenClauses,
-        ImmutableArray<string>.Builder errors)
-    {
-        if (!trimmed.StartsWith("- ", StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        string afterDash = trimmed.Substring(2).TrimStart();
-        if (afterDash.StartsWith("Param ", StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        if (afterDash.StartsWith("Given ", StringComparison.Ordinal) || string.Equals(afterDash, "Given", StringComparison.Ordinal))
-        {
-            string body = afterDash.Length > 6 ? afterDash.Substring(6).Trim() : string.Empty;
-            if (!TryUnwrapSingleBackticks(body, out string expr))
-            {
-                errors.Add($"Line {lineNumber}: Malformed Given clause '{trimmed}'. Expected backtick-wrapped expression.");
-                return;
-            }
-
-            if (ContainsBareResult(expr))
-            {
-                errors.Add($"Line {lineNumber}: 'result' is out of scope inside a '- Given' precondition.");
-                return;
-            }
-
-            givenClauses?.Add(expr);
-            return;
-        }
-
-        if (afterDash.StartsWith("Returns ", StringComparison.Ordinal) || string.Equals(afterDash, "Returns", StringComparison.Ordinal))
-        {
-            string body = afterDash.Length > 8 ? afterDash.Substring(8).Trim() : string.Empty;
-            if (!TryUnwrapSingleBackticks(body, out _))
-            {
-                errors.Add($"Line {lineNumber}: Malformed Returns clause '{trimmed}'. Expected backtick-wrapped expression.");
-            }
-
-            return;
-        }
-
-        if (afterDash.StartsWith("When ", StringComparison.Ordinal) || string.Equals(afterDash, "When", StringComparison.Ordinal))
-        {
-            string body = afterDash.Length > 5 ? afterDash.Substring(5).Trim() : string.Empty;
-            if (!TryParseWhenReturns(body, out string cond))
-            {
-                errors.Add($"Line {lineNumber}: Invalid '- When' clause '{trimmed}'. Expected '- When `<cond>`, returns `<post>`'.");
-                return;
-            }
-
-            if (ContainsBareResult(cond))
-            {
-                errors.Add($"Line {lineNumber}: 'result' is out of scope inside a '- When' condition.");
-            }
-
-            return;
-        }
-
-        if (afterDash.StartsWith("Then ", StringComparison.Ordinal) || string.Equals(afterDash, "Then", StringComparison.Ordinal))
-        {
-            errors.Add($"Line {lineNumber}: '- Then' shorthand in contract clauses was removed in VerifiedMark v0.2; use '- Returns `<expr>`'.");
-            return;
-        }
-
-        errors.Add($"Line {lineNumber}: Unrecognized contract bullet '{trimmed}'. Expected '- Given', '- Returns', '- When', or '- Param'.");
-    }
-
     private static void ValidateImportAllowClause(string rest, string original, int lineNumber, ImmutableArray<string>.Builder errors)
     {
         if (rest.Length < 2 || rest[0] != '(' || rest[rest.Length - 1] != ')')
@@ -404,37 +284,7 @@ internal static class SpecFederationValidator
         }
     }
 
-    private static bool TryParseWhenReturns(string body, out string condition)
-    {
-        condition = string.Empty;
-        if (!TryReadBacktickSpan(body, 0, out string cond, out int endCond))
-        {
-            return false;
-        }
-
-        string afterCond = body.Substring(endCond).TrimStart();
-        if (!afterCond.StartsWith(",", StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        string afterComma = afterCond.Substring(1).TrimStart();
-        if (!afterComma.StartsWith("returns ", StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        string afterKeyword = afterComma.Substring(8).Trim();
-        if (!TryUnwrapSingleBackticks(afterKeyword, out _))
-        {
-            return false;
-        }
-
-        condition = cond;
-        return true;
-    }
-
-    private static bool TryUnwrapSingleBackticks(string body, out string inner)
+    internal static bool TryUnwrapSingleBackticks(string body, out string inner)
     {
         inner = string.Empty;
         int ticks = 0;
@@ -471,7 +321,7 @@ internal static class SpecFederationValidator
         return !string.IsNullOrWhiteSpace(inner);
     }
 
-    private static bool TryReadBacktickSpan(string text, int start, out string inner, out int endPos)
+    internal static bool TryReadBacktickSpan(string text, int start, out string inner, out int endPos)
     {
         inner = string.Empty;
         endPos = start;

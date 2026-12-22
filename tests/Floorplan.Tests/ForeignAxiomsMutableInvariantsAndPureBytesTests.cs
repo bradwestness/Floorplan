@@ -155,10 +155,14 @@ public sealed class ForeignAxiomsMutableInvariantsAndPureBytesTests
                 - Returns `result >= 0`
                 - Returns `result <= cents + 100`
 
+                | cents | returns |
+                | --- | --- |
+                | 50 | 60 |
+
                 ### `BaseWithCongruence(cents: long) -> long`
                 - Given `0 <= cents <= 100000`
-                - Returns `result == 0`
-                - When `cents == 0`, returns `result == 0`
+                - Returns `result == 1`
+                - When `cents == 0`, returns `result == 1`
 
                 ### `ZeroPrice() -> long`
                 - Returns `result == 10`
@@ -193,7 +197,7 @@ public sealed class ForeignAxiomsMutableInvariantsAndPureBytesTests
                     {
                         long first = Pricing.ComputeBase(cents);
                         long second = Pricing.ComputeBase(cents);
-                        return first - second;
+                        return first - second + 1;
                     }
 
                     public static long ZeroPrice() => Pricing.ComputeBase(0);
@@ -626,6 +630,7 @@ public sealed class ForeignAxiomsMutableInvariantsAndPureBytesTests
                 - `RealBox`: `NoSuchField >= 0`
                 ## Behavior
                 ### `Ping() -> int`
+                - Returns `result == 1`
                 """);
             File.WriteAllText(Path.Combine(dir, "Vacuous.g.cs"), """
                 using Floorplan;

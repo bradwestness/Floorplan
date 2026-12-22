@@ -7,6 +7,7 @@ internal enum SpecMarkdownSectionKind
     Header,
     Behavior,
     Constants,
+    Invariants,
     Permissions,
     Limits,
     Implements,
@@ -14,6 +15,8 @@ internal enum SpecMarkdownSectionKind
     Imports,
     AuxiliaryRole,
     Sequence,
+    StateMachine,
+    ExpectFailure,
     Other,
 }
 
@@ -24,6 +27,10 @@ internal sealed class SpecMarkdownParseState
     public bool HasImplements;
     public HashSet<string> SeenSections { get; } = new(StringComparer.Ordinal);
     public HashSet<string> BindingInterfaces { get; } = new(StringComparer.Ordinal);
+    public HashSet<string> DiagramMethods { get; } = new(StringComparer.Ordinal);
+    public HashSet<string> InvariantTypes { get; } = new(StringComparer.Ordinal);
+    public bool HasUnboundStateMachine;
+    public bool CurrentStateMachineHasVerify;
     public string? DeclaredPermissionMode;
     public string? AuthRequirement;
     public string? TenantRequirement;
@@ -35,6 +42,8 @@ internal sealed class SpecMarkdownParseState
     public bool InAuxiliarySubSection;
     public bool InSubSection;
     public bool InScenario;
+    public bool InCase;
+    public bool InStateMachineSubSection;
     public bool InSequenceSubSection;
     public bool InSimulate;
     public int SimulateStartLine;
@@ -49,6 +58,7 @@ internal sealed class SpecMarkdownParseState
     public bool CaptureSequenceFence;
     public List<(string Line, int LineNumber)> FenceLines { get; } = [];
     public SpecMarkdownFunctionBuilder? CurrentFunction;
+    public List<BehaviorFunctionCheckSummary> FunctionCheckSummaries { get; } = [];
     public ImmutableArray<SpecFunctionModel>.Builder Functions { get; } = ImmutableArray.CreateBuilder<SpecFunctionModel>();
     public ImmutableArray<string>.Builder Errors { get; } = ImmutableArray.CreateBuilder<string>();
 
@@ -59,6 +69,8 @@ internal sealed class SpecMarkdownParseState
         InAuxiliarySubSection = false;
         InSubSection = false;
         InScenario = false;
+        InCase = false;
+        InStateMachineSubSection = false;
         InSequenceSubSection = false;
     }
 
@@ -76,11 +88,14 @@ internal sealed class SpecMarkdownParseState
         {
             "Behavior" => SpecMarkdownSectionKind.Behavior,
             "Constants" => SpecMarkdownSectionKind.Constants,
+            "Invariants" => SpecMarkdownSectionKind.Invariants,
             "Permissions" => SpecMarkdownSectionKind.Permissions,
             "Limits" => SpecMarkdownSectionKind.Limits,
             "Implements" => SpecMarkdownSectionKind.Implements,
             "Bindings" => SpecMarkdownSectionKind.Bindings,
             "Imports" => SpecMarkdownSectionKind.Imports,
+            "State Machine" => SpecMarkdownSectionKind.StateMachine,
+            "Expect Failure" => SpecMarkdownSectionKind.ExpectFailure,
             "Interface" or "Tests" => SpecMarkdownSectionKind.AuxiliaryRole,
             _ => SpecMarkdownSectionKind.Other,
         };
@@ -107,7 +122,9 @@ internal sealed class SpecMarkdownParseState
             return;
         }
 
-        Functions.Add(CurrentFunction.Build());
+        SpecFunctionModel built = CurrentFunction.Build();
+        FunctionCheckSummaries.Add(CurrentFunction.BuildCheckSummary(built));
+        Functions.Add(built);
         CurrentFunction = null;
     }
 }
@@ -116,11 +133,12 @@ internal sealed class SpecMarkdownFunctionBuilder
 {
     private readonly ImmutableArray<SpecExampleTableModel>.Builder _tables = ImmutableArray.CreateBuilder<SpecExampleTableModel>();
 
-    public SpecMarkdownFunctionBuilder(string name, ImmutableArray<SpecParameterModel> parameters, string returnType)
+    public SpecMarkdownFunctionBuilder(string name, ImmutableArray<SpecParameterModel> parameters, string returnType, int lineNumber)
     {
         Name = name;
         Parameters = parameters;
         ReturnType = returnType;
+        LineNumber = lineNumber;
     }
 
     public string Name { get; }
@@ -128,6 +146,28 @@ internal sealed class SpecMarkdownFunctionBuilder
     public ImmutableArray<SpecParameterModel> Parameters { get; }
 
     public string ReturnType { get; }
+
+    public int LineNumber { get; }
+
+    public bool HasPostcondition { get; set; }
+
+    public bool HasCases { get; set; }
+
+    public bool HasScenarios { get; set; }
+
+    public bool HasFuzz { get; set; }
+
+    public bool HasSimulate { get; set; }
+
+    public bool HasOwnStateMachine { get; set; }
+
+    public string? UncheckedReason { get; set; }
+
+    public bool CurrentCaseHasBareReturns { get; set; }
+
+    public bool CurrentCaseHasReturnsField { get; set; }
+
+    public List<string> CaseReturnsValues { get; } = [];
 
     public ImmutableArray<string>.Builder GivenClauses { get; } = ImmutableArray.CreateBuilder<string>();
 
@@ -150,5 +190,55 @@ internal sealed class SpecMarkdownFunctionBuilder
     {
         EndCurrentTable();
         return new SpecFunctionModel(Name, Parameters, ReturnType, GivenClauses.ToImmutable(), _tables.ToImmutable());
+    }
+
+    public BehaviorFunctionCheckSummary BuildCheckSummary(SpecFunctionModel built)
+    {
+        var returnsValues = new List<string>(CaseReturnsValues);
+        bool hasRows = false;
+        for (int t = 0; t < built.ExampleTables.Length; t++)
+        {
+            SpecExampleTableModel table = built.ExampleTables[t];
+            if (table.Rows.Length > 0)
+            {
+                hasRows = true;
+            }
+
+            int retIdx = -1;
+            for (int c = 0; c < table.Headers.Length; c++)
+            {
+                if (string.Equals(table.Headers[c].Trim(), "returns", StringComparison.OrdinalIgnoreCase))
+                {
+                    retIdx = c;
+                    break;
+                }
+            }
+
+            if (retIdx >= 0)
+            {
+                for (int r = 0; r < table.Rows.Length; r++)
+                {
+                    if (retIdx < table.Rows[r].Length)
+                    {
+                        returnsValues.Add(table.Rows[r][retIdx]);
+                    }
+                }
+            }
+        }
+
+        return new BehaviorFunctionCheckSummary(
+            Name,
+            ReturnType,
+            Parameters,
+            LineNumber,
+            HasPostcondition,
+            hasRows,
+            HasCases,
+            HasScenarios,
+            HasFuzz,
+            HasSimulate,
+            HasOwnStateMachine,
+            UncheckedReason is not null,
+            returnsValues);
     }
 }

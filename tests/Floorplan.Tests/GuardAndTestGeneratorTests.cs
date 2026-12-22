@@ -89,6 +89,7 @@ public sealed class GuardAndTestGeneratorTests
             - Given `tag == 'A' or tag == '\n'`
             - Given `not class`
             - Given `a - (-1) >= 0 and a * 1 % 2 >= -1`
+            - Unchecked: `guard generation test`
             """;
 
         (GeneratorDriverRunResult result, CSharpCompilation outputCompilation) = RunGenerator(
@@ -165,6 +166,7 @@ public sealed class GuardAndTestGeneratorTests
 
             ### `Divide(r: Ratio) -> int`
             - Given `r.Num / r.Den >= 0`
+            - Unchecked: `guard generation test`
             """;
 
         (GeneratorDriverRunResult enabledResult, CSharpCompilation enabledComp) = RunGenerator(

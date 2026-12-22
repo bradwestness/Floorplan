@@ -425,6 +425,7 @@ public sealed class NullableLoweringTests
             - Given `cap != null implies cap.Value >= 0`
             - Given `cap.HasValue implies cap.Value <= 100`
             - Given `cap == other or other == null`
+            - Returns `result >= 0`
             """;
 
         const string validCode = """
@@ -536,6 +537,7 @@ public sealed class NullableLoweringTests
 
             ### `CheckVal(cap: int?) -> int`
             - Given `cap.Value >= 0`
+            - Returns `result >= 0`
             """;
 
         const string unguardedValueCode = """

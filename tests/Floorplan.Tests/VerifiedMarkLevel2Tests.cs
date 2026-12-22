@@ -26,6 +26,8 @@ public sealed class VerifiedMarkLevel2Tests
     [InlineData("10_implements_and_imports.v.md")]
     [InlineData("11_fuzz_endpoint_counts.v.md")]
     [InlineData("12_deterministic_execution_v03.v.md")]
+    [InlineData("13_core_v04_proc_stdio_cases_scenarios.v.md")]
+    [InlineData("14_core_v05_unchecked_quantifiers_and_vacuity.v.md")]
     public void OfficialValidConformanceFixturesParseCleanlyInCoreAndAnalyzer(string fileName)
     {
         string path = Path.Combine(ConformanceRoot, "valid", fileName);
@@ -68,6 +70,17 @@ public sealed class VerifiedMarkLevel2Tests
     [InlineData("27_simulate_let_duplicate.v.md")]
     [InlineData("28_scenario_bad_http_count.v.md")]
     [InlineData("29_sequence_duplicate_participant.v.md")]
+    [InlineData("30_expect_failure_invalid_stage.v.md")]
+    [InlineData("31_case_mixed_returns_and_field.v.md")]
+    [InlineData("32_case_after_unknown_param.v.md")]
+    [InlineData("33_scenario_bad_proc_count.v.md")]
+    [InlineData("34_scenario_bad_http_response_status.v.md")]
+    [InlineData("35_silent_prose_export.v.md")]
+    [InlineData("36_empty_unchecked_reason.v.md")]
+    [InlineData("37_duplicate_unchecked.v.md")]
+    [InlineData("38_unchecked_on_interface.v.md")]
+    [InlineData("39_unbalanced_bool_examples.v.md")]
+    [InlineData("40_invalid_permutation_arity.v.md")]
     public void OfficialInvalidConformanceFixturesFailInCoreAndAnalyzer(string fileName)
     {
         string path = Path.Combine(ConformanceRoot, "invalid", fileName);
@@ -550,10 +563,15 @@ public sealed class VerifiedMarkLevel2Tests
                 - Returns `result == (x > 0)`
 
                 ### `EchoStr(s: string) -> int`
+                - Unchecked: `exercised by SafeDiv fuzz suite`
                 ### `AddDec(a: decimal, b: decimal) -> decimal`
+                - Unchecked: `exercised by SafeDiv fuzz suite`
                 ### `FromUInt(v: uint) -> uint`
+                - Unchecked: `exercised by SafeDiv fuzz suite`
                 ### `Unbox(box: Box) -> Box`
+                - Unchecked: `exercised by SafeDiv fuzz suite`
                 ### `ColorVal(c: Color) -> int`
+                - Unchecked: `exercised by SafeDiv fuzz suite`
                 """);
 
             File.WriteAllText(Path.Combine(tempDir, "FuzzSuite.g.cs"), """
@@ -594,11 +612,17 @@ public sealed class VerifiedMarkLevel2Tests
                 - `x / 0 == 0`
 
                 ### `IsPositive(x: int) -> bool`
+                - Unchecked: `exercised by SafeDiv fuzz suite`
                 ### `EchoStr(s: string) -> int`
+                - Unchecked: `exercised by SafeDiv fuzz suite`
                 ### `AddDec(a: decimal, b: decimal) -> decimal`
+                - Unchecked: `exercised by SafeDiv fuzz suite`
                 ### `FromUInt(v: uint) -> uint`
+                - Unchecked: `exercised by SafeDiv fuzz suite`
                 ### `Unbox(box: Box) -> Box`
+                - Unchecked: `exercised by SafeDiv fuzz suite`
                 ### `ColorVal(c: Color) -> int`
+                - Unchecked: `exercised by SafeDiv fuzz suite`
                 """);
 
             VerifyReport divZeroReport = await CoreProofRunner.VerifyDirectoryAsync(tempDir, new Z3Solver());

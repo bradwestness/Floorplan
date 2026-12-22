@@ -29,9 +29,9 @@ public sealed class ExportVisibilityAndCoreTestsTests
 
         ## Behavior
 
-        ### `Ready() -> bool`
+        ### `Ready(active: bool) -> bool`
 
-        - Returns `result == true`
+        - Returns `result == active`
         """;
 
     private const string SignalSpecWithCanAdvance = """
@@ -55,9 +55,9 @@ public sealed class ExportVisibilityAndCoreTestsTests
 
         ## Behavior
 
-        ### `Ready() -> bool`
+        ### `Ready(active: bool) -> bool`
 
-        - Returns `result == true`
+        - Returns `result == active`
 
         ### `CanAdvance(from: SignalColor, to: SignalColor) -> bool`
         """;
@@ -76,10 +76,10 @@ public sealed class ExportVisibilityAndCoreTestsTests
         [FloorplanSpec("Signal.cs.v.md")]
         public static class Signal
         {
-            public static bool Ready()
+            public static bool Ready(bool active)
             {
                 {{extraBody}}
-                return true;
+                return active;
             }
 
             {{visibility}} static bool CanAdvance(SignalColor from, SignalColor to) => (from, to) switch
@@ -209,10 +209,11 @@ public sealed class ExportVisibilityAndCoreTestsTests
 
                 ## Behavior
 
-                ### `Ready() -> bool`
-                - Returns `result == true`
+                ### `Ready(active: bool) -> bool`
+                - Returns `result == active`
 
                 ### `CanAdvance(from: SignalColor, to: SignalColor) -> bool`
+                - Unchecked: `dependency failure test target`
                 """);
 
             VerifyReport depReport = await CoreProofRunner.VerifyDirectoryAsync(dir, new Z3Solver());
@@ -635,7 +636,7 @@ public sealed class ExportVisibilityAndCoreTestsTests
 
                 ### `AlwaysPositive(x: int) -> int`
                 - Given `x >= 0`
-                - Returns `result >= 0`
+                - Returns `result == x + 1`
                 """);
             File.WriteAllText(Path.Combine(dir, "NegUnexpectedPass.g.cs"), """
                 using Floorplan;
@@ -682,7 +683,8 @@ public sealed class ExportVisibilityAndCoreTestsTests
 
                 ## Behavior
 
-                ### `Ok() -> bool`
+                ### `Ok(x: int) -> bool`
+                - Returns `result == (x > 0)`
                 """);
             VerifyReport depMatchReport = await CoreProofRunner.VerifyTargetAsync(depFailSpec, new Z3Solver());
             Assert.True(depMatchReport.Passed, string.Join("; ", depMatchReport.Issues.Select(static i => i.Message)));
@@ -701,6 +703,7 @@ public sealed class ExportVisibilityAndCoreTestsTests
                 ## Behavior
 
                 ### `Now() -> bool`
+                - Unchecked: `capability escape test target`
                 """);
             File.WriteAllText(Path.Combine(dir, "NegCap.g.cs"), """
                 using System;
@@ -729,6 +732,7 @@ public sealed class ExportVisibilityAndCoreTestsTests
                 ## Behavior
 
                 ### `Now() -> bool`
+                - Unchecked: `capability escape test target`
                 """);
             VerifyReport containsMismatch = await CoreProofRunner.VerifyTargetAsync(capFailSpec, new Z3Solver());
             Assert.False(containsMismatch.Passed);
@@ -905,10 +909,13 @@ public sealed class ExportVisibilityAndCoreTestsTests
                 ## Behavior
 
                 ### `Tag(value: byte[]) -> int`
+                - Unchecked: `overload resolution test target`
 
                 ### `Tag(value: System.Collections.Generic.IReadOnlyList<int>) -> int`
+                - Unchecked: `overload resolution test target`
 
                 ### `Tag(value: Dictionary<string, int>) -> int`
+                - Unchecked: `overload resolution test target`
                 """);
             File.WriteAllText(Path.Combine(dir, "GenericShellOverloads.g.cs"), """
                 using System.Collections.Generic;

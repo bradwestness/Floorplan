@@ -437,6 +437,7 @@ public static class ContractExprParser
                 }
             }
 
+            SmtQuantifierHelper.ValidateCall(name, args);
             return new CallContractExpr(name, args);
         }
 

@@ -105,8 +105,8 @@ public sealed class VerificationTests
         using var jsonOut = new StringWriter();
         using var jsonErr = new StringWriter();
         Assert.Equal(0, await Program.RunAsync(["verify", floorplanSrc, "--json"], jsonOut, jsonErr));
-        Assert.Contains("\"schema_version\": \"verifiedmark-report/0.4\"", jsonOut.ToString(), StringComparison.Ordinal);
-        Assert.Contains("\"profile\": \"verifiedmark-dotnet/0.4\"", jsonOut.ToString(), StringComparison.Ordinal);
+        Assert.Contains("\"schema_version\": \"verifiedmark-report/0.5\"", jsonOut.ToString(), StringComparison.Ordinal);
+        Assert.Contains("\"profile\": \"verifiedmark-dotnet/0.5\"", jsonOut.ToString(), StringComparison.Ordinal);
         Assert.Contains("\"passed\": true", jsonOut.ToString(), StringComparison.Ordinal);
         Assert.Contains("\"stage\": \"ok\"", jsonOut.ToString(), StringComparison.Ordinal);
     }
@@ -409,7 +409,7 @@ public sealed class VerificationTests
         try
         {
             // 1) Unbound spec + broken spec
-            File.WriteAllText(Path.Combine(tempDir, "MissingImpl.cs.v.md"), "# Missing\n## Behavior\n### `Foo(x: int) -> int`\n");
+            File.WriteAllText(Path.Combine(tempDir, "MissingImpl.cs.v.md"), "# Missing\n## Behavior\n### `Foo(x: int) -> int`\n- Returns `result == x`\n");
             File.WriteAllText(Path.Combine(tempDir, "InvalidSpec.cs.v.md"), "## Permissions\n- Only: `pure`\n");
 
             // 2) Spec exercising signature mismatch, bad contract, unsupported loop, missing returns column, and FP0002
@@ -812,6 +812,7 @@ public sealed class VerificationTests
                 #### Scenario: saves key
                 - When `Save("k1")`
                 - Then `returns == true`
+                - Then `db["k1"] == "ok"`
                 """);
             File.WriteAllText(Path.Combine(dupDir, "Services", "ServiceRules.Part1.g.cs"), """
                 using Floorplan;

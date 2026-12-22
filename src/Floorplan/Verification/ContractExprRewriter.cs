@@ -118,11 +118,27 @@ public static class ContractExprRewriter
                 binary.Operator,
                 Rewrite(binary.Left, mapIdentifier),
                 Rewrite(binary.Right, mapIdentifier)),
-            CallContractExpr call => new CallContractExpr(
-                call.Name,
-                call.Arguments.Select(arg => Rewrite(arg, mapIdentifier)).ToList()),
+            CallContractExpr call => RewriteCall(call, mapIdentifier),
             _ => expr,
         };
+    }
+
+    private static CallContractExpr RewriteCall(CallContractExpr call, Func<IdentifierExpr, ContractExpr> mapIdentifier)
+    {
+        if (call.Name is "forall" or "exists" or "count"
+            && call.Arguments.Count == 4
+            && call.Arguments[0] is IdentifierExpr binder)
+        {
+            ContractExpr lo = Rewrite(call.Arguments[1], mapIdentifier);
+            ContractExpr hi = Rewrite(call.Arguments[2], mapIdentifier);
+            ContractExpr body = Rewrite(call.Arguments[3], id =>
+                string.Equals(id.Name, binder.Name, StringComparison.Ordinal) ? id : mapIdentifier(id));
+            return new CallContractExpr(call.Name, [binder, lo, hi, body]);
+        }
+
+        return new CallContractExpr(
+            call.Name,
+            call.Arguments.Select(arg => Rewrite(arg, mapIdentifier)).ToList());
     }
 
     private static bool IsConstantLiteral(ContractExpr expr)

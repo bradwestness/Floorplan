@@ -206,6 +206,7 @@ public sealed record FloorplanSpec(
 /// <param name="Scenarios">Optional stateful <c>#### Scenario:</c> host fixtures.</param>
 /// <param name="LineNumber">1-based line number of the <c>###</c> function heading.</param>
 /// <param name="Simulations">Optional multi-seed <c>#### Simulate</c> deterministic chaos blocks.</param>
+/// <param name="UncheckedReason">Optional explicit <c>- Unchecked: `&lt;reason&gt;`</c> opt-out justification (Core v0.5).</param>
 public sealed record SpecFunction(
     string Name,
     IReadOnlyList<SpecParameter> Parameters,
@@ -216,7 +217,8 @@ public sealed record SpecFunction(
     IReadOnlyList<SpecCaseFixture>? Cases,
     IReadOnlyList<SpecScenario>? Scenarios,
     int LineNumber = 1,
-    IReadOnlyList<SpecSimulation>? Simulations = null)
+    IReadOnlyList<SpecSimulation>? Simulations = null,
+    string? UncheckedReason = null)
 {
     /// <summary>
     /// Initializes a <see cref="SpecFunction"/> without executable subsections.
@@ -227,7 +229,7 @@ public sealed record SpecFunction(
         string ReturnType,
         IReadOnlyList<SpecContract> Contracts,
         SpecExampleTable? Examples)
-        : this(Name, Parameters, ReturnType, Contracts, Examples, null, null, null, 1, null)
+        : this(Name, Parameters, ReturnType, Contracts, Examples, null, null, null, 1, null, null)
     {
     }
 

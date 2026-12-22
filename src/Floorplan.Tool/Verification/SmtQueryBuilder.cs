@@ -49,6 +49,10 @@ internal static class SmtQueryBuilder
         var sb = new StringBuilder();
         sb.AppendLine("(set-logic ALL)");
         sb.AppendLine(SmtEncoder.CSharpArithmeticPrelude);
+        if (QueryUsesCountHelper(preconditions, targetAssertion, foreignAxioms, maxAxiomAssertions))
+        {
+            sb.AppendLine(SmtQuantifierHelper.CountFunctionPrelude);
+        }
 
         List<string> boundAssumptions = [];
         for (int i = 0; i < specFn.Parameters.Count; i++)
@@ -92,6 +96,43 @@ internal static class SmtQueryBuilder
         sb.AppendLine("(check-sat)");
         sb.AppendLine("(get-model)");
         return sb.ToString();
+    }
+
+    private static bool QueryUsesCountHelper(
+        List<string> preconditions,
+        string targetAssertion,
+        List<ForeignCallAxiom>? foreignAxioms,
+        int maxAxiomAssertions)
+    {
+        if (targetAssertion.Contains("fp_count", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        foreach (string pre in preconditions)
+        {
+            if (pre.Contains("fp_count", StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        if (foreignAxioms is { Count: > 0 })
+        {
+            int limit = Math.Min(foreignAxioms.Count, maxAxiomAssertions);
+            for (int i = 0; i < limit; i++)
+            {
+                foreach (string assertion in foreignAxioms[i].Assertions)
+                {
+                    if (assertion.Contains("fp_count", StringComparison.Ordinal))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
     }
 
     public static HashSet<string> CollectRealIdentifiers(IMethodSymbol method)

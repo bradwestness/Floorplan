@@ -299,6 +299,8 @@ internal sealed class SpecFunctionBuilder(string name, List<SpecParameter> param
 
     public List<SpecSimulation> Simulations { get; } = [];
 
+    public string? UncheckedReason { get; set; }
+
     public FunctionSubSection SubSection { get; set; } = FunctionSubSection.None;
 
     public SpecFuzzBuilder? CurrentFuzz { get; set; }
@@ -364,7 +366,7 @@ internal sealed class SpecFunctionBuilder(string name, List<SpecParameter> param
             ? null
             : new SpecExampleTable(TableHeaders, TableRows);
 
-        return new SpecFunction(Name, parameters, returnType, Contracts, table, FuzzProperties, Cases, Scenarios, LineNumber, Simulations);
+        return new SpecFunction(Name, parameters, returnType, Contracts, table, FuzzProperties, Cases, Scenarios, LineNumber, Simulations, UncheckedReason);
     }
 }
 

@@ -196,6 +196,10 @@ public sealed class BranchAndMutationCompletenessTests
 
                 - Given `price >= 0 and discount >= 0 and discount <= price`
                 - Returns `result >= 0`
+
+                | price | discount | enabled | returns |
+                | --- | --- | --- | --- |
+                | 100 | 0 | false | 100 |
                 """);
 
             VerifyReport weakReport = await CoreProofRunner.VerifyDirectoryAsync(
@@ -293,7 +297,7 @@ public sealed class BranchAndMutationCompletenessTests
             Assert.Equal(0, jsonCode);
             using JsonDocument doc = JsonDocument.Parse(jsonOut.ToString());
             Assert.True(doc.RootElement.GetProperty("passed").GetBoolean());
-            Assert.Equal("verifiedmark-report/0.4", doc.RootElement.GetProperty("schema_version").GetString());
+            Assert.Equal("verifiedmark-report/0.5", doc.RootElement.GetProperty("schema_version").GetString());
             Assert.False(doc.RootElement.TryGetProperty("witness", out _));
             JsonElement summary = doc.RootElement.GetProperty("summary");
             JsonElement branchCov = summary.GetProperty("branch_coverage");

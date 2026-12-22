@@ -742,6 +742,7 @@ public sealed class MultiCoreProjectGraphTests
                 ## Behavior
 
                 ### `Record(key: string, val: string) -> void`
+                - Unchecked: `persistence helper exercised via AppShell scenarios`
                 """);
 
             File.WriteAllText(Path.Combine(appDir, "App.csproj"), """

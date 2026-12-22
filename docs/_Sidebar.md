@@ -2,7 +2,7 @@
 
 - [Home](Home)
 - [Spec Format & VerifiedMark](Spec-Format)
-  - [Core 0.4 Gates & Features](Spec-Format#core-03-pipeline-gates-and-verification-features)
+  - [Core 0.5 Gates & Features](Spec-Format#core-05-pipeline-gates-and-verification-features)
   - [Conformance Status](Spec-Format#verifiedmark-conformance-status)
 - [MusicStore Case Study](MusicStore-Case-Study)
 - [VerifiedMark .NET Profile Samples](Profile-Samples)
@@ -14,9 +14,9 @@
 - [GitHub Releases (`v0.9.0`)](https://github.com/bradwestness/Floorplan/releases)
 - [API Reference](https://floorplan.westness.cc/api/)
 
-### VerifiedMark (`v0.4.0`)
+### VerifiedMark (`0.5`)
 
 - [VerifiedMark Standard](https://verifiedmark.westness.cc/)
-- [.NET Profile (`verifiedmark-dotnet/0.4`)](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md)
+- [.NET Profile (`verifiedmark-dotnet/0.5`)](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md)
 - [Core Specification (`SPEC.md`)](https://github.com/bradwestness/verifiedmark/blob/main/SPEC.md)
 - [Ecosystem Reference Matrix](https://github.com/bradwestness/verifiedmark/wiki/Reference-Implementations)

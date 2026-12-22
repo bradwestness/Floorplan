@@ -64,6 +64,7 @@ public static class SpecParser
         state.EnsureNoPendingStateTarget();
         state.FlushFunction();
         SpecV03Validator.ResolveAndValidateFuzzBlocks(state);
+        SpecV05Validator.ValidateBehaviorExports(state);
 
         if (string.IsNullOrWhiteSpace(state.Name))
         {
@@ -300,7 +301,7 @@ public static class SpecParser
             return;
         }
 
-        SpecDirectiveParser.TryParseContractBullet(state.CurrentFunction, trimmed, lineNumber);
+        SpecDirectiveParser.TryParseContractBullet(state.Section, state.CurrentFunction, trimmed, lineNumber);
     }
 
     internal static SpecFunctionBuilder ParseFunctionHeading(string heading, int lineNumber)

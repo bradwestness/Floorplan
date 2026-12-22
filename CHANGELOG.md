@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **VerifiedMark Core `0.5` / Report `0.5` / AST `0.5` / `verifiedmark-dotnet/0.5` Conformance:**
+  - Updated `VerifiedMarkReportFormatter` and `VerifiedMarkAstFormatter` to emit `verifiedmark-core/0.5`, `verifiedmark-dotnet/0.5`, `verifiedmark-report/0.5`, and `verifiedmark-ast/0.5` while retaining backward-compatible ingestion of `verifiedmark-report/0.3` and `verifiedmark-report/0.4` federated attestations.
+  - Added `- Unchecked: \`<reason>\`` directive parsing and validation across `Floorplan.Spec` and `Floorplan.Analyzers` (rejecting empty, un-backticked, or duplicate directives and rejecting usage on `## Interface`/`## Tests`), serializing `unchecked_reason` in AST JSON and reporting `summary.unchecked_exports`.
+  - Enforced Core 0.5 §6.1 no silent prose on `## Behavior` exports and §6.5 balanced `bool` coverage on concrete-only `bool` exports at `parse` in both Core and Roslyn analyzers.
+  - Added parsing, arity/binder validation, constant-shadowing rewriting, and SMT-LIB2 / Z3 lowering for Core 0.5 §6.3 `exists(i, lo, hi, body)`, `count(i, lo, hi, body)`, and `permutation(a, b)` alongside `forall`, `load`, and `load_u8`.
+  - Implemented Core 0.5 §12 Full-Count Invariant (executing declared inline example tables, `#### Case:`, and `#### Fuzz` checks on non-pure `## Behavior` specs without silent skipping) and Stage 10 `vacuity` trivial-stub non-vacuity checks (`true`/`false` for `bool`, `0` for integer types, `""` for `string`/`bytes`), emitting `summary.stub_checks`, `witness: { "kind": "vacuity", "actual": ... }`, and accepting `vacuity` in `## Expect Failure` `- Stage:` and `McpProtocolRules.NormalizeReportStage`.
+  - Synced upstream Core `0.5` conformance fixtures (`valid/14`, `invalid/35..40`) and enabled `--probe-05 dotnet` in CI.
+
 ## [0.9.0] - 2026-12-21
 
 ### Added

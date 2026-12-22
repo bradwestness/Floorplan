@@ -670,10 +670,13 @@ public sealed class ScenarioAndSimulateTests
                 - Then `returns == null`
 
                 ### `DoVoidValueTaskAsync() -> unit`
+                - Unchecked: `exercised by RunValueTaskAsync scenario`
 
                 ### `EchoBytes(payload: bytes) -> bytes`
+                - Unchecked: `exercised by RunValueTaskAsync scenario`
 
                 ### `ReturnNull() -> string?`
+                - Unchecked: `exercised by RunValueTaskAsync scenario`
                 """);
 
             File.WriteAllText(Path.Combine(dir, "NestedShell.g.cs"), """
@@ -876,10 +879,13 @@ public sealed class ScenarioAndSimulateTests
                 - Then `returns == "ok"`
 
                 ### `CallHttp() -> string`
+                - Unchecked: `exercised by Run scenarios`
 
                 ### `ReturnNull() -> string?`
+                - Unchecked: `exercised by Run scenarios`
 
                 ### `Boom() -> string`
+                - Unchecked: `exercised by Run scenarios`
                 """);
 
             File.WriteAllText(Path.Combine(dir, "WitnessShell.g.cs"), """
@@ -946,23 +952,31 @@ public sealed class ScenarioAndSimulateTests
                 ## Behavior
 
                 ### `CheckAll() -> bool`
+                - Unchecked: `simulation fingerprint coverage`
 
                 #### Simulate (4 seeds, seed_start: 50)
                 - `ENABLED and CheckAll() and GetNull() == null and GetText() == "ok" and GetBytes() != null and GetList() != null and GetPoco() != null and GetRecord() != null and GetCount() <= MAX_VAL`
 
                 ### `GetNull() -> object?`
+                - Unchecked: `exercised by CheckAll simulation`
 
                 ### `GetText() -> string`
+                - Unchecked: `exercised by CheckAll simulation`
 
                 ### `GetBytes() -> bytes`
+                - Unchecked: `exercised by CheckAll simulation`
 
                 ### `GetList() -> int[]`
+                - Unchecked: `exercised by CheckAll simulation`
 
                 ### `GetPoco() -> PlainPoco`
+                - Unchecked: `exercised by CheckAll simulation`
 
                 ### `GetRecord() -> CustomRecord`
+                - Unchecked: `exercised by CheckAll simulation`
 
                 ### `GetCount() -> int`
+                - Unchecked: `exercised by CheckAll simulation`
                 """);
 
             File.WriteAllText(Path.Combine(dir, "RichSimShell.g.cs"), """
@@ -1077,7 +1091,7 @@ public sealed class ScenarioAndSimulateTests
                 - When `WriteAndCrash()`
                 - Then `returns == "call-1"`
 
-                ### `SettleAsync(id: string) -> bool`
+                ### `SettleAsync(id: string) -> string`
 
                 #### Simulate (15 seeds, seed_start: 100)
                 - Given `clock = "2026-01-01T00:00:00Z"`
@@ -1086,7 +1100,8 @@ public sealed class ScenarioAndSimulateTests
                 - Fault `http latency = 5ms..50ms`
                 - Fault `fs torn_write_rate = 0.1`
                 - Fault `fs latency = 0ms..2ms`
-                - `SettleAsync("ord-1") == true`
+                - `let outcome = SettleAsync("ord-1")`
+                - `outcome == "settled" or outcome == "retry"`
 
                 ### `WriteUnderDiskFull() -> string`
 
@@ -1150,16 +1165,16 @@ public sealed class ScenarioAndSimulateTests
                         return $"call-{_calls}";
                     }
 
-                    public async Task<bool> SettleAsync(string id)
+                    public async Task<string> SettleAsync(string id)
                     {
                         try
                         {
                             FloorplanHttpResponse res = await http.SendAsync("POST", "https://pay.test/settle", id);
-                            return res.StatusCode == 200;
+                            return res.StatusCode == 200 ? "settled" : "failed";
                         }
                         catch (HttpRequestException)
                         {
-                            return true;
+                            return "retry";
                         }
                     }
 

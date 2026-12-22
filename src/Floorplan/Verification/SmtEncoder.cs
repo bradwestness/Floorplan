@@ -126,14 +126,30 @@ public static class SmtEncoder
         IReadOnlyDictionary<string, string>? NullableUnderlyingTypes,
         IReadOnlyDictionary<string, int>? BitVecWidths,
         ICollection<string>? StringLengthOperands,
-        IReadOnlySet<string>? StringIdentifiers)
+        IReadOnlySet<string>? StringIdentifiers,
+        HashSet<string>? BoundIntIdentifiers = null)
     {
         public bool HasBitVecMode => BitVecWidth > 0 || BitVecWidths is { Count: > 0 };
 
         public int DefaultBitVecWidth => BitVecWidth > 0 ? BitVecWidth : 32;
 
+        public bool IsBoundInt(string name) => BoundIntIdentifiers is not null && BoundIntIdentifiers.Contains(name);
+
+        public EncodeContext WithBoundInt(string name)
+        {
+            var next = BoundIntIdentifiers is null
+                ? new HashSet<string>(StringComparer.Ordinal)
+                : new HashSet<string>(BoundIntIdentifiers, StringComparer.Ordinal);
+            next.Add(name);
+            return this with { BoundIntIdentifiers = next };
+        }
+
         public int GetIdentifierBitVecWidth(string name)
         {
+            if (IsBoundInt(name))
+            {
+                return 0;
+            }
             if (BitVecWidths is not null && BitVecWidths.TryGetValue(name, out int mapped))
             {
                 return mapped;
@@ -181,7 +197,7 @@ public static class SmtEncoder
             IdentifierExpr id => EncodeIdentifier(id.Name, ctx, expectBitVecWidth: targetWidth),
             UnaryContractExpr unary when unary.Operator is ContractUnaryOp.Negate or ContractUnaryOp.BitNot =>
                 EncodeUnary(unary, ctx, expectBitVecWidth: targetWidth),
-            BinaryContractExpr binary when IsBitVecArithmeticOrBitwiseOp(binary.Operator) =>
+            BinaryContractExpr binary when BitVecSmt.IsBitVecArithmeticOrBitwiseOp(binary.Operator) =>
                 EncodeBinary(binary, ctx, expectBitVecWidth: targetWidth),
             _ => throw new NotSupportedException(
                 $"Cannot mix non-bit-vector expression '{expr.GetType().Name}' into a {targetWidth}-bit bit-vector expression."),
@@ -190,6 +206,17 @@ public static class SmtEncoder
 
     private static string EncodeIdentifier(string name, EncodeContext ctx, int expectBitVecWidth)
     {
+        if (ctx.IsBoundInt(name))
+        {
+            if (expectBitVecWidth > 0)
+            {
+                throw new NotSupportedException(
+                    $"Bound quantifier variable '{name}' has mathematical Int sort and cannot be mixed into a {expectBitVecWidth}-bit bit-vector expression.");
+            }
+
+            return name;
+        }
+
         if (ctx.EnumResolver is not null && ctx.EnumResolver(name) is long enumValue)
         {
             return expectBitVecWidth > 0
@@ -205,23 +232,11 @@ public static class SmtEncoder
 
         if (expectBitVecWidth > 0)
         {
-            int actualWidth = ctx.GetIdentifierBitVecWidth(name);
-            if (actualWidth == 0 && (ctx.BitVecIdentifiers is not null || ctx.BitVecWidths is not null))
-            {
-                throw new NotSupportedException(
-                    $"Identifier '{name}' is not a bit-vector and cannot be mixed into a {expectBitVecWidth}-bit bit-vector expression.");
-            }
-
-            if (actualWidth == 32 && expectBitVecWidth == 64)
-            {
-                return $"((_ sign_extend 32) {name})";
-            }
-
-            if (actualWidth > 0 && actualWidth != expectBitVecWidth)
-            {
-                throw new NotSupportedException(
-                    $"Cannot implicitly narrow {actualWidth}-bit identifier '{name}' to a {expectBitVecWidth}-bit bit-vector expression.");
-            }
+            return BitVecSmt.AdjustIdentifierWidth(
+                name,
+                ctx.GetIdentifierBitVecWidth(name),
+                expectBitVecWidth,
+                ctx.BitVecIdentifiers is not null || ctx.BitVecWidths is not null);
         }
 
         return name;
@@ -229,6 +244,17 @@ public static class SmtEncoder
 
     private static string EncodeCall(CallContractExpr call, EncodeContext ctx, bool skipLengthObligation)
     {
+        if (SmtQuantifierHelper.IsQuantifierOrCollectionPrimitive(call.Name))
+        {
+            return SmtQuantifierHelper.EncodeCall(
+                call,
+                e => EncodeIntArg(e, ctx),
+                (e, binder) => EncodeNode(e, ctx.WithBoundInt(binder), expectBitVecWidth: 0),
+                e => EncodeStringArg(e, ctx),
+                ctx.StringLengthOperands,
+                IsBmpStringOrCharLiteral);
+        }
+
         if (string.Equals(call.Name, "len", StringComparison.Ordinal) && call.Arguments.Count == 1)
         {
             string argSmt = EncodeStringArg(call.Arguments[0], ctx);
@@ -278,19 +304,7 @@ public static class SmtEncoder
 
             if (unary.Operator == ContractUnaryOp.Negate && unary.Operand is IntLiteralExpr intLit)
             {
-                if (width == 32 && intLit.Value == 2147483648L)
-                {
-                    return BitVecSmt.SignedMinValue(32);
-                }
-
-                if (intLit.Value == long.MinValue)
-                {
-                    return width == 64
-                        ? BitVecSmt.SignedMinValue(64)
-                        : throw new NotSupportedException("Integer literal '-(-9223372036854775808)' exceeds signed 32-bit range.");
-                }
-
-                return BitVecSmt.FormatLiteral(checked(-intLit.Value), width);
+                return BitVecSmt.FormatNegatedLiteral(intLit.Value, width);
             }
 
             string bvInner = EncodeNode(unary.Operand, ctx, expectBitVecWidth: width);
@@ -326,13 +340,13 @@ public static class SmtEncoder
             return bvEncoded;
         }
 
-        if (IsBitwiseBinaryOp(binary.Operator))
+        if (BitVecSmt.IsBitwiseBinaryOp(binary.Operator))
         {
             throw new NotSupportedException($"Bitwise operator '{binary.Operator}' requires bit-vector mode ('Overflow: bv').");
         }
 
-        bool leftIsReal = IsRealExpr(binary.Left, ctx.RealIdentifiers);
-        bool rightIsReal = IsRealExpr(binary.Right, ctx.RealIdentifiers);
+        bool leftIsReal = IsRealExpr(binary.Left, ctx);
+        bool rightIsReal = IsRealExpr(binary.Right, ctx);
         bool useReal = leftIsReal || rightIsReal;
 
         string left = EncodeBinaryOperand(binary.Left, binary.Right, binary.Operator, lengthOnLeft: true, ctx);
@@ -385,11 +399,11 @@ public static class SmtEncoder
         int naturalWidth = (leftWidth > 0 || rightWidth > 0)
             ? (isShift && leftWidth > 0 ? leftWidth : Math.Max(leftWidth, rightWidth))
             : 0;
-        int width = naturalWidth == 32 && expectBitVecWidth == 64 && IsBitVecArithmeticOrBitwiseOp(binary.Operator)
+        int width = naturalWidth == 32 && expectBitVecWidth == 64 && BitVecSmt.IsBitVecArithmeticOrBitwiseOp(binary.Operator)
             ? 32
             : (expectBitVecWidth > 0 ? expectBitVecWidth : naturalWidth);
 
-        if (width == 0 && IsBitwiseBinaryOp(binary.Operator) && ctx.HasBitVecMode)
+        if (width == 0 && BitVecSmt.IsBitwiseBinaryOp(binary.Operator) && ctx.HasBitVecMode)
         {
             width = ctx.DefaultBitVecWidth;
         }
@@ -404,31 +418,9 @@ public static class SmtEncoder
             ? $"((_ zero_extend 32) {EncodeNode(binary.Right, ctx, expectBitVecWidth: 32)})"
             : EncodeNode(binary.Right, ctx, expectBitVecWidth: width);
         string encoded = BitVecSmt.EncodeBinary(binary.Operator, bvLeft, bvRight, width);
-        return width == 32 && expectBitVecWidth == 64 && IsBitVecArithmeticOrBitwiseOp(binary.Operator)
+        return width == 32 && expectBitVecWidth == 64 && BitVecSmt.IsBitVecArithmeticOrBitwiseOp(binary.Operator)
             ? $"((_ sign_extend 32) {encoded})"
             : encoded;
-    }
-
-
-
-    private static bool IsBitVecArithmeticOrBitwiseOp(ContractBinaryOp op)
-    {
-        return IsBitwiseBinaryOp(op)
-            || op is ContractBinaryOp.Add
-                or ContractBinaryOp.Subtract
-                or ContractBinaryOp.Multiply
-                or ContractBinaryOp.Divide
-                or ContractBinaryOp.Modulo;
-    }
-
-    private static bool IsBitwiseBinaryOp(ContractBinaryOp op)
-    {
-        return op is ContractBinaryOp.BitAnd
-            or ContractBinaryOp.BitOr
-            or ContractBinaryOp.BitXor
-            or ContractBinaryOp.ShiftLeft
-            or ContractBinaryOp.ShiftRight
-            or ContractBinaryOp.UnsignedShiftRight;
     }
 
     private static int InferBitVecWidth(ContractExpr expr, EncodeContext ctx)
@@ -445,15 +437,26 @@ public static class SmtEncoder
             UnaryContractExpr { Operator: ContractUnaryOp.Negate } u => InferBitVecWidth(u.Operand, ctx),
             BinaryContractExpr b when b.Operator is ContractBinaryOp.ShiftLeft or ContractBinaryOp.ShiftRight or ContractBinaryOp.UnsignedShiftRight =>
                 WithDefaultWidth(InferBitVecWidth(b.Left, ctx) is int lw and > 0 ? lw : InferBitVecWidth(b.Right, ctx), ctx),
-            BinaryContractExpr b when IsBitwiseBinaryOp(b.Operator) =>
+            BinaryContractExpr b when BitVecSmt.IsBitwiseBinaryOp(b.Operator) =>
                 WithDefaultWidth(Math.Max(InferBitVecWidth(b.Left, ctx), InferBitVecWidth(b.Right, ctx)), ctx),
-            BinaryContractExpr b when IsBitVecArithmeticOrBitwiseOp(b.Operator) =>
+            BinaryContractExpr b when BitVecSmt.IsBitVecArithmeticOrBitwiseOp(b.Operator) =>
                 Math.Max(InferBitVecWidth(b.Left, ctx), InferBitVecWidth(b.Right, ctx)),
             _ => 0,
         };
     }
 
     private static int WithDefaultWidth(int width, EncodeContext ctx) => width > 0 ? width : ctx.DefaultBitVecWidth;
+
+    private static string EncodeIntArg(ContractExpr expr, EncodeContext ctx)
+    {
+        if (InferBitVecWidth(expr, ctx) > 0)
+        {
+            throw new NotSupportedException(
+                "Quantifier bounds and sequence indices require mathematical Int sort and cannot use bit-vector operands in 'Overflow: bv' mode.");
+        }
+
+        return EncodeNode(expr, ctx, expectBitVecWidth: 0);
+    }
 
     private static string EncodeStringArg(ContractExpr expr, EncodeContext ctx)
     {
@@ -472,17 +475,15 @@ public static class SmtEncoder
             || (expr is IdentifierExpr id && stringIdentifiers is not null && stringIdentifiers.Contains(id.Name));
     }
 
-    private static bool IsRealExpr(ContractExpr expr, IReadOnlySet<string>? realIdentifiers)
+    private static bool IsRealExpr(ContractExpr expr, EncodeContext ctx)
     {
         return expr switch
         {
             DecimalLiteralExpr => true,
-            IdentifierExpr id => realIdentifiers is not null && realIdentifiers.Contains(id.Name),
-            UnaryContractExpr { Operator: ContractUnaryOp.Negate } u => IsRealExpr(u.Operand, realIdentifiers),
-            BinaryContractExpr
-            {
-                Operator: ContractBinaryOp.Add or ContractBinaryOp.Subtract or ContractBinaryOp.Multiply or ContractBinaryOp.Divide,
-            } b => IsRealExpr(b.Left, realIdentifiers) || IsRealExpr(b.Right, realIdentifiers),
+            IdentifierExpr id => !ctx.IsBoundInt(id.Name) && ctx.RealIdentifiers is not null && ctx.RealIdentifiers.Contains(id.Name),
+            UnaryContractExpr { Operator: ContractUnaryOp.Negate } u => IsRealExpr(u.Operand, ctx),
+            BinaryContractExpr { Operator: ContractBinaryOp.Add or ContractBinaryOp.Subtract or ContractBinaryOp.Multiply or ContractBinaryOp.Divide } b =>
+                IsRealExpr(b.Left, ctx) || IsRealExpr(b.Right, ctx),
             _ => false,
         };
     }
