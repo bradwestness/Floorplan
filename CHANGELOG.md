@@ -7,8 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-22
+
 ### Added
-- **VerifiedMark Core `0.5` / Report `0.5` / AST `0.5` / `verifiedmark-dotnet/0.5` Conformance:**
+- **VerifiedMark Core `0.5` / Report `0.5` / AST `0.5` / `verifiedmark-dotnet/0.5` Conformance (pinned to frozen `v0.5.0` / `ae513244`):**
   - Updated `VerifiedMarkReportFormatter` and `VerifiedMarkAstFormatter` to emit `verifiedmark-core/0.5`, `verifiedmark-dotnet/0.5`, `verifiedmark-report/0.5`, and `verifiedmark-ast/0.5` while retaining backward-compatible ingestion of `verifiedmark-report/0.3` and `verifiedmark-report/0.4` federated attestations.
   - Added `- Unchecked: \`<reason>\`` directive parsing and validation across `Floorplan.Spec` and `Floorplan.Analyzers` (rejecting empty, un-backticked, or duplicate directives and rejecting usage on `## Interface`/`## Tests`), serializing `unchecked_reason` in AST JSON and reporting `summary.unchecked_exports`.
   - Enforced Core 0.5 §6.1 no silent prose on `## Behavior` exports and §6.5 balanced `bool` coverage on concrete-only `bool` exports at `parse` in both Core and Roslyn analyzers.

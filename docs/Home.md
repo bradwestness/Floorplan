@@ -2,7 +2,7 @@
 
 Welcome to **Floorplan** (`dotnet fp`)—a .NET / C# implementation of **[VerifiedMark](https://verifiedmark.westness.cc/)** (`verifiedmark-core/0.5` + canonical [`verifiedmark-dotnet/0.5`](https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md)) combining `*.cs.v.md` specifications, Roslyn capability confinement, and Z3 formal verification.
 
-- **Packages & Releases:** [`Floorplan.Tool`](https://www.nuget.org/packages/Floorplan.Tool) (`dotnet tool install -g Floorplan.Tool`) · [`Floorplan`](https://www.nuget.org/packages/Floorplan/) (NuGet) · [GitHub Releases (`v0.9.0`)](https://github.com/bradwestness/Floorplan/releases) · [Conformance Status](Spec-Format#verifiedmark-conformance-status)
+- **Packages & Releases:** [`Floorplan.Tool`](https://www.nuget.org/packages/Floorplan.Tool) (`dotnet tool install -g Floorplan.Tool`) · [`Floorplan`](https://www.nuget.org/packages/Floorplan/) (NuGet) · [GitHub Releases (`v0.10.0`)](https://github.com/bradwestness/Floorplan/releases) · [Conformance Status](Spec-Format#verifiedmark-conformance-status)
 
 ## Philosophy: Review the Floorplan, Not the Wiring
 
@@ -12,7 +12,7 @@ Welcome to **Floorplan** (`dotnet fp`)—a .NET / C# implementation of **[Verifi
 
 ## Quick Onboarding
 
-- `dotnet tool install -g Floorplan.Tool` — installs the [`Floorplan.Tool`](https://www.nuget.org/packages/Floorplan.Tool) `v0.9.0` global CLI (`dotnet fp`).
+- `dotnet tool install -g Floorplan.Tool` — installs the [`Floorplan.Tool`](https://www.nuget.org/packages/Floorplan.Tool) `v0.10.0` global CLI (`dotnet fp`).
 - `dotnet new install Floorplan.Templates` — installs `floorplan-lib` (pure verified core library), `floorplan-web` (canonical two-project `Core` + `Web` + `Tests` Minimal API solution), and `floorplan-spec` (`*.cs.v.md` + `*.g.cs` item pair; supports `--kind pure|service`).
 - `dotnet fp init [--sample] [--mcp]` — bootstraps `.gitattributes`, `.vscode/settings.json` file nesting, `.agents/skills/floorplan/SKILL.md`, a fenced `AGENTS.md` pointer block, and optional `.mcp.json` registration for `dotnet fp mcp` (refresh later with `dotnet fp init --sync`).
 - `dotnet fp setup [--check|--force]` — inspects or pre-provisions the pinned, SHA-256-verified Z3 binary (`FLOORPLAN_Z3` → `PATH` → `~/.floorplan/tools/z3/`).
