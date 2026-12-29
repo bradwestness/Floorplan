@@ -491,4 +491,5 @@ $RECYCLE.BIN/
 
 # Terrane Slipform build cache & assembled static site
 .terrane/
+**/.trn/build/
 site-dist/
