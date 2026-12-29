@@ -1,0 +1,65 @@
+; Pure-Terrane Slipform + Tarmac static site generator for `floorplan.westness.cc` (`site/main`).
+(module site/main
+  (use std/alloc/str_buf as sb)
+  (use std/fs/file as fs)
+  (use std/text/str as tstr)
+  (use ext/browser/bridge as br)
+  (use site/views/index as index_view)
+  (use site/views/sitemap as sitemap_view)
+
+  (fn join_path
+    (params (ref dir bytes) (ref rel bytes))
+    (eff alloc)
+    (ens (ge (len result) (len rel)))
+    (ret bytes)
+    (body
+      (let dn (len dir))
+      (let rn (len rel))
+      (if (eq dn 0) (then (ret rel)))
+      (let has_slash (call tstr::ends_with dir "/"))
+      (let b (call sb::str_buf_new 128))
+      (do (call sb::str_buf_push_bytes b dir))
+      (if (not has_slash) (then (do (call sb::str_buf_push_u8 b 47))))
+      (do (call sb::str_buf_push_bytes b rel))
+      (let out (call sb::str_buf_finish b))
+      (if (lt (len out) rn) (then (ret rel)))
+      (ret out)))
+
+  (fn write_file_checked
+    (params (ref out_dir bytes) (ref rel bytes) (ref data bytes))
+    (eff alloc fs)
+    (ret bool)
+    (body
+      (let dst (call join_path out_dir rel))
+      (ret (call fs::write_bytes dst data))))
+
+  (fn copy_asset_checked
+    (params (ref out_dir bytes) (ref name bytes))
+    (eff alloc fs)
+    (ret bool)
+    (body
+      (let src (call join_path "site" name))
+      (let dst (call join_path out_dir name))
+      (ret (call fs::copy_file src dst))))
+
+  (fn main
+    (params (ref args bytes))
+    (eff alloc io fs)
+    (ens (or (eq result 0) (eq result 1)))
+    (ret i64)
+    (body
+      (let raw_out (call tstr::trim args))
+      (let out_dir (select (gt (len raw_out) 0) raw_out "site-dist"))
+      (if (not (call write_file_checked out_dir "index.html" (call index_view::render))) (then (ret 1)))
+      (if (not (call write_file_checked out_dir "sitemap.xml" (call sitemap_view::render))) (then (ret 1)))
+      (if (not (call write_file_checked out_dir "terrane.boot.mjs" (call br::boot_module_js))) (then (ret 1)))
+      (if (not (call copy_asset_checked out_dir "styles.css")) (then (ret 1)))
+      (if (not (call copy_asset_checked out_dir "robots.txt")) (then (ret 1)))
+      (if (not (call copy_asset_checked out_dir "og-image.png")) (then (ret 1)))
+      (let msg (call sb::str_buf_new 128))
+      (do (call sb::str_buf_push_bytes msg "site-builder ok: index.html, sitemap.xml, terrane.boot.mjs, and static assets -> "))
+      (do (call sb::str_buf_push_bytes msg out_dir))
+      (do (call sb::str_buf_push_u8 msg 10))
+      (do (host io.write_bytes (call sb::str_buf_finish msg)))
+      (ret 0)))
+)

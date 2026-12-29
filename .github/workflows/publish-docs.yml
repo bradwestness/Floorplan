@@ -28,6 +28,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Install Z3 and Terrane
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends z3
+          curl -fsSL https://raw.githubusercontent.com/bradwestness/terrane/main/install.sh | sh
+          echo "$HOME/.terrane/bin" >> "$GITHUB_PATH"
+
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:
@@ -35,10 +42,17 @@ jobs:
             10.0.x
             11.0.x
 
-      - name: Assemble Site & Generate API & Spec Docs
+      - name: Verify and Build Slipform Site & Browser Wasm
         run: |
-          mkdir -p ./site-dist/assets
-          cp -r ./site/* ./site-dist/
+          terrane verify site
+          terrane verify site/client
+          mkdir -p ./site-dist/wasm ./site-dist/assets ./.terrane
+          terrane build site/client -o ./site-dist/wasm/site.wasm
+          terrane build site --native -o ./.terrane/site-builder
+          ./.terrane/site-builder ./site-dist
+
+      - name: Assemble Assets & Generate API & Spec Docs
+        run: |
           if [ -d ./assets ]; then
             cp -r ./assets/* ./site-dist/assets/
           fi

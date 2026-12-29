@@ -1,0 +1,78 @@
+    <!-- SHEET 4: Quickstart Command Sheet & Architect's Revision Slip -->
+    <section class="desk-section">
+      <div class="container">
+        <div class="vellum-sheet quickstart-sheet">
+          <span class="pin pin-tl" aria-hidden="true"></span>
+          <span class="pin pin-tr" aria-hidden="true"></span>
+          <span class="pin pin-bl" aria-hidden="true"></span>
+          <span class="pin pin-br" aria-hidden="true"></span>
+
+          <div class="sheet-header">
+            <span class="sheet-code">SHEET A-03 // FIELD WORKFLOW</span>
+            <h2>Get Started with <code>dotnet fp</code> in 10 Seconds</h2>
+            <p class="section-lead">
+              Bootstrap any greenfield or existing .NET repo with <code>dotnet fp init</code>, then verify specs with
+              Roslyn + Z3 locally or in CI. No manual Z3 install required.
+            </p>
+          </div>
+
+          <pre class="code-block cli-slate"><code><span class="tok-cm"># Install the Floorplan CLI tool and dotnet new templates</span>
+dotnet tool install -g Floorplan.Tool
+dotnet new install Floorplan.Templates
+
+<span class="tok-cm"># Scaffold a canonical two-project verified solution (or pure library / spec pair)</span>
+dotnet new floorplan-web -n MyShop --mcp
+
+<span class="tok-cm"># Or bootstrap an existing repo (.gitattributes, IDE nesting, skill, AGENTS.md, .mcp.json)</span>
+dotnet fp init --sample --mcp
+
+<span class="tok-cm"># Run Roslyn boundary analyzers, disk-cached Z3 proofs, Mermaid FSM checks, and examples</span>
+dotnet fp verify ./src --overflow
+
+<span class="tok-cm"># Emit structured JSON diagnostics &amp; Z3 counterexamples for AI coding agents</span>
+dotnet fp verify ./src --json</code></pre>
+
+          <aside class="callout-note">
+            <p>
+              <strong>Built on <a href="https://verifiedmark.westness.cc/">VerifiedMark</a> <code>v0.5.0</code>
+              (<a href="https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md"><code>verifiedmark-dotnet/0.5</code></a>):</strong>
+              Floorplan <code>v0.10.0</code> implements the canonical .NET profile (see
+              <a href="https://github.com/bradwestness/Floorplan/wiki/Spec-Format#verifiedmark-conformance-status">conformance status</a>)
+              and pairs naturally with <a href="https://ferrous.westness.cc/"><strong>Ferrous</strong></a> (<code>dotnet fe</code>,
+              Rust-inspired safety analyzers &amp; unions) and <a href="https://faultline.westness.cc/"><strong>Faultline</strong></a>
+              (<code>dotnet fl</code>, deterministic simulation testing).
+            </p>
+            <p class="callout-links">
+              <a class="inline-link" href="https://www.nuget.org/packages/Floorplan.Tool">
+                <span>Floorplan.Tool (NuGet)</span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </a>
+              <a class="inline-link" href="https://www.nuget.org/packages/Floorplan/">
+                <span>Floorplan (NuGet)</span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </a>
+              <a class="inline-link" href="https://github.com/bradwestness/Floorplan/releases">
+                <span>GitHub Releases (v0.10.0)</span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </a>
+              <a class="inline-link" href="https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md">
+                <span>Canonical .NET Profile</span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </a>
+              <a class="inline-link" href="https://github.com/bradwestness/Floorplan/wiki/Spec-Format#verifiedmark-conformance-status">
+                <span>Conformance Status</span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </a>
+              <a class="inline-link" href="examples/musicstore/">
+                <span>Live MusicStore Docs</span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </a>
+              <a class="inline-link" href="https://github.com/bradwestness/Floorplan/wiki/MusicStore-Case-Study">
+                <span>MusicStore Case Study</span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </a>
+            </p>
+          </aside>
+        </div>
+      </div>
+    </section>

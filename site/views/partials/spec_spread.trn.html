@@ -1,0 +1,73 @@
+    <!-- SHEET 3: Side-by-Side Spec Sheet & Blueprint Implementation Sheet -->
+    <section class="desk-section">
+      <div class="container">
+        <div class="spread-header">
+          <span class="sheet-code sheet-code-desk">SHEET A-02 // SPECIFICATION TO IMPLEMENTATION</span>
+          <h2 class="desk-heading">
+            <span>Human Spec</span>
+            <svg class="heading-arrow" xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            <span>Verified C# Core</span>
+          </h2>
+          <p class="desk-lead">
+            Humans review the <a href="https://github.com/bradwestness/Floorplan/wiki/Spec-Format">VerifiedMark <code>*.cs.v.md</code></a> spec
+            (<a href="https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md"><code>verifiedmark-dotnet/0.4</code></a>); agents maintain the nested, collapsed <code>*.g.cs</code> implementation.
+            <code>dotnet fp verify</code> enforces Core &sect;12 gates, proves every contract in Z3, and executes every example row.
+            See <a href="https://github.com/bradwestness/Floorplan/wiki/Spec-Format#verifiedmark-conformance-status">Floorplan&rsquo;s conformance status</a>.
+          </p>
+        </div>
+
+        <div class="split-grid">
+          <div class="code-panel spec-sheet">
+            <span class="tape tape-top-center" aria-hidden="true"></span>
+            <div class="code-label">
+              <span class="file-title">CheckoutRules.cs.v.md</span>
+              <span class="stamp stamp-review">Human Reviewed</span>
+            </div>
+            <pre class="code-block"><code><span class="tok-kw"># Commerce/CheckoutRules</span>
+
+<span class="tok-ty">## Permissions</span>
+- Only: <span class="tok-str">`pure`</span>
+
+<span class="tok-ty">## Behavior</span>
+
+<span class="tok-fn">### `CanRefund(actor: Actor, order: OrderSnapshot, amount: decimal) -&gt; bool`</span>
+
+- Given <span class="tok-str">`order.Subtotal &gt;= order.Refunded`</span>
+- When <span class="tok-str">`actor.TenantId != order.TenantId`</span>, returns <span class="tok-str">`result == false`</span>
+- When <span class="tok-str">`amount &lt;= 0.0`</span>, returns <span class="tok-str">`result == false`</span>
+- When <span class="tok-str">`amount &gt; 500.00 and not actor.IsAdmin`</span>, returns <span class="tok-str">`result == false`</span>
+- When <span class="tok-str">`amount &gt; order.Subtotal - order.Refunded`</span>, returns <span class="tok-str">`result == false`</span>
+
+| actor | order | amount | returns |
+| --- | --- | --- | --- |
+| Actor(1, false) | OrderSnapshot(1, 200.00, 50.00) | 100.00 | true |
+| Actor(2, true)  | OrderSnapshot(1, 200.00, 50.00) | 100.00 | false |</code></pre>
+          </div>
+
+          <div class="code-panel impl-sheet">
+            <span class="tape tape-top-center" aria-hidden="true"></span>
+            <div class="code-label">
+              <span class="file-title">CheckoutRules.g.cs</span>
+              <span class="stamp stamp-proved">Z3 Proved &middot; Generated</span>
+            </div>
+            <pre class="code-block"><code><span class="tok-cm">// &lt;auto-generated/&gt;</span>
+<span class="tok-kw">using</span> Floorplan;
+
+<span class="tok-kw">namespace</span> Commerce;
+
+[<span class="tok-ty">FloorplanSpec</span>(<span class="tok-str">"CheckoutRules.cs.v.md"</span>)]
+<span class="tok-kw">public static class</span> <span class="tok-ty">CheckoutRules</span>
+{
+    <span class="tok-kw">public static bool</span> <span class="tok-fn">CanRefund</span>(
+        <span class="tok-ty">Actor</span> actor, <span class="tok-ty">OrderSnapshot</span> order, <span class="tok-kw">decimal</span> amount)
+    {
+        <span class="tok-kw">if</span> (actor.TenantId != order.TenantId) <span class="tok-kw">return false</span>;
+        <span class="tok-kw">if</span> (amount &lt;= <span class="tok-num">0m</span>) <span class="tok-kw">return false</span>;
+        <span class="tok-kw">if</span> (amount &gt; <span class="tok-num">500m</span> &amp;&amp; !actor.IsAdmin) <span class="tok-kw">return false</span>;
+        <span class="tok-kw">return</span> amount &lt;= order.Subtotal - order.Refunded;
+    }
+}</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
