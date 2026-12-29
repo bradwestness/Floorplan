@@ -1,0 +1,79 @@
+    <!-- SHEET 1: Main Pinned Cyanotype Blueprint Hero -->
+    <section class="desk-section">
+      <div class="container">
+        <div class="blueprint-sheet hero-sheet">
+          <span class="tape tape-tl" aria-hidden="true"></span>
+          <span class="tape tape-tr" aria-hidden="true"></span>
+          <span class="tape tape-bl" aria-hidden="true"></span>
+          <span class="tape tape-br" aria-hidden="true"></span>
+
+          <div class="sheet-frame">
+            <div class="hero-inner">
+              <div class="logo-mount">
+                <img class="hero-logo" src="assets/logo.png" alt="Floorplan Logo" width="120" height="120" />
+              </div>
+              <p class="hero-kicker">Floorplan v0.10.0 &middot; VerifiedMark (verifiedmark-dotnet/0.5) &middot; Roslyn &middot; Z3 Proofs</p>
+              <h1>Spec-driven formal verification for .NET</h1>
+              <p class="epigraph">&ldquo;Review the floorplan, not the wiring.&rdquo;</p>
+              <p class="subtitle">
+                Humans author concise <a href="https://verifiedmark.westness.cc/">VerifiedMark</a> (<code>*.cs.v.md</code>,
+                <a href="https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md"><code>verifiedmark-dotnet/0.5</code></a>)
+                specs declaring capabilities, contracts, Mermaid state machines, topologies, sequences, and tests. AI coding agents implement <code>*.g.cs</code> cores, and
+                <strong>Roslyn + Z3</strong> verify every rule mechanically without leaving the .NET ecosystem.
+              </p>
+
+              <div class="install-box">
+                <span class="install-prompt" aria-hidden="true">$</span>
+                <code id="install-cmd">dotnet tool install -g Floorplan.Tool</code>
+                <button id="copy-install" class="copy-btn" type="button" aria-label="Copy install command" title="Copy install command">
+                  <svg class="icon-copy" xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                  <svg class="icon-check" xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                </button>
+              </div>
+
+              <div class="cta-row">
+                <a class="btn btn-blueprint-primary" href="api/">
+                  <span>Browse API Reference</span>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                </a>
+                <a class="btn btn-blueprint-secondary" href="#demo-video">Watch Demo (1:39)</a>
+                <a class="btn btn-blueprint-secondary" href="https://github.com/bradwestness/Floorplan/wiki/Spec-Format">Spec Format</a>
+                <a class="btn btn-blueprint-secondary" href="https://github.com/bradwestness/Floorplan/wiki/Spec-Format#verifiedmark-conformance-status">Conformance Status</a>
+                <a class="btn btn-blueprint-secondary" href="https://github.com/bradwestness/Floorplan">View on GitHub</a>
+              </div>
+
+              <div class="package-links" aria-label="Packages and releases">
+                <span>Packages:</span>
+                <a href="https://www.nuget.org/packages/Floorplan.Tool">Floorplan.Tool (NuGet)</a>
+                <span aria-hidden="true">&middot;</span>
+                <a href="https://www.nuget.org/packages/Floorplan/">Floorplan (NuGet)</a>
+                <span aria-hidden="true">&middot;</span>
+                <a href="https://github.com/bradwestness/Floorplan/releases">GitHub Releases (v0.10.0)</a>
+                <span aria-hidden="true">&middot;</span>
+                <a href="https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md">verifiedmark-dotnet/0.5</a>
+              </div>
+            </div>
+
+            <!-- Classic Architectural Title Block -->
+            <div class="title-block" aria-label="Project specifications">
+              <div class="tb-cell">
+                <span class="tb-label">Release &amp; Runtime</span>
+                <span class="tb-value"><a href="https://github.com/bradwestness/Floorplan/releases">v0.10.0</a> &middot; .NET 10 &amp; 11</span>
+              </div>
+              <div class="tb-cell">
+                <span class="tb-label">Profile &amp; Core</span>
+                <span class="tb-value"><a href="https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md">dotnet/0.5</a> (VM v0.5.0)</span>
+              </div>
+              <div class="tb-cell">
+                <span class="tb-label">Solver</span>
+                <span class="tb-value">Zero-Config Z3 5.4.1</span>
+              </div>
+              <div class="tb-cell">
+                <span class="tb-label">Self-Verified</span>
+                <span class="tb-value">82 Z3 Proofs &middot; 110 Examples</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>

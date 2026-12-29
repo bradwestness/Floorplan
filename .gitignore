@@ -488,3 +488,7 @@ $RECYCLE.BIN/
 
 # Floorplan persistent Z3 proof cache
 .floorplan-cache/
+
+# Terrane Slipform build cache & assembled static site
+.terrane/
+site-dist/

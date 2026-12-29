@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  @theme('theme', '#1b72cc', '#1258a6')
+  <title>@yield('title', 'Floorplan — Spec-Driven Formal Verification for .NET')</title>
+  @yield('head_extra')
+  <link rel="icon" href="assets/icon.png" type="image/png" />
+  <link rel="apple-touch-icon" href="assets/logo.png" />
+  <link rel="stylesheet" href="styles.css" />
+  @yield('head_scripts')
+</head>
+<body>
+  <!-- Sticky Brushed-Aluminum Parallel Drafting Rule -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="./">
+        <img src="assets/icon.png" alt="Floorplan" width="30" height="30" />
+        <span class="brand-text">Floorplan</span>
+        <span class="brand-tag">DWG-01</span>
+      </a>
+      <nav class="nav" aria-label="Primary navigation">
+        <a href="#demo-video">Video</a>
+        <a href="api/">API Docs</a>
+        <a href="https://github.com/bradwestness/Floorplan/wiki">Wiki</a>
+        <a href="https://github.com/bradwestness/Floorplan/blob/main/ROADMAP.md">Roadmap</a>
+        <a href="https://www.nuget.org/packages/Floorplan.Tool">NuGet</a>
+        <a href="https://github.com/bradwestness/Floorplan/releases">Releases</a>
+        <a href="https://westness.cc/discord" title="Join #floorplan on the westness.cc Discord">Discord</a>
+        <a href="https://github.com/bradwestness/Floorplan">GitHub</a>
+        <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle studio lighting" title="Toggle daylight / night-lamp drafting studio">
+          <svg class="icon-sun" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+          <svg class="icon-moon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+      </nav>
+    </div>
+    <div class="ruler-ticks" aria-hidden="true"></div>
+  </header>
+
+  @yield('content')
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-inner">
+        <span>Floorplan v0.10.0 &middot; MIT Licensed &middot; .NET 10 &amp; 11 &middot; by <a href="https://westness.cc">Brad Westness</a></span>
+        <span>
+          <a href="api/">API Docs</a> &middot;
+          <a href="examples/musicstore/">MusicStore Docs</a> &middot;
+          <a href="https://github.com/bradwestness/Floorplan/wiki">Wiki</a> &middot;
+          <a href="https://www.nuget.org/packages/Floorplan.Tool">Floorplan.Tool</a> &middot;
+          <a href="https://www.nuget.org/packages/Floorplan/">Floorplan NuGet</a> &middot;
+          <a href="https://github.com/bradwestness/Floorplan/releases">Releases</a> &middot;
+          <a href="https://github.com/bradwestness/Floorplan/blob/main/CHANGELOG.md">Changelog</a> &middot;
+          <a href="https://westness.cc/discord" title="Join #floorplan on the westness.cc Discord">Discord (#floorplan)</a> &middot;
+          <a href="https://github.com/bradwestness/Floorplan">GitHub</a>
+        </span>
+      </div>
+      <div class="footer-ecosystem" aria-label="VerifiedMark standard">
+        <span>
+          <a href="https://verifiedmark.westness.cc/">VerifiedMark</a> (<code>v0.3.0</code>) &middot;
+          <a href="https://github.com/bradwestness/verifiedmark/blob/main/profiles/dotnet.md"><code>verifiedmark-dotnet/0.4</code></a> &middot;
+          <a href="https://github.com/bradwestness/Floorplan/wiki/Spec-Format#verifiedmark-conformance-status">Conformance</a>
+        </span>
+        <span>Built with <a href="https://terrane.westness.cc/docs/Slipform.html">Slipform</a></span>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="terrane.boot.mjs" data-wasm="wasm/site.wasm"></script>
+</body>
+</html>

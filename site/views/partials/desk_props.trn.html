@@ -1,0 +1,82 @@
+    <!-- Subtle top-down drafting props resting on the wooden margins (hidden on narrow screens) -->
+    <div class="desk-prop prop-pencil" aria-hidden="true">
+      <svg viewBox="0 0 42 360" width="42" height="360" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <filter id="propShadow" x="-30%" y="-10%" width="180%" height="125%">
+            <feDropShadow dx="6" dy="10" stdDeviation="5" flood-color="#000000" flood-opacity="0.45"/>
+          </filter>
+          <linearGradient id="pencilBody" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#1d65b8"/>
+            <stop offset="35%" stop-color="#2c84e3"/>
+            <stop offset="68%" stop-color="#165094"/>
+            <stop offset="100%" stop-color="#0d3566"/>
+          </linearGradient>
+          <linearGradient id="brassFerrule" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#d8b468"/>
+            <stop offset="45%" stop-color="#f7df9d"/>
+            <stop offset="100%" stop-color="#9e7b38"/>
+          </linearGradient>
+          <linearGradient id="woodTip" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#e3c095"/>
+            <stop offset="50%" stop-color="#f2d5ae"/>
+            <stop offset="100%" stop-color="#b98e5e"/>
+          </linearGradient>
+        </defs>
+        <g filter="url(#propShadow)">
+          <!-- Eraser -->
+          <rect x="12" y="10" width="18" height="24" rx="5" fill="#d97c74"/>
+          <!-- Brass ferrule -->
+          <rect x="11" y="30" width="20" height="22" rx="1.5" fill="url(#brassFerrule)"/>
+          <line x1="11" y1="36" x2="31" y2="36" stroke="#7d5f26" stroke-width="1.2"/>
+          <line x1="11" y1="45" x2="31" y2="45" stroke="#7d5f26" stroke-width="1.2"/>
+          <!-- Hexagonal drafting pencil barrel -->
+          <rect x="11" y="52" width="20" height="242" fill="url(#pencilBody)"/>
+          <line x1="17" y1="52" x2="17" y2="294" stroke="#8bc8ff" stroke-opacity="0.32" stroke-width="1"/>
+          <line x1="25" y1="52" x2="25" y2="294" stroke="#082447" stroke-opacity="0.42" stroke-width="1"/>
+          <!-- Subtle gold foil imprint band -->
+          <rect x="14" y="96" width="14" height="3" fill="#f1d38a" fill-opacity="0.72"/>
+          <rect x="15" y="103" width="12" height="2" fill="#f1d38a" fill-opacity="0.52"/>
+          <!-- Sharpened wood cone & graphite tip -->
+          <polygon points="11,294 31,294 21,346" fill="url(#woodTip)"/>
+          <polygon points="18,330 24,330 21,346" fill="#232a33"/>
+        </g>
+      </svg>
+    </div>
+
+    <div class="desk-prop prop-triangle" aria-hidden="true">
+      <svg viewBox="0 0 180 180" width="180" height="180" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <filter id="triShadow" x="-15%" y="-15%" width="140%" height="140%">
+            <feDropShadow dx="4" dy="8" stdDeviation="5" flood-color="#000000" flood-opacity="0.35"/>
+          </filter>
+          <linearGradient id="acrylic" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.34"/>
+            <stop offset="55%" stop-color="#d8eeff" stop-opacity="0.16"/>
+            <stop offset="100%" stop-color="#9ccfff" stop-opacity="0.28"/>
+          </linearGradient>
+        </defs>
+        <g filter="url(#triShadow)">
+          <path fill-rule="evenodd" d="M 10 10 L 170 10 L 10 170 Z M 34 34 L 116 34 L 34 116 Z"
+                fill="url(#acrylic)" stroke="#ffffff" stroke-opacity="0.62" stroke-width="2"/>
+          <!-- Etched ruler ticks along top and left edges -->
+          <g stroke="#ffffff" stroke-opacity="0.58" stroke-width="1.2">
+            <line x1="26" y1="10" x2="26" y2="17"/>
+            <line x1="42" y1="10" x2="42" y2="20"/>
+            <line x1="58" y1="10" x2="58" y2="17"/>
+            <line x1="74" y1="10" x2="74" y2="20"/>
+            <line x1="90" y1="10" x2="90" y2="17"/>
+            <line x1="106" y1="10" x2="106" y2="20"/>
+            <line x1="122" y1="10" x2="122" y2="17"/>
+            <line x1="138" y1="10" x2="138" y2="20"/>
+            <line x1="10" y1="26" x2="17" y2="26"/>
+            <line x1="10" y1="42" x2="20" y2="42"/>
+            <line x1="10" y1="58" x2="17" y2="58"/>
+            <line x1="10" y1="74" x2="20" y2="74"/>
+            <line x1="10" y1="90" x2="17" y2="90"/>
+            <line x1="10" y1="106" x2="20" y2="106"/>
+            <line x1="10" y1="122" x2="17" y2="122"/>
+            <line x1="10" y1="138" x2="20" y2="138"/>
+          </g>
+        </g>
+      </svg>
+    </div>
