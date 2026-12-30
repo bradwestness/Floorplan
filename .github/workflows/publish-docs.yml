@@ -29,11 +29,14 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Install Z3 and Terrane
+        env:
+          TERRANE_VERSION: "1.1.0"
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends z3
           curl -fsSL https://raw.githubusercontent.com/bradwestness/terrane/main/install.sh | sh
           echo "$HOME/.terrane/bin" >> "$GITHUB_PATH"
+          "$HOME/.terrane/bin/terrane" --version
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
